@@ -171,10 +171,14 @@ impl OnlinePlaytest {
     }
 
     /// Update every copy once, then wait until the next update is due. There
-    /// are as many in a second as the game has ticks.
+    /// are as many in a second as the game has ticks. A copy that quit, with
+    /// `AppExit`, stands still from then on.
     pub fn frame(&mut self) {
         for copy in &mut self.copies {
-            copy.app.update();
+            if !copy.quit {
+                copy.app.update();
+                copy.quit = copy.app.should_exit().is_some();
+            }
         }
         self.next += self[0].world().resource::<Time<Fixed>>().timestep();
         let now = Instant::now();
@@ -197,7 +201,8 @@ impl OnlinePlaytest {
             let mut players: Vec<_> = copy.all::<Player>().iter().map(|p| (p.slot, p.name.clone())).collect();
             players.sort();
             let names: Vec<_> = players.into_iter().map(|(_, name)| name).collect();
-            text += &format!("\n  copy {i}: {session:?}, {screen:?}, players: {}", names.join(", "));
+            let quit = if copy.quit { "quit, " } else { "" };
+            text += &format!("\n  copy {i}: {quit}{session:?}, {screen:?}, players: {}", names.join(", "));
         }
         text
     }
