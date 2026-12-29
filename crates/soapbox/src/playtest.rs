@@ -33,7 +33,8 @@
 //!
 //! There are no menus and no keys here. In a game with multiplayer,
 //! `Playtest::input` is what the player wants to do, in the form that the
-//! rules get it.
+//! rules get it. With `direct-connect`, `Playtest::online` plays with several
+//! copies of the game at once.
 
 use std::any::type_name;
 
@@ -44,6 +45,11 @@ use bevy::time::TimeUpdateStrategy;
 use crate::rng::Seed;
 use crate::{Game, Screen};
 
+#[cfg(feature = "direct-connect")]
+mod online;
+#[cfg(feature = "direct-connect")]
+pub use online::OnlinePlaytest;
+
 /// Updates without a tick after which the game must be standing still.
 const STUCK: u32 = 1000;
 /// How long a match may take to begin, in seconds of play.
@@ -52,6 +58,9 @@ const START_WITHIN: f32 = 10.0;
 /// A game that a test plays, alone and without a window.
 pub struct Playtest {
     app: App,
+    /// Whether others play along, for whom time has to pass too.
+    #[cfg(feature = "direct-connect")]
+    online: bool,
 }
 
 /// How many ticks there were.
@@ -77,7 +86,11 @@ impl Playtest {
         }
         app.finish();
         app.cleanup();
-        Self { app }
+        Self {
+            app,
+            #[cfg(feature = "direct-connect")]
+            online: false,
+        }
     }
 
     /// Go from the menu to [`Screen::Playing`]. In a game with multiplayer,
@@ -129,6 +142,8 @@ impl Playtest {
     /// slowed its time down.
     #[track_caller]
     fn step(&mut self) {
+        #[cfg(feature = "direct-connect")]
+        assert!(!self.online, "this copy plays with others; let time pass with `OnlinePlaytest`'s `run` or `until`");
         let before = self.tick();
         for _ in 0..STUCK {
             self.app.update();
@@ -194,6 +209,14 @@ impl Playtest {
     pub fn all<T: Component>(&mut self) -> Vec<&T> {
         let world = self.app.world_mut();
         world.query::<&T>().iter(world).collect()
+    }
+
+    /// This component of something that this copy's own player moves, if there
+    /// is any yet.
+    #[cfg(feature = "multiplayer")]
+    pub fn mine<T: Component>(&mut self) -> Option<&T> {
+        let world = self.app.world_mut();
+        world.query_filtered::<&T, With<lightyear::prelude::Controlled>>().iter(world).next()
     }
 
     /// Everything in the game.

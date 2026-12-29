@@ -111,6 +111,19 @@ fn steering_moves_the_piece() {
 if it never happens. Make every `Rng` from the `Seed` resource, which is the same
 in every test. `examples/arena/tests/rules.rs` has more.
 
+With `direct-connect` too, a test can play with several copies of the game over
+this computer's own network. That is in real time, so it takes as long as it plays:
+
+```rust
+#[test]
+fn the_host_sees_a_guest_move() {
+    let mut online = Playtest::online(2, || Game::new(ID, TITLE, VERSION), rules::plugin);
+    online.start();
+    online[1].input(Steer(Vec2::X));
+    online.until("the host sees it", 5.0, |copies| copies[0].all::<Place>().iter().any(|at| at.0.x > 3.0));
+}
+```
+
 ## Steam
 
 `.steam(app_id)` starts Steam before the window and the renderer, which its

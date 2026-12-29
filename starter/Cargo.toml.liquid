@@ -40,6 +40,12 @@ serde = { version = "1", features = ["derive"] }
 # Newer versions don't compile with governor 0.10.4, which lightyear uses.
 wasm-bindgen = "=0.2.130"
 {%- endif %}
+{%- if online %}
+
+[dev-dependencies]
+# For tests that play the game without a window.
+soapbox = { {{lib}}, default-features = false, features = ["playtest"] }
+{%- endif %}
 
 [build-dependencies]
 soapbox-build = { {{lib}} }
