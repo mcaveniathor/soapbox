@@ -22,12 +22,13 @@ cargo clippy -p soapbox --all-targets --no-default-features --features <feature>
 cargo test -p soapbox --all-features <name of a test>
 tools/check.sh quick    # everything at once, and all tests
 tools/check.sh          # also each feature on its own; takes much longer
+tools/docs.sh           # the documentation, with a broken link as an error
 ```
 
 - A missing `cfg` only shows in the combination that lacks it. After touching one, lint the feature on its own and also `--no-default-features`.
-- `tests/shots.rs` and `tests/nearby.rs` need physics in two dimensions only, so `--all-features` skips them: `cargo test -p soapbox --no-default-features --features direct-connect,physics-2d --test nearby --test shots`.
+- `tests/shots.rs` and `tests/nearby.rs` need physics in two dimensions only, so `--all-features` skips them: `cargo test -p soapbox --no-default-features --features playtest,direct-connect,physics-2d --test nearby --test shots`.
 - Test rules with `Playtest` (`src/playtest.rs`): no window, no waiting, and the same every time. `examples/arena/tests/rules.rs` shows how, and `cargo test -p arena --no-default-features --test rules` runs it.
-- Online tests run several copies of a game in real time, and take seconds each. Every test that hosts uses a port of its own.
+- Test online play with `Playtest::online` (`src/playtest/online.rs`), which hosts on a free port and lets the others join. These tests run in real time and take seconds each, so use them only for what needs a second player.
 - After touching `starter/`: `tools/starter.sh clippy -- -D warnings`, also with `DIMENSIONS=2D`, `STEAM=false` or `ONLINE=true` in front. It needs `cargo-generate`.
 
 To see a change, let a script play and take pictures:

@@ -13,7 +13,12 @@
 //!
 //! [`Game`] returns a normal Bevy [`App`](bevy::prelude::App), so everything
 //! Bevy can do still works. The game's own `Cargo.toml` also has to list `bevy`,
-//! because Bevy's derives look for it there. What each feature adds:
+//! because Bevy's derives look for it there.
+//!
+//! How to start a game and use each part is in the
+//! [README](https://github.com/mcaveniathor/soapbox#readme), and how to run
+//! servers in [their guide](https://github.com/mcaveniathor/soapbox/blob/main/docs/servers.md).
+//! What each feature adds:
 //!
 //! | Feature | Adds |
 //! | --- | --- |

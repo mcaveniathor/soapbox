@@ -73,7 +73,7 @@ struct Keycap {
     size: f32,
 }
 
-/// A boxed key label, such as [ENTER]. Shows the gamepad button instead,
+/// A boxed key label, such as `[ENTER]`. Shows the gamepad button instead,
 /// such as (A), while a gamepad is in use.
 pub fn keycap(parent: &mut ChildSpawnerCommands, prompt: Prompt, size: f32) {
     parent.spawn((
@@ -84,7 +84,7 @@ pub fn keycap(parent: &mut ChildSpawnerCommands, prompt: Prompt, size: f32) {
     ));
 }
 
-/// Keycaps followed by what they do: "[ENTER] Select".
+/// Keycaps followed by what they do: `[ENTER] Select`.
 pub fn hint(parent: &mut ChildSpawnerCommands, ui: &Ui, prompts: &[Prompt], what: &str) {
     parent
         .spawn((

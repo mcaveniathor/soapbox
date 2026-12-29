@@ -1,12 +1,12 @@
 //! Shots land where they were aimed, whatever the network is like.
-#![cfg(all(feature = "direct-connect", feature = "physics-2d", not(feature = "physics-3d")))]
+#![cfg(all(feature = "direct-connect", feature = "playtest", feature = "physics-2d", not(feature = "physics-3d")))]
 
-use std::net::{Ipv4Addr, SocketAddr};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use bevy::ecs::entity::MapEntities;
 use serde::{Deserialize, Serialize};
-use soapbox::multiplayer::{BadNetwork, Host, HostOn, Join, JoinTo, MultiplayerSettings, WriteInput};
+use soapbox::multiplayer::{BadNetwork, MultiplayerSettings, WriteInput};
+use soapbox::playtest::{OnlinePlaytest, Playtest};
 use soapbox::prelude::*;
 
 /// Runs along a wall, never stopping.
@@ -90,41 +90,25 @@ fn aim(
     }
 }
 
-fn copy(shoots: bool) -> App {
-    let mut app = Game::new("shots", "Shots", "1").build_headless();
-    rules(&mut app);
-    if shoots {
-        app.add_systems(FixedPreUpdate, aim.in_set(WriteInput));
-    }
-    app.world_mut().resource_mut::<MultiplayerSettings>().bad_network =
-        Some(BadNetwork { delay: Duration::from_millis(50), jitter: Duration::from_millis(3), loss: 0.0 });
-    app.finish();
-    app.cleanup();
-    app
-}
-
-fn run_for(apps: &mut [&mut App], seconds: f32) {
-    let start = Instant::now();
-    let mut next = start;
-    while start.elapsed().as_secs_f32() < seconds {
-        for app in apps.iter_mut() {
-            app.update();
+fn copy(shoots: bool) -> Playtest {
+    let mut copy = Playtest::new(Game::new("shots", "Shots", "1"), |app| {
+        rules(app);
+        if shoots {
+            app.add_systems(FixedPreUpdate, aim.in_set(WriteInput));
         }
-        next += Duration::from_secs_f64(1.0 / 64.0);
-        std::thread::sleep(next.saturating_duration_since(Instant::now()));
-    }
+    });
+    copy.world_mut().resource_mut::<MultiplayerSettings>().bad_network =
+        Some(BadNetwork { delay: Duration::from_millis(50), jitter: Duration::from_millis(3), loss: 0.0 });
+    copy
 }
 
 #[test]
 fn shots_land_where_they_were_aimed() {
-    let (mut host, mut guest) = (copy(false), copy(true));
-    let port = 47321;
-    host.world_mut().commands().host_match(Host { on: HostOn::Port(port), ..default() });
-    let to = JoinTo::Address(SocketAddr::new(Ipv4Addr::LOCALHOST.into(), port));
-    guest.world_mut().commands().join_match(Join { to, password: String::new() });
-    run_for(&mut [&mut host, &mut guest], 1.0);
-    host.world_mut().commands().start_match();
-    host.world_mut().spawn((
+    let mut online = OnlinePlaytest::of([copy(false), copy(true)]);
+    online.host();
+    online.join(1);
+    online.start();
+    online[0].world_mut().spawn((
         Runner,
         RigidBody::Kinematic,
         Position::from_xy(FAR, 0.0),
@@ -133,10 +117,10 @@ fn shots_land_where_they_were_aimed() {
         soapbox::multiplayer::lightyear::prelude::InterpolationTarget::to_clients(NetworkTarget::All),
     ));
     // Clocks settle, then count.
-    run_for(&mut [&mut host, &mut guest], 2.0);
-    *host.world_mut().resource_mut::<Score>() = Score::default();
-    run_for(&mut [&mut host, &mut guest], 4.0);
-    let score = host.world().resource::<Score>();
+    online.run(2.0);
+    *online[0].world_mut().resource_mut::<Score>() = Score::default();
+    online.run(4.0);
+    let score = online[0].world().resource::<Score>();
     let shots = score.hits + score.misses;
     println!("{} of {shots} hit; {} would have without help", score.hits, score.hits_where_it_is_now);
     assert!(shots >= 25, "only {shots} shots arrived");

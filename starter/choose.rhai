@@ -13,6 +13,7 @@ if !variable::get("online") {
     file::delete("src/lib.rs");
     file::delete("src/rules.rs");
     file::delete("src/bin");
+    file::delete("tests");
     file::delete("tools/Dockerfile");
     file::delete("tools/server.service");
     if variable::get("steam") {
