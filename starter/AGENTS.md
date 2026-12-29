@@ -11,6 +11,7 @@ It is made with [Bevy](https://bevy.org) and [Soapbox](https://github.com/mcaven
 | `src/rules.rs` | What happens: who moves where, who wins. Runs alone, for a host and on a server |
 | `src/scene.rs` | What it looks like, and reading the player's input |
 | `src/bin/server.rs` | The server program |
+| `tests/rules.rs` | Tests that play the rules without a window |
 {%- else %}
 | `src/scene.rs` | The game: a camera, something to look at and a placeholder to replace |
 {%- endif %}
@@ -58,6 +59,7 @@ One copy of the game is in charge, and the others send it their input. The rules
 - Register everything that is sent in `rules::plugin`. Every copy needs the same, in the same order.
 - Input comes from someone else's computer. Check that numbers are finite and in range.
 - Write input into `ActionState` in `FixedPreUpdate`, in the set `WriteInput`. Rules never read keys.
+- Test every rule in `tests/rules.rs` with `Playtest`. `cargo test --no-default-features --test rules` runs only those.
 - Types that are sent belong in the library part (`src/lib.rs` and its modules), not in a program.
 {%- endif %}
 
