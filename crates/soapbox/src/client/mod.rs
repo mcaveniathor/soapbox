@@ -4,17 +4,25 @@
 //! The menus are drawn on whichever camera Bevy uses for its interface, so
 //! the game must have a camera while the menu is open, too.
 
+#[cfg(feature = "controls")]
+mod controls;
 mod input;
+#[cfg(feature = "controls")]
+mod key_names;
 mod live;
 mod menu;
 mod menu_view;
 mod prompts;
+#[cfg(feature = "controls")]
+mod rebind;
 mod settings;
 mod theme;
 mod window;
 
 use bevy::prelude::*;
 
+#[cfg(feature = "controls")]
+pub use controls::{Control, ControlSettings, Controls};
 pub use input::{ActiveDevice, PadNav, PadStyle, on_steam_deck};
 pub use live::{Line, LivePage};
 pub use menu::{Menu, MenuAction, MenuItem, MenuItems, PauseMode, UiSound, menu_closed, paused};
@@ -67,6 +75,14 @@ pub trait AppClientExt {
     /// Take out a row of the settings page; see [`SettingsPage::remove`].
     fn remove_settings_row(&mut self, tab: Tab, label: &str) -> &mut Self;
 
+    /// Add an input context of bevy_enhanced_input that is off while a menu is
+    /// open, with everything in it let go. For one that also works in menus,
+    /// such as push to talk in a lobby, use that library's `add_input_context`.
+    ///
+    /// Give its bindings a [`Control`], so that players can change them.
+    #[cfg(feature = "controls")]
+    fn add_controls<C: Component>(&mut self) -> &mut Self;
+
     /// Add a button to the main menu, above "Settings". To change the buttons
     /// that are already there, edit [`MenuItems`].
     fn add_menu_item(&mut self, item: MenuItem) -> &mut Self;
@@ -92,6 +108,13 @@ impl AppClientExt for App {
     fn remove_settings_row(&mut self, tab: Tab, label: &str) -> &mut Self {
         self.world_mut().get_resource_or_init::<SettingsPage>().remove(tab, label);
         self
+    }
+
+    #[cfg(feature = "controls")]
+    fn add_controls<C: Component>(&mut self) -> &mut Self {
+        use bevy_enhanced_input::prelude::{EnhancedInputSystems, InputContextAppExt};
+        let rest = controls::rest::<C>.after(menu::MenuInput::Apply).before(EnhancedInputSystems::Update);
+        self.add_input_context::<C>().add_systems(PreUpdate, rest)
     }
 
     fn add_menu_item(&mut self, item: MenuItem) -> &mut Self {
@@ -125,5 +148,7 @@ impl Plugin for ClientPlugin {
             menu::MenuPlugin,
             menu_view::MenuViewPlugin,
         ));
+        #[cfg(feature = "controls")]
+        app.add_plugins(controls::ControlsPlugin);
     }
 }

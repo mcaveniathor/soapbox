@@ -403,6 +403,7 @@ name = "arena"
 version = "0.2.1"
 dependencies = [
  "bevy",
+ "bevy_enhanced_input",
  "serde",
  "soapbox",
  "soapbox-build",
@@ -8037,6 +8038,7 @@ dependencies = [
  "avian3d",
  "axum",
  "bevy",
+ "bevy_enhanced_input",
  "bevy_framegen",
  "ctrlc",
  "ed25519-dalek",

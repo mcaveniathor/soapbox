@@ -1,7 +1,7 @@
 // Release builds on Windows have no console window next to the game.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use arena::{ID, UNLOCKS, VERSION, bot, look, rules};
+use arena::{ID, UNLOCKS, VERSION, bot, controls, look, rules};
 use soapbox::prelude::*;
 
 fn main() -> AppExit {
@@ -33,7 +33,7 @@ fn main() -> AppExit {
     if std::env::args().any(|a| a == "--bot") {
         app.add_plugins(bot::plugin);
     } else {
-        app.add_plugins(look::controls);
+        app.add_plugins(controls::plugin);
     }
     app.run()
 }

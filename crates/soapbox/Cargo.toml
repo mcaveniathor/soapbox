@@ -12,6 +12,9 @@ publish.workspace = true
 default = ["client", "graphics", "3d", "audio", "default-font"]
 # A window, saved settings, menus, pause and gamepad support.
 client = ["bevy/ui", "bevy/bevy_settings", "bevy/system_clipboard"]
+# Actions from bevy_enhanced_input, a page where players change their keys, and
+# prompts that show the key a player has. The game lists that crate itself, too.
+controls = ["client", "dep:bevy_enhanced_input"]
 # Quality and effects settings, with presets.
 graphics = ["client", "bevy/bevy_anti_alias", "bevy/bevy_post_process", "bevy/smaa_luts", "bevy/zstd_rust"]
 # Bevy's 2D renderer, and a camera that follows, zooms and fits any window.
@@ -95,6 +98,8 @@ avian3d = { version = "0.8", optional = true, default-features = false, features
     "xpbd_joints",
     "collider-from-mesh",
 ] }
+# Turns keys, mouse and gamepads into actions.
+bevy_enhanced_input = { version = "0.27.2", optional = true, default-features = false }
 bevy_framegen = { version = "0.2", optional = true, default-features = false, features = ["fsr"] }
 ehttp = { version = "0.8", optional = true }
 ed25519-dalek = { version = "3", optional = true }

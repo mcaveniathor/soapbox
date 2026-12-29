@@ -64,6 +64,9 @@ Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
   the `MenuItems` resource to change the ones already there. A `LivePage` works
   out what is on it as the game changes, and can have large cards to choose
   between. `draw_title` replaces the name at the top of the main menu.
+- **Controls.** With the feature `controls`, keys belong to actions from
+  [bevy_enhanced_input](https://crates.io/crates/bevy_enhanced_input). Players can
+  change the ones that have a name; see [below](#keys-that-players-can-change).
 - **Looks.** The menus are plain until you give them a `Theme`: colours, outlines,
   corners, shadows, tilt, capitals, how things appear. `Theme::restyle` changes
   single parts, such as only the main menu's buttons. Setting `Ui::theme` while
@@ -91,6 +94,44 @@ Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
 Settings are saved to `settings.toml` in a folder named after the game's id:
 `~/.config` on Linux, `~/Library/Preferences` on macOS and `%LocalAppData%` on
 Windows.
+
+## Keys that players can change
+
+Turn on the feature `controls`, and add the library that it builds on to the
+game's own `Cargo.toml`:
+
+```toml
+bevy_enhanced_input = { version = "0.27.2", default-features = false }
+```
+
+Describe the actions as in
+[its documentation](https://docs.rs/bevy_enhanced_input), and put a `Control` next
+to each key that players may change:
+
+```rust
+app.add_controls::<OnFoot>().add_systems(Startup, |mut commands: Commands| {
+    commands.spawn_scene(bsn! {
+        OnFoot
+        Actions<OnFoot> [
+            Action::<Jump>::new()
+            Bindings [
+                Binding(KeyCode::Space) Control("Jump")
+                --
+                Binding(GamepadButton::South) Control("Jump")
+            ]
+        ]
+    });
+});
+```
+
+The settings then have a page that lists them. It says when two of them are on the
+same key, and what players choose is saved. `add_controls` also turns the actions
+off while a menu is open. In your own interface, `Prompt::control("Jump")` is a
+keycap with whatever key the player has for it, or the button while they use a
+gamepad.
+
+In an online game, let the actions fill in the input that `add_player_input` sends.
+`examples/arena/src/controls.rs` does that.
 
 ## Test the rules
 
@@ -183,6 +224,7 @@ everything that can do is still available.
 | --- | --- | --- |
 | (none) | | `build_dedicated`, `Screen`, random numbers |
 | `client` | yes | Window, saved settings, menus, pause, gamepads |
+| `controls` | | Keys that players can change, and prompts that show them |
 | `graphics` | yes | Quality and effects settings, presets, FPS counter |
 | `3d` | yes | Bevy's 3D renderer |
 | `ray-tracing` | | Ray-traced lighting, for graphics cards that can |

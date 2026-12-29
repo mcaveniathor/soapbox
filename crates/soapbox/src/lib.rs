@@ -24,6 +24,7 @@
 //! | --- | --- |
 //! | (none) | [`Game::build_dedicated`], [`Screen`], [`rng`]: runs with no window |
 //! | `client` (default) | A window, saved settings, menus, pause and gamepad support ([`client`]) |
+//! | `controls` | Keys that players can change, and prompts that show them ([`client::Control`]) |
 //! | `graphics` (default) | Quality and effects settings, presets, FPS counter ([`graphics`]) |
 //! | `3d` (default) | Bevy's 3D renderer, and what [`scene`] has for it |
 //! | `ray-tracing` | Ray-traced lighting as a setting, for graphics cards that can |
@@ -86,6 +87,8 @@ pub mod prelude {
     pub use crate::client::{
         AppClientExt, Line, LivePage, MenuItem, PauseMode, Row, Tab, Theme, Ui, UiSound, menu_closed, paused,
     };
+    #[cfg(feature = "controls")]
+    pub use crate::client::{Control, Controls};
     #[cfg(feature = "graphics")]
     pub use crate::graphics::GraphicsSettings;
     #[cfg(feature = "multiplayer")]

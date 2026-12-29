@@ -38,13 +38,26 @@ impl Plugin for MenuPlugin {
             // Early, so that the frame's gameplay systems know whether a menu took the input.
             .add_systems(
                 PreUpdate,
-                (type_text, read_input.run_if(menu_or_playing), apply_acts)
-                    .chain()
-                    .after(InputSystems)
-                    .after(super::input::read_pad_nav),
+                (
+                    (type_text, read_input.run_if(menu_or_playing).run_if(presses_are_for_menu))
+                        .chain()
+                        .in_set(MenuInput::Read),
+                    apply_acts.in_set(MenuInput::Apply),
+                ),
+            )
+            .configure_sets(
+                PreUpdate,
+                (MenuInput::Read, MenuInput::Apply).chain().after(InputSystems).after(super::input::read_pad_nav),
             )
             .add_systems(Update, super::live::refresh.before(super::menu_view::DrawPage));
     }
+}
+
+/// When the menu takes the player's presses, in `PreUpdate`.
+#[derive(SystemSet, Clone, PartialEq, Eq, Hash, Debug)]
+pub(super) enum MenuInput {
+    Read,
+    Apply,
 }
 
 /// Something the menu did. The `audio` feature plays a sound on each.
@@ -353,6 +366,26 @@ impl Menu {
         matches!(self.page(), Some(Open::Live(_))) && self.lines.field(self.focus).is_some()
     }
 
+    #[cfg(feature = "controls")]
+    pub(super) fn shows(&self, page: &Arc<LivePage>) -> bool {
+        matches!(self.page(), Some(Open::Live(open)) if Arc::ptr_eq(open, page))
+    }
+
+    /// The selected line of a live page.
+    #[cfg(feature = "controls")]
+    pub(super) fn selected_line(&self) -> Option<&Line> {
+        let Focus::Item(i) = self.focus else { return None };
+        self.lines.all.get(i).filter(|_| matches!(self.page(), Some(Open::Live(_))))
+    }
+
+    /// Forget what the player did since the last frame.
+    #[cfg(feature = "controls")]
+    pub(super) fn drop_input(&mut self) {
+        if !self.pending.is_empty() {
+            self.pending.clear();
+        }
+    }
+
     pub(super) fn page(&self) -> Option<&Open> {
         self.stack.last().map(|(page, _)| page)
     }
@@ -407,6 +440,14 @@ pub fn paused(menu: Res<Menu>) -> bool {
 
 fn menu_or_playing(menu: Res<Menu>, screen: Res<State<Screen>>) -> bool {
     menu.is_open() || *screen.get() == Screen::Playing
+}
+
+/// Not while the player chooses a key for something.
+fn presses_are_for_menu(#[cfg(feature = "controls")] rebinding: Option<Res<super::rebind::Rebinding>>) -> bool {
+    #[cfg(feature = "controls")]
+    return super::rebind::not_waiting(rebinding);
+    #[cfg(not(feature = "controls"))]
+    true
 }
 
 /// One thing the player did in a menu.
@@ -662,12 +703,18 @@ fn press(world: &mut World, focus: Focus) -> Option<UiSound> {
         Focus::Row(i) => {
             // A slider has no "next" value to go to.
             let mut stepped = false;
+            let mut opens = None;
             with_row(world, i, |r, world| {
-                if r.slider().is_none() {
+                opens = r.page();
+                if opens.is_none() && r.slider().is_none() {
                     r.step(world, 1);
                     stepped = true;
                 }
             });
+            if let Some(page) = opens {
+                Menu::show(world, page);
+                return Some(UiSound::Confirm);
+            }
             stepped.then_some(UiSound::Adjust)
         }
         Focus::Back => back(world).then_some(UiSound::Back),
@@ -700,6 +747,12 @@ fn press_line(world: &mut World, i: usize) -> Option<UiSound> {
     match line.kind {
         Kind::Button(action) if !line.disabled => {
             action(&mut world.commands());
+            world.flush();
+            Some(UiSound::Confirm)
+        }
+        #[cfg(feature = "controls")]
+        Kind::Place { pick, .. } => {
+            pick(&mut world.commands());
             world.flush();
             Some(UiSound::Confirm)
         }
