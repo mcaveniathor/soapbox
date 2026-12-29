@@ -4,7 +4,7 @@ ignore = ["target", "Cargo.lock"]
 # Only these have placeholders; leave braces in the rest alone.
 # Cargo.toml is Cargo.toml.liquid here, so that Cargo does not try to read it
 # when a game downloads this repository.
-include = ["Cargo.toml", "src/main.rs", "src/bin/server.rs", "src/scene_2d.rs", "src/scene_3d.rs", "tests/rules.rs", "AGENTS.md", "tools/Dockerfile"]
+include = ["Cargo.toml", "src/main.rs", "src/bin/server.rs", "src/controls.rs", "src/scene_2d.rs", "src/scene_3d.rs", "tests/rules.rs", "AGENTS.md", "tools/Dockerfile"]
 
 [placeholders.dimensions]
 type = "string"

@@ -2,29 +2,10 @@
 use soapbox::prelude::*;
 
 use crate::GameplaySettings;
-use {{crate_name}}::rules::{Piece, Place, Steer};
+use {{crate_name}}::rules::{Piece, Place};
 
 pub fn plugin(app: &mut App) {
-    app.add_systems(Startup, setup)
-        .add_systems(FixedPreUpdate, steer.run_if(menu_closed).in_set(WriteInput))
-        .add_systems(Update, (draw, follow).chain());
-}
-
-/// The player's input, sent to whoever runs the match.
-fn steer(
-    mut mine: Query<&mut ActionState<Steer>, With<InputMarker<Steer>>>,
-    keys: Res<ButtonInput<KeyCode>>,
-    pads: Query<&Gamepad>,
-) {
-    let key = |k: [KeyCode; 2]| f32::from(u8::from(keys.any_pressed(k)));
-    let mut go = Vec2::new(
-        key([KeyCode::KeyD, KeyCode::ArrowRight]) - key([KeyCode::KeyA, KeyCode::ArrowLeft]),
-        key([KeyCode::KeyW, KeyCode::ArrowUp]) - key([KeyCode::KeyS, KeyCode::ArrowDown]),
-    );
-    go += pads.iter().map(|pad| pad.left_stick()).sum::<Vec2>();
-    for mut input in &mut mine {
-        input.0 = Steer(go);
-    }
+    app.add_systems(Startup, setup).add_systems(Update, (draw, follow).chain());
 }
 
 fn color(slot: usize) -> Color {

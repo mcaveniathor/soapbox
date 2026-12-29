@@ -9,7 +9,8 @@ It is made with [Bevy](https://bevy.org) and [Soapbox](https://github.com/mcaven
 | `src/main.rs` | Puts the game together, and has its own settings with their rows in the menu |
 {%- if online %}
 | `src/rules.rs` | What happens: who moves where, who wins. Runs alone, for a host and on a server |
-| `src/scene.rs` | What it looks like, and reading the player's input |
+| `src/scene.rs` | What it looks like |
+| `src/controls.rs` | The player's keys and buttons, and the input they turn into |
 | `src/bin/server.rs` | The server program |
 | `tests/rules.rs` | Tests that play the rules without a window |
 {%- else %}
@@ -41,8 +42,13 @@ SOAPBOX_PRESS=3:pad:South SOAPBOX_SHOTS=$PWD/target/shots:2,5 SOAPBOX_EXIT=6 \
 
 - `Screen` is `Menu`, `Lobby` or `Playing`. Start the game in `OnEnter(Screen::Playing)`, and give what it spawns `DespawnOnExit(Screen::Playing)`. Add steps inside `Playing` with Bevy's `SubStates`.
 - There must always be a camera, also at the menu, which is drawn on it. Put `MainCamera` on it{% if dimensions == "3D" %} and `KeyLight` on the sun{% endif %}, so that the graphics settings apply.
+{%- if online %}
+- Pausing stops `Time`. The actions in `src/controls.rs` are off while a menu is open; other systems that read input need `.run_if(menu_closed)`.
+- New keys and buttons are actions in `src/controls.rs`, for keyboard and gamepad, with a `Control` so that players can change them. Show them with `Prompt::control`.
+{%- else %}
 - Pausing stops `Time`. Systems that read input also need `.run_if(menu_closed)`.
-- Read both the keyboard and `Gamepad`s.
+- Read both the keyboard and `Gamepad`s. For keys that players can change, turn on `soapbox/controls`; Soapbox's README shows how.
+{%- endif %}
 - Give sounds a `Mix`, or play them with `sound(...)`, so that they follow the volume settings.
 - Use `Rng` with a seed for anything random that has to come out the same again.
 - A new settings group goes in `Game::settings` before `build`, and gets its rows with `add_settings_rows`.
