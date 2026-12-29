@@ -2,7 +2,7 @@
 
 use soapbox::prelude::*;
 
-use crate::rules::{ARENA, Down, Fighter, Gun, Health, Points, RADIUS, Round, Steer, Wall};
+use crate::rules::{ARENA, Down, Fighter, Gun, Health, Points, RADIUS, Round, Wall};
 
 pub fn plugin(app: &mut App) {
     app.insert_resource(ClearColor(Color::srgb(0.16, 0.18, 0.24)))
@@ -23,17 +23,6 @@ pub fn plugin(app: &mut App) {
                 (read_news, write_score).chain().run_if(in_state(Screen::Playing)),
             ),
         );
-}
-
-/// Lets a person play.
-pub fn controls(app: &mut App) {
-    app.add_systems(FixedPreUpdate, (steer.run_if(menu_closed), let_go.run_if(not(menu_closed))).in_set(WriteInput))
-        .add_systems(Update, push_to_talk);
-}
-
-/// Hold V, or the left bumper.
-fn push_to_talk(keys: Res<ButtonInput<KeyCode>>, pads: Query<&Gamepad>, mut voice: ResMut<Voice>) {
-    voice.mic_wanted = keys.pressed(KeyCode::KeyV) || pads.iter().any(|p| p.pressed(GamepadButton::LeftTrigger));
 }
 
 pub fn color(slot: usize) -> Color {
@@ -130,46 +119,6 @@ fn follow_me(mut camera: Single<&mut Camera2dRig>, me: Query<Entity, (With<Fight
     let me = me.iter().next();
     if camera.follow != me {
         camera.follow = me;
-    }
-}
-
-/// Keyboard and mouse, or both sticks of a gamepad.
-fn steer(
-    mut mine: Query<(&Transform, &mut ActionState<Steer>), With<InputMarker<Steer>>>,
-    keys: Res<ButtonInput<KeyCode>>,
-    mouse: Res<ButtonInput<MouseButton>>,
-    pads: Query<&Gamepad>,
-    window: Single<&Window>,
-    camera: Single<(&Camera, &GlobalTransform)>,
-) {
-    let key = |k: [KeyCode; 2]| f32::from(u8::from(keys.any_pressed(k)));
-    let mut go = Vec2::new(
-        key([KeyCode::KeyD, KeyCode::ArrowRight]) - key([KeyCode::KeyA, KeyCode::ArrowLeft]),
-        key([KeyCode::KeyW, KeyCode::ArrowUp]) - key([KeyCode::KeyS, KeyCode::ArrowDown]),
-    );
-    let mut fire = mouse.pressed(MouseButton::Left) || keys.pressed(KeyCode::Space);
-    let mut stick = Vec2::ZERO;
-    for pad in &pads {
-        go += pad.left_stick();
-        stick += pad.right_stick();
-        fire |= pad.pressed(GamepadButton::RightTrigger2) || pad.pressed(GamepadButton::South);
-    }
-    let pointer = window.cursor_position().and_then(|p| camera.0.viewport_to_world_2d(camera.1, p).ok());
-    for (place, mut input) in &mut mine {
-        let aim = if stick.length() > 0.3 {
-            stick.to_angle()
-        } else if let Some(at) = pointer.filter(|_| pads.is_empty()) {
-            (at - place.translation.xy()).to_angle()
-        } else {
-            input.0.aim
-        };
-        input.0 = Steer { go, aim, fire };
-    }
-}
-
-fn let_go(mut mine: Query<&mut ActionState<Steer>, With<InputMarker<Steer>>>) {
-    for mut input in &mut mine {
-        input.0 = Steer { aim: input.0.aim, ..default() };
     }
 }
 

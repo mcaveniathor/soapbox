@@ -8,6 +8,9 @@ use bevy::input::keyboard::{Key, KeyboardInput};
 use bevy::prelude::*;
 
 use super::menu::{Focus, Menu, Open};
+#[cfg(feature = "controls")]
+use super::prompts::Cap;
+use super::prompts::Prompt;
 
 type Action = Arc<dyn Fn(&mut Commands) + Send + Sync>;
 type Set = Arc<dyn Fn(&mut World, String) + Send + Sync>;
@@ -34,6 +37,8 @@ pub struct LivePage {
     pub(super) back: String,
     pub(super) on_back: Option<Action>,
     pub(super) select_last: bool,
+    /// More to show at the bottom of the screen: what can be pressed, and what it does.
+    pub(super) hints: Vec<(Prompt, &'static str)>,
 }
 
 impl LivePage {
@@ -46,7 +51,14 @@ impl LivePage {
             back: "Back".into(),
             on_back: None,
             select_last: false,
+            hints: Vec::new(),
         }
+    }
+
+    #[cfg(feature = "controls")]
+    pub(super) fn hint(mut self, prompt: Prompt, what: &'static str) -> Self {
+        self.hints.push((prompt, what));
+        self
     }
 
     /// Work out the title, too.
@@ -85,9 +97,33 @@ pub(super) enum Kind {
     Text,
     Heading,
     Button(Action),
-    Field { value: String, hint: String, secret: bool, set: Set },
-    Card { text: String, fill: Color, chosen: bool, pick: Action },
-    Choice { chosen: bool, pick: Action },
+    Field {
+        value: String,
+        hint: String,
+        secret: bool,
+        set: Set,
+    },
+    Card {
+        text: String,
+        fill: Color,
+        chosen: bool,
+        pick: Action,
+    },
+    Choice {
+        chosen: bool,
+        pick: Action,
+    },
+    /// Something that the keys in the places after it do.
+    #[cfg(feature = "controls")]
+    Control,
+    /// Where a key can go. It may be waiting for one.
+    #[cfg(feature = "controls")]
+    Place {
+        cap: Cap,
+        waiting: bool,
+        pick: Action,
+        clear: Action,
+    },
 }
 
 /// The most characters that fit in a field.
@@ -173,6 +209,23 @@ impl Line {
         Self::new(label, Kind::Choice { chosen, pick: Arc::new(pick) })
     }
 
+    #[cfg(feature = "controls")]
+    pub(super) fn control(label: &str, note: String) -> Self {
+        Self::new(label, Kind::Control).note(note)
+    }
+
+    /// Next to the control before it. The label isn't shown, but tells places apart.
+    #[cfg(feature = "controls")]
+    pub(super) fn place(
+        label: String,
+        cap: Cap,
+        waiting: bool,
+        pick: impl Fn(&mut Commands) + Send + Sync + 'static,
+        clear: impl Fn(&mut Commands) + Send + Sync + 'static,
+    ) -> Self {
+        Self::new(label, Kind::Place { cap, waiting, pick: Arc::new(pick), clear: Arc::new(clear) })
+    }
+
     /// Small text on the right of a button, or on the edge of a card while
     /// it's the chosen one.
     pub fn note(mut self, note: impl Into<String>) -> Self {
@@ -218,11 +271,19 @@ impl Line {
     }
 
     pub(super) fn selectable(&self) -> bool {
+        #[cfg(feature = "controls")]
+        if matches!(self.kind, Kind::Control) {
+            return false;
+        }
         !matches!(self.kind, Kind::Text | Kind::Heading)
     }
 
     /// Whether this goes next to the line before it.
     fn beside(&self, before: &Line) -> bool {
+        #[cfg(feature = "controls")]
+        if let (Kind::Control | Kind::Place { .. }, Kind::Place { .. }) = (&before.kind, &self.kind) {
+            return true;
+        }
         matches!(
             (&before.kind, &self.kind),
             (Kind::Card { .. }, Kind::Card { .. }) | (Kind::Choice { .. } | Kind::Heading, Kind::Choice { .. })
@@ -236,6 +297,8 @@ impl Line {
                 (a, b, c) == (x, y, z)
             }
             (Kind::Choice { chosen: a, .. }, Kind::Choice { chosen: b, .. }) => a == b,
+            #[cfg(feature = "controls")]
+            (Kind::Place { cap: a, waiting: b, .. }, Kind::Place { cap: x, waiting: y, .. }) => (a, b) == (x, y),
             (a, b) => std::mem::discriminant(a) == std::mem::discriminant(b),
         };
         kind && (&self.label, &self.note, self.bottom, self.disabled)

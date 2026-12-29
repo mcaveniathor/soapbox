@@ -259,6 +259,8 @@ impl Game {
         // Bevy reads the settings file once, when its plugin is added, and
         // only for groups registered by then. The window needs the result.
         self.settings.add::<client::WindowSettings>();
+        #[cfg(feature = "controls")]
+        self.settings.add::<client::ControlSettings>();
         #[cfg(feature = "graphics")]
         self.settings.add::<crate::graphics::GraphicsSettings>();
         #[cfg(feature = "audio")]
