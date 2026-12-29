@@ -27,7 +27,7 @@ To add Soapbox to a game you already have:
 
 ```toml
 [dependencies]
-soapbox = { git = "https://github.com/mcaveniathor/soapbox", tag = "v0.2.0" }
+soapbox = { git = "https://github.com/mcaveniathor/soapbox", tag = "v0.2.1" }
 bevy = { version = "0.20.1", default-features = false }
 ```
 

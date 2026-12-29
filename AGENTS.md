@@ -68,6 +68,6 @@ That needs a screen. What it can press is at the top of `crates/soapbox/src/dev_
 - With both `physics-2d` and `physics-3d`, only 3D runs and the prelude has neither. `--all-features` does that.
 - In a game with multiplayer, move physics things by `Position`, `Rotation` or velocity. `Transform` only shows them.
 - Settings groups have to be added with `Game::settings` before `build`, because the file is read once, before the window opens.
-- `starter/src/main.rs`, `starter/Cargo.toml` and a few others have `cargo-generate` placeholders, so Cargo and rustfmt can't read them. `starter/cargo-generate.toml` lists which.
+- `starter/src/main.rs`, `starter/Cargo.toml.liquid` and a few others have `cargo-generate` placeholders, so Cargo and rustfmt can't read them. `starter/cargo-generate.toml` lists which.
 - Bevy, lightyear and Avian have to fit together. Don't update one of them alone.
 - Bevy changes a lot between versions. Look at the source of the version in `Cargo.lock`, not at what you remember.

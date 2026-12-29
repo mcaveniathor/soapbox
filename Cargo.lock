@@ -400,7 +400,7 @@ dependencies = [
 
 [[package]]
 name = "arena"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "bevy",
  "serde",
@@ -8017,7 +8017,7 @@ dependencies = [
 
 [[package]]
 name = "soapbox"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "avian2d",
  "avian3d",
@@ -8041,7 +8041,7 @@ dependencies = [
 
 [[package]]
 name = "soapbox-build"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "serde_json",
 ]
