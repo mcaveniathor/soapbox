@@ -19,6 +19,9 @@ graphics = ["client", "bevy/bevy_anti_alias", "bevy/bevy_post_process", "bevy/sm
 # Lighting by tracing rays, as an option for graphics cards that can. Adds a
 # denoiser, since Bevy only has one for NVIDIA's.
 ray-tracing = ["graphics", "3d", "bevy/bevy_solari"]
+# Drawing at a lower resolution and rebuilding the picture with AMD's FSR 3.1,
+# as an option. Works on graphics cards of every make.
+upscaling = ["graphics", "3d", "dep:bevy_framegen"]
 # Bevy's 3D renderer.
 3d = ["client", "bevy/3d"]
 # Volume settings, loops that fade between screens, and menu sounds. Plays
@@ -92,6 +95,7 @@ avian3d = { version = "0.8", optional = true, default-features = false, features
     "xpbd_joints",
     "collider-from-mesh",
 ] }
+bevy_framegen = { version = "0.2", optional = true, default-features = false, features = ["fsr"] }
 ehttp = { version = "0.8", optional = true }
 ed25519-dalek = { version = "3", optional = true }
 serde_json = { version = "1", optional = true }

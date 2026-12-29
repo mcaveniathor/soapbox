@@ -27,6 +27,7 @@
 //! | `graphics` (default) | Quality and effects settings, presets, FPS counter ([`graphics`]) |
 //! | `3d` (default) | Bevy's 3D renderer, and what [`scene`] has for it |
 //! | `ray-tracing` | Ray-traced lighting as a setting, for graphics cards that can |
+//! | `upscaling` | FSR 3.1 as a setting: faster at high resolutions, on graphics cards of every make |
 //! | `2d` | Bevy's 2D renderer, and a camera that follows and fits the window ([`scene::Camera2dRig`]) |
 //! | `audio` (default) | Volume settings, loops that fade between screens, menu sounds ([`audio`]) |
 //! | `steam` | Steam, its overlay and controller pictures ([`steam`]) |
