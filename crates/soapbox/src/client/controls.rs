@@ -22,6 +22,7 @@ impl Plugin for ControlsPlugin {
             app.add_plugins(EnhancedInputPlugin);
         }
         app.init_resource::<Controls>()
+            .add_input_modifier::<FromMenu>()
             // After the menu, so that a new key counts from the frame after the one it was pressed in.
             .add_systems(
                 PreUpdate,
@@ -309,16 +310,50 @@ pub(super) struct Rests<C: Component>(std::marker::PhantomData<C>);
 /// Turn a context off while a menu is open, and on again if this turned it off.
 pub(super) fn rest<C: Component>(
     menu: Res<Menu>,
-    contexts: Query<(Entity, &ContextActivity<C>, Has<Rests<C>>)>,
+    contexts: Query<(Entity, &ContextActivity<C>, &Actions<C>, Has<Rests<C>>)>,
+    actions: Query<&Bindings>,
+    bindings: Query<&Binding>,
     mut commands: Commands,
 ) {
     let closed = menu_closed(menu);
-    for (entity, active, rests) in &contexts {
+    for (entity, active, its_actions, rests) in &contexts {
         if !closed && **active {
             commands.entity(entity).insert((ContextActivity::<C>::INACTIVE, Rests::<C>(default())));
         } else if closed && rests {
             commands.entity(entity).insert(ContextActivity::<C>::ACTIVE).remove::<Rests<C>>();
+            let its_bindings = its_actions.iter().filter_map(|a| actions.get(a).ok()).flat_map(|b| b.iter());
+            for binding in its_bindings.filter(|b| bindings.get(*b).is_ok_and(|b| works_in_menus(*b))) {
+                commands.entity(binding).insert(FromMenu { held: true });
+            }
         }
+    }
+}
+
+/// Whether this can pick a line in a menu or close it.
+fn works_in_menus(binding: Binding) -> bool {
+    use GamepadButton as B;
+    use KeyCode as K;
+    match binding {
+        Binding::Keyboard { key, .. } => {
+            matches!(key, K::Enter | K::NumpadEnter | K::Space | K::Escape | K::Backspace)
+        }
+        Binding::MouseButton { button, .. } => button == MouseButton::Left,
+        Binding::GamepadButton(button) => matches!(button, B::South | B::East | B::Start),
+        _ => false,
+    }
+}
+
+/// Keeps the press that closed a menu, such as (A) on "Resume", from also
+/// doing something in the game. It counts again once it was let go.
+#[derive(Component, Debug)]
+struct FromMenu {
+    held: bool,
+}
+
+impl InputModifier for FromMenu {
+    fn transform(&mut self, _: &ActionsQuery, _: &ContextTime, value: ActionValue) -> ActionValue {
+        self.held &= value.as_bool();
+        if self.held { ActionValue::zero(value.dim()) } else { value }
     }
 }
 
@@ -484,6 +519,33 @@ mod tests {
         app.world_mut().insert_resource(Menu::default());
         app.update();
         assert!(!jumps(&mut app, KeyCode::Space));
+    }
+
+    #[test]
+    fn the_press_that_closes_a_menu_does_nothing_in_the_game() {
+        let mut app = app(default());
+        let press = |app: &mut App, key, down| {
+            let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+            if down { keys.press(key) } else { keys.release(key) }
+        };
+        let now = |app: &mut App| {
+            app.update();
+            let world = app.world_mut();
+            let jump = **world.query::<&Action<Jump>>().single(world).unwrap();
+            (jump, **world.query::<&Action<Walk>>().single(world).unwrap())
+        };
+        Menu::notice(app.world_mut(), "Hello", "");
+        app.update();
+        press(&mut app, KeyCode::Space, true);
+        press(&mut app, KeyCode::KeyW, true);
+        app.world_mut().insert_resource(Menu::default());
+        for _ in 0..3 {
+            assert_eq!(now(&mut app), (false, Vec2::Y), "walking goes on, as no menu closes with that key");
+        }
+        press(&mut app, KeyCode::Space, false);
+        assert!(!now(&mut app).0);
+        press(&mut app, KeyCode::Space, true);
+        assert!(now(&mut app).0);
     }
 
     #[test]

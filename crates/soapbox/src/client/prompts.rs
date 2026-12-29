@@ -199,28 +199,43 @@ fn face(cap: Cap, style: PadStyle) -> Face {
         Cap::Button(button) => button,
     };
     let key = |name: &'static str| Face::Key(name.into());
-    let letters = matches!(style, PadStyle::Xbox | PadStyle::Generic);
+    // Xbox, PlayStation and Steam Deck, Nintendo.
+    let either = |xbox, sony, nintendo| match style {
+        PadStyle::Xbox | PadStyle::Generic => key(xbox),
+        PadStyle::PlayStation | PadStyle::Deck => key(sony),
+        PadStyle::Nintendo => key(nintendo),
+    };
     match button {
-        b @ (B::South | B::East | B::West | B::North) if style == PadStyle::PlayStation => {
-            Face::Symbol(b, face_ink(b, style))
+        B::South | B::East | B::West | B::North => {
+            let ink = face_ink(button, style);
+            let nintendo = style == PadStyle::Nintendo;
+            match button {
+                _ if style == PadStyle::PlayStation => Face::Symbol(button, ink),
+                B::South => Face::Letter(if nintendo { "B" } else { "A" }, ink),
+                B::East => Face::Letter(if nintendo { "A" } else { "B" }, ink),
+                B::West => Face::Letter(if nintendo { "Y" } else { "X" }, ink),
+                _ => Face::Letter(if nintendo { "X" } else { "Y" }, ink),
+            }
         }
-        b @ B::South => Face::Letter("A", face_ink(b, style)),
-        b @ B::East => Face::Letter("B", face_ink(b, style)),
-        b @ B::West => Face::Letter("X", face_ink(b, style)),
-        b @ B::North => Face::Letter("Y", face_ink(b, style)),
         B::DPadUp => key("↑"),
         B::DPadDown => key("↓"),
         B::DPadLeft => key("←"),
         B::DPadRight => key("→"),
-        B::LeftTrigger => key(if letters { "LB" } else { "L1" }),
-        B::RightTrigger => key(if letters { "RB" } else { "R1" }),
-        B::LeftTrigger2 => key(if letters { "LT" } else { "L2" }),
-        B::RightTrigger2 => key(if letters { "RT" } else { "R2" }),
-        B::LeftThumb => key(if letters { "LS" } else { "L3" }),
-        B::RightThumb => key(if letters { "RS" } else { "R3" }),
-        B::Start => key(if style == PadStyle::PlayStation { "OPTIONS" } else { "MENU" }),
-        B::Select => key(if style == PadStyle::PlayStation { "SHARE" } else { "VIEW" }),
-        _ => key("?"),
+        B::LeftTrigger => either("LB", "L1", "L"),
+        B::RightTrigger => either("RB", "R1", "R"),
+        B::LeftTrigger2 => either("LT", "L2", "ZL"),
+        B::RightTrigger2 => either("RT", "R2", "ZR"),
+        B::LeftThumb => either("LS", "L3", "LS"),
+        B::RightThumb => either("RS", "R3", "RS"),
+        B::Start if style == PadStyle::PlayStation => key("OPTIONS"),
+        B::Start => either("MENU", "MENU", "+"),
+        B::Select if style == PadStyle::PlayStation => key("SHARE"),
+        B::Select => either("VIEW", "VIEW", "-"),
+        B::Mode => key("HOME"),
+        B::C => key("C"),
+        B::Z => key("Z"),
+        // Such as a paddle on the back. Its number is all there is to tell it by.
+        B::Other(code) => Face::Key(format!("#{}", code & 0xFFFF).into()),
     }
 }
 
@@ -240,7 +255,7 @@ fn face_ink(b: GamepadButton, style: PadStyle) -> Color {
             B::West => Color::srgb(0.88, 0.52, 0.80),
             _ => Color::srgb(0.25, 0.80, 0.66),
         },
-        PadStyle::Deck | PadStyle::Generic => Color::srgb(0.86, 0.87, 0.89),
+        PadStyle::Deck | PadStyle::Nintendo | PadStyle::Generic => Color::srgb(0.86, 0.87, 0.89),
     }
 }
 
@@ -367,6 +382,14 @@ mod tests {
         assert!(matches!(face(confirm, PadStyle::PlayStation), Face::Symbol(GamepadButton::South, _)));
         assert_eq!(face(next_tab.clone(), PadStyle::Deck), Face::Key("R1".into()));
         assert_eq!(face(next_tab, PadStyle::Generic), Face::Key("RB".into()));
+
+        // The same place on the controller has another letter.
+        let nintendo = |button| face(Cap::Button(button), PadStyle::Nintendo);
+        assert!(matches!(nintendo(GamepadButton::South), Face::Letter("B", _)));
+        assert!(matches!(nintendo(GamepadButton::North), Face::Letter("X", _)));
+        assert_eq!(nintendo(GamepadButton::LeftTrigger2), Face::Key("ZL".into()));
+        // Paddles have no name, but shouldn't all look the same.
+        assert_eq!(face(Cap::Button(GamepadButton::Other(0x10226)), PadStyle::Deck), Face::Key("#550".into()));
 
         let (mut app, _) = app(Prompt::CONFIRM);
         assert_eq!(texts(&mut app), ["ENTER"]);
