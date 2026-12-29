@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Game</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #22252f; color: #f5ecda; font: 1.1rem system-ui, sans-serif; }
+  #game { width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+  #cover { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.2rem; background: #22252f; text-align: center; padding: 1rem; }
+  #cover[hidden] { display: none; }
+  h1 { margin: 0; font-size: 2.6rem; }
+  progress { width: min(20rem, 80vw); }
+  button { font: inherit; font-weight: 700; padding: .7rem 2rem; border: 3px solid #15161c; background: #ffc72e; color: #15161c; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #f5ecda; outline-offset: 3px; }
+  p { margin: 0; max-width: 34rem; }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0"></canvas>
+<main id="cover">
+  <h1></h1>
+  <progress id="progress" max="1" value="0" aria-label="Loading"></progress>
+  <button id="play" hidden>Click to play</button>
+  <p id="problem" role="alert"></p>
+</main>
+<script type="module">
+  // Downloads the game, waits for a click and starts it. Browsers only let a
+  // page make sound after a click, so nothing of the game runs before that.
+  import start from "./game.js";
+
+  const $ = id => document.getElementById(id);
+  document.querySelector("h1").textContent = document.title;
+
+  function fail(why) {
+    $("cover").hidden = false;
+    $("progress").hidden = $("play").hidden = true;
+    $("problem").textContent = why;
+  }
+
+  async function download(url) {
+    const answer = await fetch(url);
+    if (!answer.ok) throw new Error(`${answer.status} ${answer.statusText}`);
+    // Compressed downloads don't say how long they are once unpacked, so
+    // tools/web.sh writes it in the page.
+    const size = Number(document.documentElement.dataset.size) || Infinity;
+    const parts = [];
+    let done = 0;
+    for (const reader = answer.body.getReader(); ;) {
+      const part = await reader.read();
+      if (part.done) break;
+      parts.push(part.value);
+      done += part.value.length;
+      $("progress").value = Math.min(done / size, 1);
+    }
+    return new Blob(parts, { type: "application/wasm" }).arrayBuffer();
+  }
+
+  try {
+    if (!document.createElement("canvas").getContext("webgl2")) throw new Error("no webgl2");
+    const program = await WebAssembly.compile(await download("./game_bg.wasm"));
+    $("progress").hidden = true;
+    $("play").hidden = false;
+    $("play").focus();
+    $("play").addEventListener("click", async () => {
+      $("cover").hidden = true;
+      $("game").focus();
+      try {
+        await start({ module_or_path: program });
+      } catch (e) {
+        // How winit, which runs the window, hands control back to the browser.
+        if (!String(e).includes("Using exceptions for control flow")) {
+          console.error(e);
+          fail("The game stopped working. Reload the page to try again.");
+        }
+      }
+    }, { once: true });
+  } catch (e) {
+    console.error(e);
+    fail(String(e).includes("webgl2")
+      ? "This browser can't show the game. Try an up-to-date Chrome, Firefox, Edge or Safari."
+      : "The game couldn't be downloaded. Check your connection and reload the page.");
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+[workspace]
+resolver = "3"
+members = ["crates/soapbox", "crates/soapbox-build", "examples/arena"]
+# starter/ is a cargo-generate template: its manifest has a placeholder for
+# the name. tools/starter.sh makes a game from it in target/.
+exclude = ["starter", "target"]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.97.1"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/mcaveniathor/soapbox"
+publish = false
+
+# Faster iteration: optimize dependencies even in debug builds.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3

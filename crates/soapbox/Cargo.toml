@@ -1,0 +1,131 @@
+[package]
+name = "soapbox"
+description = "The parts every game needs, on top of Bevy: startup, saved settings, menus, pause and gamepad support."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+default = ["client", "graphics", "3d", "audio", "default-font"]
+# A window, saved settings, menus, pause and gamepad support.
+client = ["bevy/ui", "bevy/bevy_settings", "bevy/system_clipboard"]
+# Quality and effects settings, with presets.
+graphics = ["client", "bevy/bevy_anti_alias", "bevy/bevy_post_process", "bevy/smaa_luts", "bevy/zstd_rust"]
+# Bevy's 2D renderer, and a camera that follows, zooms and fits any window.
+2d = ["client", "bevy/2d"]
+# Lighting by tracing rays, as an option for graphics cards that can. Adds a
+# denoiser, since Bevy only has one for NVIDIA's.
+ray-tracing = ["graphics", "3d", "bevy/bevy_solari"]
+# Bevy's 3D renderer.
+3d = ["client", "bevy/3d"]
+# Volume settings, loops that fade between screens, and menu sounds. Plays
+# Ogg Vorbis; turn on bevy/wav, bevy/mp3 or bevy/symphonia-flac for others.
+audio = ["client", "bevy/audio"]
+# Steam: its overlay, controller pictures and API. The game's build.rs has to
+# call soapbox-build, which puts Steam's library next to the program.
+steam = ["dep:steamworks", "dep:libc", "lightyear?/steam"]
+# Players, shared game state, messages, hosting and joining, and prediction of
+# the player's own movement.
+multiplayer = ["dep:lightyear", "dep:serde", "bevy/serialize", "bevy/bevy_curve"]
+# Avian physics, also predicted and judged fairly online.
+physics-2d = ["dep:avian2d", "lightyear?/avian2d"]
+physics-3d = ["dep:avian3d", "lightyear?/avian3d"]
+# Join by address, without Steam. Does nothing in browser builds.
+direct-connect = ["multiplayer", "lightyear/udp", "lightyear/netcode"]
+# Mark your own servers in the list, from a file you host.
+server-list = ["multiplayer", "dep:ehttp"]
+# Find and join servers through your own service.
+service = ["multiplayer", "lightyear/netcode", "dep:ehttp", "ehttp/json", "dep:serde_json", "dep:ed25519-dalek"]
+# Players talk to each other. Steam records it, so talking needs `steam` and
+# hearing needs `audio`; a server only needs this.
+voice-chat = ["multiplayer"]
+# Browser builds, and servers that browsers can join.
+web = ["service", "lightyear/webtransport", "lightyear/webtransport_self_signed", "bevy/webgl2", "dep:tokio"]
+# The service itself, as another mode of the server program.
+service-host = [
+    "service",
+    "dedicated-server",
+    "dep:axum",
+    "dep:tokio",
+    "dep:tower-http",
+    "dep:rusqlite",
+    "dep:sha2",
+    "dep:skillratings",
+]
+# A server program with a config file, admins, bans and logs.
+dedicated-server = ["multiplayer", "direct-connect", "dep:toml", "dep:ctrlc", "bevy/bevy_log"]
+# Embeds Fira Sans (about 1.9 MB) and uses it for all text that doesn't pick a font.
+default-font = ["client"]
+# Screenshots and scripted key, gamepad and mouse presses, driven by
+# environment variables. Leave it out of shipping builds.
+dev-tools = ["client", "avian2d?/debug-plugin", "avian3d?/debug-plugin"]
+# Tests that play the game without a window, tick by tick. For a game's
+# dev-dependencies.
+playtest = []
+
+[dependencies]
+# Only what a program without a window needs; features add the rest.
+bevy = { version = "0.20.1", default-features = false, features = ["std", "default_app", "multi_threaded"] }
+lightyear = { version = "0.31", optional = true, default-features = false, features = [
+    "std",
+    "client",
+    "server",
+    "replication",
+    "prediction",
+    "interpolation",
+    "frame_interpolation",
+    "input_native",
+] }
+avian2d = { version = "0.8", optional = true, default-features = false, features = [
+    "2d",
+    "parry-f32",
+    "parallel",
+    "xpbd_joints",
+] }
+avian3d = { version = "0.8", optional = true, default-features = false, features = [
+    "3d",
+    "parry-f32",
+    "parallel",
+    "xpbd_joints",
+    "collider-from-mesh",
+] }
+ehttp = { version = "0.8", optional = true }
+ed25519-dalek = { version = "3", optional = true }
+serde_json = { version = "1", optional = true }
+serde = { version = "1", optional = true, features = ["derive"] }
+steamworks = { version = "0.13.1", optional = true, features = ["raw-bindings"] }
+
+toml = { version = "1", optional = true }
+# Bevy only listens for Ctrl+C. This also hears systemd, Docker and closed terminals.
+ctrlc = { version = "3.4", optional = true, features = ["termination"] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+axum = { version = "0.8.9", optional = true }
+rusqlite = { version = "0.44", optional = true, features = ["bundled", "fallible_uint"] }
+sha2 = { version = "0.11", optional = true }
+skillratings = { version = "0.29.3", optional = true }
+tokio = { version = "1", optional = true, features = ["rt-multi-thread", "net", "time"] }
+tower-http = { version = "0.6", optional = true, features = ["cors", "fs"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Already part of Rust's standard library on Linux; used to ask X11 for the monitor's size.
+libc = { version = "0.2", optional = true }
+
+[[example]]
+name = "room"
+required-features = ["3d", "graphics"]
+
+[[example]]
+name = "looks"
+required-features = ["2d", "graphics", "default-font"]
+
+[lints.rust]
+missing_docs = "warn"
+
+[lints.clippy]
+# Systems take one parameter per thing they use, and queries spell out theirs.
+too_many_arguments = "allow"
+type_complexity = "allow"

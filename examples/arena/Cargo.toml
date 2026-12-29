@@ -1,0 +1,49 @@
+[package]
+name = "arena"
+description = "A small top-down shooter that uses everything Soapbox has."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+default-run = "arena"
+
+[features]
+default = ["client", "direct-connect"]
+# The game with a window. Without it, the rules still build.
+client = ["soapbox/client", "soapbox/graphics", "soapbox/2d", "soapbox/audio", "soapbox/default-font"]
+direct-connect = ["soapbox/direct-connect", "soapbox/server-list"]
+steam = ["soapbox/steam"]
+# The browser build, made by the starter's tools/web.sh.
+web = ["client", "soapbox/web"]
+# The dedicated server: `cargo run -p arena --bin server --no-default-features -F server`.
+# With `--service` it is the game's service.
+server = ["soapbox/dedicated-server", "soapbox/service-host"]
+# The same, for servers that browsers can join.
+web-server = ["server", "soapbox/web"]
+dev-tools = ["soapbox/dev-tools"]
+
+[dependencies]
+soapbox = { path = "../../crates/soapbox", default-features = false, features = ["multiplayer", "physics-2d", "service", "voice-chat"] }
+bevy = { version = "0.20.1", default-features = false }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+soapbox = { path = "../../crates/soapbox", default-features = false, features = ["playtest"] }
+
+[build-dependencies]
+soapbox-build = { path = "../../crates/soapbox-build" }
+
+[[bin]]
+name = "arena"
+path = "src/main.rs"
+required-features = ["client"]
+
+[[bin]]
+name = "server"
+path = "src/server.rs"
+required-features = ["server"]
+
+[lints.clippy]
+too_many_arguments = "allow"
+type_complexity = "allow"

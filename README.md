@@ -1,0 +1,218 @@
+# Soapbox
+
+The parts every game needs, on top of [Bevy](https://bevy.org): saved settings,
+menus, pause, gamepads, graphics and sound settings. Steam, multiplayer, servers
+and ranks are there when a game wants them. A new game starts from an empty scene
+with all of that already working.
+
+It is made for desktop games. Browser builds are an extra: they can't do every
+effect, and they are tested less.
+
+## Start a game
+
+```sh
+cargo install cargo-generate
+cargo generate --git https://github.com/mcaveniathor/soapbox starter
+```
+
+It asks whether the game is 2D or 3D, whether it uses Steam, whether it is
+played online and whether to build it for browsers too. Then `cargo run` in the
+new folder. `src/scene.rs` has a camera, a light, some ground and a cube to
+replace. An online game also has `src/rules.rs`, which runs the same way alone,
+for a host and on a server.
+
+`examples/arena` is a small shooter that uses nearly everything here.
+
+To add Soapbox to a game you already have:
+
+```toml
+[dependencies]
+soapbox = { git = "https://github.com/mcaveniathor/soapbox", tag = "v0.2.0" }
+bevy = { version = "0.20.1", default-features = false }
+```
+
+It is not on crates.io. It is young: things will still change between versions,
+and so far it has only been tried on Linux.
+
+## How it works
+
+`Game` collects what has to be known before the window opens, and builds a
+normal Bevy `App`:
+
+```rust
+Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
+    .settings::<GameplaySettings>()   // saved between runs
+    .theme(Theme { primary: Color::srgb(0.8, 0.3, 0.1), ..default() })
+    .build()                          // an `App`; carry on as usual
+    .add_settings_rows(Tab::new("Gameplay"), [
+        Row::toggle("Screen shake", |s: &mut GameplaySettings| &mut s.shake),
+    ])
+    .add_systems(OnEnter(Screen::Playing), start)
+    .run()
+```
+
+- **Screens.** `Screen` is `Menu`, `Lobby` or `Playing`. Add your own steps
+  inside `Playing` with Bevy's `SubStates`.
+- **Camera.** The menus are drawn on the game's camera, so there must be one
+  while the menu is open.
+- **Pause.** Escape or Start stops virtual time, which `Time`, `FixedUpdate`
+  and physics use. Set `PauseMode::Overlay` when the game has to carry on, as
+  in an online match. Put `.run_if(menu_closed)` on systems that read input.
+- **Menus.** `add_menu_item` and `add_pause_item` add buttons and pages; edit
+  the `MenuItems` resource to change the ones already there. A `LivePage` works
+  out what is on it as the game changes, and can have large cards to choose
+  between. `draw_title` replaces the name at the top of the main menu.
+- **Looks.** The menus are plain until you give them a `Theme`: colours, outlines,
+  corners, shadows, tilt, capitals, how things appear. `Theme::restyle` changes
+  single parts, such as only the main menu's buttons. Setting `Ui::theme` while
+  the game runs redraws the open page. Your own interface can match with
+  `Ui::style`. For what a theme can't describe, such as pictures, every part has a
+  `MenuPart` component to find it by. `cargo run -p soapbox --example looks -F 2d`
+  switches between three looks.
+- **Sounds.** Give a sound a `Mix` and it follows the volume settings. A `Loop`
+  fades in and out between screens.
+- **Graphics.** Put `MainCamera` on the camera and `KeyLight` on the sun, and the
+  graphics settings apply to them. `SceneLook` holds the fog, haze and shadow
+  distance that suit the scene. Browser builds leave out what WebGL can't do:
+  ambient occlusion, TAA, contact shadows, light shafts, depth of field and
+  motion blur.
+- **Ray tracing.** With the feature `ray-tracing`, the settings have a row for it.
+  Everything with a `StandardMaterial` takes part, except what has `NotRayTraced`.
+  `SceneLook::sky` is its light from the sky.
+- **No window.** `build_dedicated()` runs the same game without a window,
+  graphics or menus.
+
+Settings are saved to `settings.toml` in a folder named after the game's id:
+`~/.config` on Linux, `~/Library/Preferences` on macOS and `%LocalAppData%` on
+Windows.
+
+## Test the rules
+
+With the feature `playtest`, a test plays the game without a window, tick by
+tick and as fast as the computer can. It does the same every time:
+
+```toml
+[dev-dependencies]
+soapbox = { git = "...", tag = "...", default-features = false, features = ["playtest"] }
+```
+
+```rust
+#[test]
+fn steering_moves_the_piece() {
+    let mut play = Playtest::new(Game::new(ID, TITLE, VERSION), rules::plugin);
+    play.start();
+    play.input(Steer(Vec2::X));     // until it is given something else
+    play.ticks(64);                 // a second
+    assert!(play.one::<Place>().0.x > 1.0);
+}
+```
+
+`play.until("someone wins", 60.0, |world| ...)` waits for something, and says so
+if it never happens. Make every `Rng` from the `Seed` resource, which is the same
+in every test. `examples/arena/tests/rules.rs` has more.
+
+## Steam
+
+`.steam(app_id)` starts Steam before the window and the renderer, which its
+overlay needs. If Steam isn't running, the game starts without it and
+`Steam::client()` is `None`. For anything the library has no wrapper for, use
+`soapbox::steam::steamworks`.
+
+The `soapbox-build` crate, called from the game's `build.rs`, puts Steam's
+library next to the program. `tools/package.sh` (or `package.ps1` on Windows)
+in a new game then collects a release build in `dist/`, and
+`tools/steampipe/app_build.vdf` uploads it.
+
+On Linux the overlay only works on X11, so a game started by Steam uses that
+even on a Wayland desktop. `SOAPBOX_WAYLAND=1` turns that off.
+
+## Multiplayer
+
+The rules of the game are written once. They run on one copy of the game, which
+is in charge, and the others send it their input:
+
+```rust
+app.component::<Place>().replicate().predict();   // sent to everyone
+app.add_player_input::<Steer>();                  // sent to the copy in charge
+app.add_observer(give_piece);                     // on `PlayerEnters`
+app.add_systems(FixedUpdate, walk);               // with the filter `Simulated`
+```
+
+Playing alone, hosting for friends and running on a server all go through those
+same rules. The menus for hosting, finding and joining matches, the lobby,
+passwords, and removing and muting players are part of the library.
+The docs of `soapbox::multiplayer` have the whole example. A game for two can
+use `.max_players(2).start_when_full()`, and its matches start by themselves.
+
+Copies of the game can only play together if they have the same version. Give
+`.online_version("3")` to let updates that don't change the rules play with
+older ones.
+
+- **Physics.** `physics-2d` and `physics-3d` keep Avian's bodies in step.
+  `Shots` tests a shot against where the shooter saw everyone, and
+  `OnlyNearby` sends each player only what is near them.
+- **Voice.** Set `Voice::mic_wanted` while the push-to-talk key is down. Players
+  talk with friends only, until they change it.
+- **Servers, ranks and browser games.** See [docs/servers.md](docs/servers.md).
+
+It is built on [lightyear](https://github.com/cBournhonesque/lightyear), and
+everything that can do is still available.
+
+## Features
+
+| Feature | Default | Adds |
+| --- | --- | --- |
+| (none) | | `build_dedicated`, `Screen`, random numbers |
+| `client` | yes | Window, saved settings, menus, pause, gamepads |
+| `graphics` | yes | Quality and effects settings, presets, FPS counter |
+| `3d` | yes | Bevy's 3D renderer |
+| `ray-tracing` | | Ray-traced lighting, for graphics cards that can |
+| `2d` | | Bevy's 2D renderer, and a camera that follows and fits the window |
+| `audio` | yes | Volumes, fading loops, menu sounds |
+| `steam` | | Steam, its overlay and controller pictures |
+| `multiplayer` | | Hosting, joining, players, shared state, prediction, a lobby |
+| `direct-connect` | | Join by address, without Steam |
+| `voice-chat` | | Players talk to each other. Talking needs `steam` |
+| `physics-2d`, `physics-3d` | | Avian physics that also works online, and fair shots |
+| `dedicated-server` | | A server program with settings, admins, bans and a log |
+| `server-list` | | Marks your own servers in the list, from a file you host |
+| `service` | | Finds servers, ranks, unlocks and ranked matches through your own service |
+| `service-host` | | That service, as a mode of the server program |
+| `web` | | Browser builds that play online, and servers for them |
+| `default-font` | yes | Fira Sans, built into the program |
+| `dev-tools` | | Scripted input and screenshots, for testing |
+| `playtest` | | Tests that play the game without a window |
+
+Each Soapbox version works with one Bevy version. This one is for Bevy 0.20.
+
+## Work on Soapbox
+
+- `tools/check.sh` lints every feature on its own and runs the tests. The first
+  run takes a while. `tools/check.sh quick` only does everything at once.
+  Neither builds for browsers; `tools/check.sh web` does, and needs
+  `rustup target add wasm32-unknown-unknown`.
+- `cargo run -p arena` plays the example. `-- --bot` plays by itself.
+- `cargo run -p soapbox --example room -F ray-tracing` shows the graphics settings.
+- `tools/starter.sh run` makes a game from `starter/` against the library in
+  this folder and runs it. It needs `cargo-generate`.
+- `dev-tools` plays a script and saves screenshots, so a change can be checked
+  without touching anything:
+
+  ```sh
+  mkdir -p shots
+  SOAPBOX_PRESS=3:pad:South,5:pad:Start SOAPBOX_SHOTS=$PWD/shots:2,7 SOAPBOX_EXIT=8 \
+      tools/starter.sh run --features dev-tools
+  ```
+
+On Linux, building needs `libasound2-dev libudev-dev libwayland-dev
+libxkbcommon-dev`.
+
+## License
+
+Soapbox is under the [MIT](LICENSE-MIT) or the [Apache 2.0](LICENSE-APACHE)
+license, whichever you prefer. Unless you say otherwise, what you contribute is
+under both, without further conditions.
+
+Fira Sans is under the SIL Open Font License. Its license is in
+`crates/soapbox/assets/fonts` and has to ship with games that use
+`default-font`.

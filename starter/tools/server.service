@@ -1,0 +1,33 @@
+# Keeps a server running on Linux, also after a restart. Copy the folder that
+# tools/package.sh --server made to /opt/game, and this file to
+# /etc/systemd/system/game-server.service. Then:
+#
+#   sudo useradd --system game
+#   sudo systemctl enable --now game-server
+#   journalctl -u game-server -f
+#
+# With `steam = true` it also needs linux64/steamclient.so from SteamCMD, in
+# /var/lib/game-server/.steam/sdk64/.
+#
+# Its settings are in /var/lib/game-server/server.toml after the first start.
+# For the service, copy this file to game-service.service, and change
+# StateDirectory, WorkingDirectory and ExecStart, which gets `--service`.
+[Unit]
+Description=Game server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=game
+StateDirectory=game-server
+WorkingDirectory=/var/lib/game-server
+Environment=HOME=/var/lib/game-server
+ExecStart=/opt/game/server
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

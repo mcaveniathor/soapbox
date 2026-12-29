@@ -1,0 +1,75 @@
+{%- assign lib = 'git = "https://github.com/mcaveniathor/soapbox", tag = "v0.2.0"' -%}
+[package]
+name = "{{project-name}}"
+version = "0.1.0"
+edition = "2024"
+publish = false
+{%- if online %}
+default-run = "{{project-name}}"
+{%- endif %}
+
+[features]
+default = ["client"{% if steam %}, "steam"{% endif %}]
+# The game with its window. See soapbox's README for what else there is.
+client = ["soapbox/client", "soapbox/graphics", "soapbox/{% if dimensions == "2D" %}2d{% else %}3d{% endif %}", "soapbox/audio", "soapbox/default-font"]
+{%- if steam %}
+steam = ["soapbox/steam"]
+{%- endif %}
+{%- if web %}
+# The browser build, made by tools/web.sh.
+web = ["client", {% if online %}"soapbox/web"{% else %}"bevy/webgl2"{% endif %}]
+{%- endif %}
+{%- if online %}
+# The server program: cargo run --bin server --no-default-features -F server
+server = ["soapbox/dedicated-server", "soapbox/service-host"{% if web %}, "soapbox/web"{% endif %}{% if steam %}, "steam"{% endif %}]
+{%- endif %}
+# For testing: scripted presses and screenshots. Not for shipping builds.
+dev-tools = ["soapbox/dev-tools"]
+
+[dependencies]
+# Bevy's derives need it here by name. soapbox turns on the features it uses;
+# add others here. Keep the version the one soapbox is made for.
+bevy = { version = "0.20.1", default-features = false }
+soapbox = { {{lib}}, default-features = false{% if online %}, features = ["multiplayer", "direct-connect", "service"{% if steam %}, "voice-chat"{% endif %}]{% endif %} }
+{%- if online %}
+serde = { version = "1", features = ["derive"] }
+{%- endif %}
+{%- if web and online %}
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+# Newer versions don't compile with governor 0.10.4, which lightyear uses.
+wasm-bindgen = "=0.2.130"
+{%- endif %}
+
+[build-dependencies]
+soapbox-build = { {{lib}} }
+
+[[bin]]
+name = "{{project-name}}"
+path = "src/main.rs"
+required-features = ["client"]
+{%- if online %}
+
+[[bin]]
+name = "server"
+path = "src/bin/server.rs"
+required-features = ["server"]
+{%- endif %}
+
+[lints.clippy]
+# Systems take one parameter per thing they use, and queries spell out theirs.
+too_many_arguments = "allow"
+type_complexity = "allow"
+
+# Faster iteration: optimize dependencies even in debug builds.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+# Shipping builds: smaller, faster executable at the cost of longer link time.
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

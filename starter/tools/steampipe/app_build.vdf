@@ -1,0 +1,38 @@
+// Uploads dist/ to Steam. Replace 480, 481 and 482 with your App ID and the
+// depot IDs from Steamworks > SteamPipe > Depots, then:
+//
+//   steamcmd +login <account> +run_app_build "$PWD/tools/steampipe/app_build.vdf" +quit
+//
+// steamcmd needs the full path. Set the new build live in Steamworks >
+// SteamPipe > Builds. Give the Linux depot the Steam Linux Runtime 3.0 in
+// Steamworks > Installation > Linux Runtime.
+"AppBuild"
+{
+	"AppID"		"480"
+	"Desc"		""
+	"ContentRoot"	"../../dist/"
+	"BuildOutput"	"../../dist/steampipe-output/"
+	"Preview"	"0"	// 1 checks the files without uploading them
+
+	"Depots"
+	{
+		"481"
+		{
+			"FileMapping"
+			{
+				"LocalPath"	"windows/*"
+				"DepotPath"	"."
+				"Recursive"	"1"
+			}
+		}
+		"482"
+		{
+			"FileMapping"
+			{
+				"LocalPath"	"linux/*"
+				"DepotPath"	"."
+				"Recursive"	"1"
+			}
+		}
+	}
+}

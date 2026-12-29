@@ -1,0 +1,324 @@
+//! Copies the settings onto cameras and lights.
+
+use bevy::anti_alias::contrast_adaptive_sharpening::ContrastAdaptiveSharpening;
+use bevy::anti_alias::fxaa::Fxaa;
+use bevy::anti_alias::smaa::{Smaa, SmaaPreset};
+use bevy::camera::Hdr;
+use bevy::post_process::bloom::Bloom;
+use bevy::post_process::effect_stack::{ChromaticAberration, Vignette};
+use bevy::prelude::*;
+use bevy::render::view::{ColorGrading, ColorGradingGlobal, Msaa};
+
+#[cfg(feature = "3d")]
+pub(super) use three_d::{follow_focus, lights};
+
+use super::{AntiAliasing, BloomLevel, GraphicsSettings, MainCamera};
+#[cfg(feature = "3d")]
+use crate::scene::{FocusDistance, SceneLook};
+
+/// Every camera when a setting changed, and new cameras straight away.
+pub(super) fn cameras(
+    settings: Res<GraphicsSettings>,
+    #[cfg(feature = "3d")] look: Res<SceneLook>,
+    #[cfg(feature = "3d")] cameras_3d: Query<Option<&FocusDistance>, With<Camera3d>>,
+    cameras: Query<(Entity, Ref<MainCamera>)>,
+    mut commands: Commands,
+) {
+    let changed = settings.is_changed();
+    #[cfg(feature = "3d")]
+    let changed = changed || look.is_changed();
+    for (camera, marker) in &cameras {
+        if !(changed || marker.is_added()) {
+            continue;
+        }
+        let mut e = commands.entity(camera);
+        #[cfg(feature = "3d")]
+        if let Ok(focus) = cameras_3d.get(camera) {
+            common(&mut e, &settings, true);
+            three_d::camera(&mut e, &settings, &look, focus);
+            continue;
+        }
+        common(&mut e, &settings, false);
+    }
+}
+
+/// What 2D and 3D cameras share.
+fn common(e: &mut EntityCommands, s: &GraphicsSettings, has_taa: bool) {
+    e.insert(Hdr);
+
+    use AntiAliasing as A;
+    let aa = s.anti_aliasing_active(has_taa);
+    e.insert(if aa == A::Msaa4 { Msaa::Sample4 } else { Msaa::Off });
+    if aa == A::Fxaa {
+        e.insert(Fxaa::default())
+    } else {
+        e.remove::<Fxaa>()
+    };
+    if aa == A::Smaa {
+        e.insert(Smaa { preset: SmaaPreset::High })
+    } else {
+        e.remove::<Smaa>()
+    };
+    if has_taa && s.sharpening && aa != A::Off {
+        e.insert(ContrastAdaptiveSharpening { enabled: true, sharpening_strength: 0.5, denoise: false });
+    } else {
+        e.remove::<ContrastAdaptiveSharpening>();
+    }
+
+    match s.bloom {
+        BloomLevel::Off => e.remove::<Bloom>(),
+        BloomLevel::Subtle => e.insert(Bloom { intensity: 0.08, ..Bloom::NATURAL }),
+        BloomLevel::Strong => e.insert(Bloom::NATURAL),
+    };
+
+    if s.lens_effects {
+        let fringe = ChromaticAberration { intensity: 0.012, ..default() };
+        e.insert((Vignette { intensity: 0.35, ..default() }, fringe));
+    } else {
+        e.remove::<(Vignette, ChromaticAberration)>();
+    }
+
+    e.insert(ColorGrading { global: ColorGradingGlobal { exposure: s.brightness(), ..default() }, ..default() });
+}
+
+#[cfg(feature = "3d")]
+mod three_d {
+    use bevy::anti_alias::taa::TemporalAntiAliasing;
+    use bevy::core_pipeline::prepass::{DepthPrepass, MotionVectorPrepass, NormalPrepass};
+    use bevy::light::{
+        CascadeShadowConfigBuilder, DirectionalLightShadowMap, FogVolume, ShadowFilteringMethod, VolumetricFog,
+        VolumetricLight,
+    };
+    use bevy::pbr::{ContactShadows, ScreenSpaceAmbientOcclusion, ScreenSpaceAmbientOcclusionQualityLevel as Ssao};
+    use bevy::post_process::dof::{DepthOfField, DepthOfFieldMode};
+    use bevy::post_process::motion_blur::MotionBlur;
+    use bevy::prelude::*;
+    use bevy::render::camera::{MipBias, TemporalJitter};
+
+    use super::super::{AntiAliasing, DofMode, GraphicsSettings, Level};
+    use crate::scene::{FocusDistance, KeyLight, SceneLook};
+
+    pub fn camera(e: &mut EntityCommands, s: &GraphicsSettings, look: &SceneLook, focus: Option<&FocusDistance>) {
+        let taa = s.anti_aliasing_active(true) == AntiAliasing::Taa;
+        if taa {
+            e.insert(TemporalAntiAliasing::default());
+        } else {
+            // Its jitter would shake the image with nothing to resolve it.
+            e.remove::<(TemporalAntiAliasing, TemporalJitter, MipBias)>();
+        }
+
+        // Temporal filtering only looks right with TAA to smooth it.
+        e.insert(match s.shadows {
+            Level::Low => ShadowFilteringMethod::Hardware2x2,
+            Level::Ultra if taa => ShadowFilteringMethod::Temporal,
+            _ => ShadowFilteringMethod::Gaussian,
+        });
+
+        let ssao = s.ambient_occlusion_active();
+        if ssao {
+            let quality_level = match s.ambient_occlusion {
+                Level::Off | Level::Low => Ssao::Low,
+                Level::Medium => Ssao::Medium,
+                Level::High => Ssao::High,
+                Level::Ultra => Ssao::Ultra,
+            };
+            e.insert(ScreenSpaceAmbientOcclusion { quality_level, ..default() });
+        } else {
+            e.remove::<ScreenSpaceAmbientOcclusion>();
+        }
+
+        let contact = s.contact_shadows_active();
+        if contact {
+            e.insert(ContactShadows::default())
+        } else {
+            e.remove::<ContactShadows>()
+        };
+
+        if s.depth_of_field == DofMode::Off {
+            e.remove::<DepthOfField>();
+        } else {
+            let bokeh = s.depth_of_field == DofMode::Bokeh;
+            e.insert(DepthOfField {
+                mode: if bokeh { DepthOfFieldMode::Bokeh } else { DepthOfFieldMode::Gaussian },
+                focal_distance: focus.map_or(10.0, |f| f.0),
+                aperture_f_stops: 2.8,
+                ..default()
+            });
+        }
+
+        if s.motion_blur {
+            e.insert(MotionBlur::default())
+        } else {
+            e.remove::<MotionBlur>()
+        };
+
+        match &look.fog {
+            Some(fog) if s.fog => e.insert(fog.clone()),
+            _ => e.remove::<DistanceFog>(),
+        };
+
+        if s.light_shafts && look.haze.is_some() {
+            e.insert(VolumetricFog { ambient_intensity: 0.0, step_count: 48, jitter: 0.5, ..default() });
+        } else {
+            e.remove::<VolumetricFog>();
+        }
+
+        let traced = s.ray_tracing_active();
+        #[cfg(feature = "ray-tracing")]
+        ray_tracing(e, traced);
+
+        // Each effect adds the prepasses it needs; drop the ones nothing needs any more.
+        if !(ssao || contact || taa || s.motion_blur || traced) {
+            e.remove::<DepthPrepass>();
+        }
+        if !ssao {
+            e.remove::<NormalPrepass>();
+        }
+        if !(taa || s.motion_blur || traced) {
+            e.remove::<MotionVectorPrepass>();
+        }
+    }
+
+    #[cfg(feature = "ray-tracing")]
+    fn ray_tracing(e: &mut EntityCommands, on: bool) {
+        use bevy::camera::CameraMainTextureUsages;
+        use bevy::core_pipeline::prepass::{DeferredPrepass, DeferredPrepassDoubleBuffer, DepthPrepassDoubleBuffer};
+        use bevy::render::render_resource::TextureUsages;
+        use bevy::solari::prelude::SolariLighting;
+
+        if on {
+            e.insert((
+                // ReSTIR shares what rays find between pixels and frames. Without it there is
+                // more grain than the denoiser can hide.
+                SolariLighting { restir: true, ..default() },
+                // It writes to the picture from a compute shader.
+                CameraMainTextureUsages::default().with(TextureUsages::STORAGE_BINDING),
+            ));
+        } else {
+            e.remove::<(SolariLighting, DeferredPrepass, DeferredPrepassDoubleBuffer, DepthPrepassDoubleBuffer)>();
+            e.insert(CameraMainTextureUsages::default());
+        }
+    }
+
+    /// Marks the haze that light shafts show up in.
+    #[derive(Component)]
+    pub struct HazeVolume;
+
+    /// Shadows, and the haze for light shafts.
+    pub fn lights(
+        settings: Res<GraphicsSettings>,
+        look: Res<SceneLook>,
+        mut lights: Query<(Entity, &mut DirectionalLight, Ref<KeyLight>)>,
+        volumes: Query<Entity, With<HazeVolume>>,
+        mut shadow_map: ResMut<DirectionalLightShadowMap>,
+        mut commands: Commands,
+    ) {
+        let s = &*settings;
+        let changed = settings.is_changed() || look.is_changed();
+        let (size, cascades) = match s.shadows {
+            Level::Off | Level::Low => (512, 1),
+            Level::Medium => (1024, 2),
+            Level::High => (2048, 3),
+            Level::Ultra => (4096, 4),
+        };
+        // WebGL has one.
+        let cascades = if super::super::WEBGL { 1 } else { cascades };
+        for (entity, mut light, marker) in &mut lights {
+            if !(changed || marker.is_added()) {
+                continue;
+            }
+            light.shadow_maps_enabled = s.shadow_maps_active();
+            light.contact_shadows_enabled = s.contact_shadows_active();
+            let far = if look.shadow_distance > 1.0 { look.shadow_distance } else { 1.0 };
+            let config = CascadeShadowConfigBuilder {
+                num_cascades: cascades,
+                maximum_distance: far,
+                first_cascade_far_bound: if cascades == 1 { far } else { far / 9.0 },
+                ..default()
+            };
+            let mut e = commands.entity(entity);
+            e.insert(config.build());
+            if s.light_shafts {
+                e.insert(VolumetricLight)
+            } else {
+                e.remove::<VolumetricLight>()
+            };
+        }
+        if !changed {
+            return;
+        }
+        if shadow_map.size != size {
+            shadow_map.size = size;
+        }
+        for volume in &volumes {
+            commands.entity(volume).despawn();
+        }
+        if let Some(haze) = look.haze.as_ref().filter(|_| s.light_shafts) {
+            commands.spawn((
+                FogVolume {
+                    fog_color: haze.color,
+                    density_factor: haze.density,
+                    scattering_asymmetry: 0.7,
+                    ..default()
+                },
+                Transform::from_translation(haze.center).with_scale(haze.size),
+                HazeVolume,
+            ));
+        }
+    }
+
+    pub fn follow_focus(mut cameras: Query<(&FocusDistance, &mut DepthOfField)>) {
+        for (focus, mut blur) in &mut cameras {
+            if (blur.focal_distance - focus.0).abs() > 0.01 {
+                blur.focal_distance = focus.0;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app() -> App {
+        let mut app = App::new();
+        app.init_resource::<GraphicsSettings>().add_systems(PostUpdate, cameras);
+        #[cfg(feature = "3d")]
+        app.init_resource::<SceneLook>();
+        app
+    }
+
+    #[test]
+    fn a_camera_spawned_later_gets_every_option() {
+        let mut app = app();
+        app.insert_resource(GraphicsSettings { lens_effects: true, anti_aliasing: AntiAliasing::Fxaa, ..default() });
+        app.update();
+        app.update();
+        let camera = app.world_mut().spawn(MainCamera).id();
+        app.update();
+        let camera = app.world().entity(camera);
+        assert!(camera.contains::<Bloom>() && camera.contains::<Vignette>() && camera.contains::<Fxaa>());
+    }
+
+    #[test]
+    fn options_come_off_again_on_every_camera() {
+        let mut app = app();
+        let cameras = [app.world_mut().spawn(MainCamera).id(), app.world_mut().spawn(MainCamera).id()];
+        app.update();
+        app.world_mut().resource_mut::<GraphicsSettings>().bloom = BloomLevel::Off;
+        app.update();
+        for camera in cameras {
+            assert!(!app.world().entity(camera).contains::<Bloom>());
+        }
+    }
+
+    #[cfg(feature = "2d")]
+    #[test]
+    fn a_2d_camera_gets_no_taa() {
+        let mut app = app();
+        app.insert_resource(GraphicsSettings { anti_aliasing: AntiAliasing::Taa, ..default() });
+        let camera = app.world_mut().spawn((MainCamera, Camera2d)).id();
+        app.update();
+        assert!(app.world().entity(camera).contains::<Smaa>());
+    }
+}

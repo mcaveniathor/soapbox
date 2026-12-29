@@ -1,0 +1,35 @@
+// Uploads the server program, so that players can run servers of their own.
+// It is a separate, free app of the type Tool: ask Valve for one in
+// Steamworks, then replace 490, 491 and 492 with its App ID and depot IDs:
+//
+//   steamcmd +login <account> +run_app_build "$PWD/tools/steampipe/server_build.vdf" +quit
+"AppBuild"
+{
+	"AppID"		"490"
+	"Desc"		""
+	"ContentRoot"	"../../dist/"
+	"BuildOutput"	"../../dist/steampipe-output/"
+	"Preview"	"0"	// 1 checks the files without uploading them
+
+	"Depots"
+	{
+		"491"
+		{
+			"FileMapping"
+			{
+				"LocalPath"	"server-windows/*"
+				"DepotPath"	"."
+				"Recursive"	"1"
+			}
+		}
+		"492"
+		{
+			"FileMapping"
+			{
+				"LocalPath"	"server-linux/*"
+				"DepotPath"	"."
+				"Recursive"	"1"
+			}
+		}
+	}
+}

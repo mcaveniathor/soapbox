@@ -1,0 +1,113 @@
+//! Soapbox: the parts every game needs, on top of [Bevy](bevy).
+//!
+//! ```no_run
+//! # #[cfg(feature = "client")] {
+//! use soapbox::prelude::*;
+//!
+//! Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
+//!     .build()
+//!     .add_systems(OnEnter(Screen::Playing), || info!("Go!"))
+//!     .run();
+//! # }
+//! ```
+//!
+//! [`Game`] returns a normal Bevy [`App`](bevy::prelude::App), so everything
+//! Bevy can do still works. The game's own `Cargo.toml` also has to list `bevy`,
+//! because Bevy's derives look for it there. What each feature adds:
+//!
+//! | Feature | Adds |
+//! | --- | --- |
+//! | (none) | [`Game::build_dedicated`], [`Screen`], [`rng`]: runs with no window |
+//! | `client` (default) | A window, saved settings, menus, pause and gamepad support ([`client`]) |
+//! | `graphics` (default) | Quality and effects settings, presets, FPS counter ([`graphics`]) |
+//! | `3d` (default) | Bevy's 3D renderer, and what [`scene`] has for it |
+//! | `ray-tracing` | Ray-traced lighting as a setting, for graphics cards that can |
+//! | `2d` | Bevy's 2D renderer, and a camera that follows and fits the window ([`scene::Camera2dRig`]) |
+//! | `audio` (default) | Volume settings, loops that fade between screens, menu sounds ([`audio`]) |
+//! | `steam` | Steam, its overlay and controller pictures ([`steam`]) |
+//! | `multiplayer` | Hosting, joining, players, shared state, prediction, a lobby ([`multiplayer`]) |
+//! | `direct-connect` | Join by address, without Steam |
+//! | `voice-chat` | Players talk to each other. Talking needs `steam`, hearing needs `audio` ([`multiplayer::Voice`]) |
+//! | `physics-2d`, `physics-3d` | Avian physics that also works online, and fair shots ([`physics`]) |
+//! | `dedicated-server` | A server program with settings, admins, bans and a log ([`server`]) |
+//! | `server-list` | Marks your own servers in the list, from a file you host ([`Game::official_servers`]) |
+//! | `service` | Finds servers, ranks, unlocks and ranked matches through your own service ([`service`]) |
+//! | `service-host` | That service, as a mode of the server program |
+//! | `web` | Browser builds that play online, and servers for them |
+//! | `default-font` (default) | Fira Sans for all text that doesn't pick a font |
+//! | `dev-tools` | Scripted input and screenshots ([`dev_tools`]) |
+//! | `playtest` | Tests that play the game without a window ([`playtest`]) |
+
+#[cfg(feature = "audio")]
+pub mod audio;
+#[cfg(feature = "client")]
+pub mod client;
+#[cfg(feature = "dev-tools")]
+pub mod dev_tools;
+mod game;
+#[cfg(feature = "graphics")]
+pub mod graphics;
+#[cfg(feature = "multiplayer")]
+pub mod multiplayer;
+#[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
+pub mod physics;
+#[cfg(feature = "playtest")]
+pub mod playtest;
+pub mod rng;
+#[cfg(any(feature = "2d", feature = "3d"))]
+pub mod scene;
+mod screen;
+#[cfg(feature = "dedicated-server")]
+pub mod server;
+#[cfg(feature = "service")]
+pub mod service;
+#[cfg(feature = "steam")]
+pub mod steam;
+
+pub use game::{Game, GameInfo};
+pub use screen::Screen;
+
+/// Everything a game usually needs, including Bevy's own prelude.
+pub mod prelude {
+    pub use crate::rng::{Rng, Seed};
+    pub use crate::{Game, GameInfo, Screen};
+    #[doc(no_inline)]
+    pub use bevy::prelude::*;
+
+    #[cfg(feature = "audio")]
+    pub use crate::audio::{AudioSettings, Bus, Loop, Mix, sound};
+    #[cfg(feature = "client")]
+    pub use crate::client::{
+        AppClientExt, Line, LivePage, MenuItem, PauseMode, Row, Tab, Theme, Ui, UiSound, menu_closed, paused,
+    };
+    #[cfg(feature = "graphics")]
+    pub use crate::graphics::GraphicsSettings;
+    #[cfg(feature = "multiplayer")]
+    pub use crate::multiplayer::lightyear::prelude::{
+        AppComponentExt as _, AppInterpolationExt as _, Controlled, Interpolated, InterpolationRegistrationExt as _,
+        InterpolationTarget, NetworkTarget, Predicted, PredictionBuilderExt as _, Replicate,
+        input::native::{ActionState, InputMarker},
+    };
+    #[cfg(feature = "multiplayer")]
+    pub use crate::multiplayer::{
+        AppMessageExt, AppMultiplayerExt, FromPlayer, FromServer, MessageCommands, Player, PlayerEnters, Session,
+        SessionCommands, Simulated, To, WriteInput, in_charge,
+    };
+    #[cfg(feature = "voice-chat")]
+    pub use crate::multiplayer::{Speaking, Voice, VoiceGroup};
+    #[cfg(all(feature = "physics-2d", not(feature = "physics-3d")))]
+    pub use crate::physics::d2::{Hit, Shootable, Shots, avian::prelude::*};
+    #[cfg(all(feature = "physics-3d", not(feature = "physics-2d")))]
+    pub use crate::physics::d3::{Hit, Shootable, Shots, avian::prelude::*};
+    #[cfg(any(feature = "2d", feature = "3d"))]
+    pub use crate::scene::*;
+    #[cfg(feature = "service")]
+    pub use crate::service::{
+        Account, AccountCommands, Profile, RankedCommands, RankedMatch, RankedResult, RankedStarts, Unlock,
+    };
+    #[cfg(feature = "steam")]
+    pub use crate::steam::Steam;
+    #[cfg(feature = "client")]
+    #[doc(no_inline)]
+    pub use bevy::settings::{ReflectSettingsGroup, SettingsGroup};
+}

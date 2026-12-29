@@ -1,0 +1,29 @@
+[template]
+cargo_generate_version = ">=0.21"
+ignore = ["target", "Cargo.lock"]
+# Only these have placeholders; leave braces in the rest alone.
+include = ["Cargo.toml", "src/main.rs", "src/bin/server.rs", "src/scene_2d.rs", "src/scene_3d.rs", "AGENTS.md", "tools/Dockerfile"]
+
+[placeholders.dimensions]
+type = "string"
+prompt = "2D or 3D?"
+choices = ["3D", "2D"]
+default = "3D"
+
+[placeholders.steam]
+type = "bool"
+prompt = "Use Steam?"
+default = true
+
+[placeholders.online]
+type = "bool"
+prompt = "Play online? Adds multiplayer, a server program and packaging for it"
+default = false
+
+[placeholders.web]
+type = "bool"
+prompt = "Also build for browsers? They can't do every effect, and Soapbox tests them less than desktop"
+default = false
+
+[hooks]
+post = ["choose.rhai"]

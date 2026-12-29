@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Lint and test everything:
+#
+#   tools/check.sh          # also each feature on its own, which takes a while
+#   tools/check.sh quick    # only everything at once
+#   tools/check.sh web      # only what browser builds need, which the others skip
+#
+# A missing `cfg` only shows in the combination that lacks it.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+lint() {
+    echo "== $*"
+    cargo clippy --all-targets "$@" -- -D warnings
+}
+
+# Browser builds are an extra, so the usual checks don't wait for them.
+if [[ "${1:-}" == web ]]; then
+    lint -p soapbox --no-default-features --features web
+    lint -p soapbox --no-default-features --features dedicated-server,service,web
+    lint -p arena --no-default-features --features web
+    lint -p arena --no-default-features --features web-server
+    cargo test -p arena --no-default-features --features web-server --test service
+    cargo build -p arena --target wasm32-unknown-unknown --no-default-features --features web
+    exit
+fi
+
+cargo fmt --check
+lint -p soapbox-build
+if [[ "${1:-}" != quick ]]; then
+    lint -p soapbox --no-default-features
+    for features in \
+        client graphics 2d 3d ray-tracing audio steam default-font dev-tools playtest \
+        multiplayer direct-connect server-list voice-chat physics-2d physics-3d \
+        dedicated-server service service-host \
+        client,steam client,multiplayer client,steam,multiplayer \
+        client,service,direct-connect client,audio,steam,voice-chat \
+        multiplayer,physics-2d multiplayer,physics-3d \
+        dedicated-server,steam dedicated-server,service
+    do
+        lint -p soapbox --no-default-features --features "$features"
+    done
+    lint -p arena --no-default-features
+    lint -p arena --no-default-features --features server
+    lint -p arena --features steam,dev-tools
+fi
+lint -p soapbox --all-features
+cargo test -p soapbox --no-default-features
+cargo test -p soapbox --all-features
+cargo test -p soapbox --no-default-features --features physics-3d --test no_window
+# Playing a game in a test, with as little as possible and with physics in two dimensions.
+cargo test -p soapbox --no-default-features --features playtest --test playtest
+cargo test -p soapbox --no-default-features --features playtest,multiplayer,physics-2d --test playtest
+# These tests need physics in two dimensions only.
+cargo test -p soapbox --no-default-features --features direct-connect,physics-2d --test nearby --test shots
+cargo test -p soapbox-build
+# Whole matches, with real servers and a service.
+cargo test -p arena --no-default-features --features server
+cargo test -p arena --no-default-features --features direct-connect --test bots
