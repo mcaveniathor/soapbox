@@ -17,6 +17,8 @@ mod lod;
 #[cfg(feature = "ray-tracing")]
 mod ray_tracing;
 mod rows;
+#[cfg(feature = "upscaling")]
+mod upscaling;
 
 use bevy::prelude::*;
 use bevy::settings::{ReflectSettingsGroup, SettingsGroup};
@@ -78,6 +80,20 @@ pub enum DofMode {
     Bokeh,
 }
 
+/// Drawing at a lower resolution and rebuilding the picture with FSR.
+#[derive(Reflect, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Upscaling {
+    /// Drawing at the window's resolution.
+    #[default]
+    Off,
+    /// Two thirds of the width and height.
+    Quality,
+    /// A little less than that.
+    Balanced,
+    /// Half the width and height.
+    Performance,
+}
+
 /// How soon models switch to their simpler meshes; see [`Lod`].
 #[derive(Reflect, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Detail {
@@ -109,6 +125,10 @@ pub struct GraphicsSettings {
     pub ambient_occlusion: Level,
     /// Only does something with the feature `ray-tracing`, on a graphics card that can.
     pub ray_tracing: bool,
+    /// Only does something with the feature `upscaling`, on a graphics card
+    /// that can, for 3D cameras with perspective that fill the window. The
+    /// presets leave it alone.
+    pub upscaling: Upscaling,
     pub model_detail: Detail,
     pub bloom: BloomLevel,
     pub light_shafts: bool,
@@ -129,6 +149,7 @@ impl Default for GraphicsSettings {
             contact_shadows: true,
             ambient_occlusion: Level::Medium,
             ray_tracing: false,
+            upscaling: Upscaling::Off,
             model_detail: Detail::High,
             bloom: BloomLevel::Subtle,
             light_shafts: false,
@@ -159,6 +180,7 @@ impl GraphicsSettings {
         }
         self.ambient_occlusion = Level::Off;
         self.depth_of_field = DofMode::Off;
+        self.upscaling = Upscaling::Off;
         (self.sharpening, self.contact_shadows, self.light_shafts, self.motion_blur) = (false, false, false, false);
     }
 
@@ -176,10 +198,21 @@ impl GraphicsSettings {
         false
     }
 
-    /// Ray tracing can't be combined with MSAA.
+    /// Whether the picture is upscaled: the player wants it, the graphics card
+    /// can, and no rays are traced.
+    #[cfg(any(feature = "2d", feature = "3d"))]
+    pub fn upscaling_active(&self) -> bool {
+        #[cfg(feature = "upscaling")]
+        return self.upscaling != Upscaling::Off && upscaling::supported() && !self.ray_tracing_active();
+        #[cfg(not(feature = "upscaling"))]
+        false
+    }
+
+    /// Ray tracing can't be combined with MSAA. Upscaling smooths edges itself.
     #[cfg(any(feature = "2d", feature = "3d"))]
     fn anti_aliasing_active(&self, is_3d: bool) -> AntiAliasing {
         match self.anti_aliasing {
+            _ if is_3d && self.upscaling_active() => AntiAliasing::Off,
             AntiAliasing::Msaa4 if is_3d && self.ray_tracing_active() => AntiAliasing::Taa,
             AntiAliasing::Taa if !is_3d => AntiAliasing::Smaa,
             as_chosen => as_chosen,
@@ -189,7 +222,9 @@ impl GraphicsSettings {
     /// Ambient occlusion can't be combined with MSAA. Rays find the real one.
     #[cfg(feature = "3d")]
     fn ambient_occlusion_active(&self) -> bool {
-        self.ambient_occlusion != Level::Off && self.anti_aliasing != AntiAliasing::Msaa4 && !self.ray_tracing_active()
+        self.ambient_occlusion != Level::Off
+            && self.anti_aliasing_active(true) != AntiAliasing::Msaa4
+            && !self.ray_tracing_active()
     }
 
     /// With ray tracing, only light shafts still need shadow maps.
@@ -198,9 +233,27 @@ impl GraphicsSettings {
         self.shadows != Level::Off && (!self.ray_tracing_active() || self.light_shafts)
     }
 
+    // The next four look up the scene's depth or movement for each pixel of the
+    // finished picture, and upscaling has them for fewer.
+
+    #[cfg(feature = "3d")]
+    fn light_shafts_active(&self) -> bool {
+        self.light_shafts && !self.upscaling_active()
+    }
+
+    #[cfg(feature = "3d")]
+    fn depth_of_field_active(&self) -> DofMode {
+        if self.upscaling_active() { DofMode::Off } else { self.depth_of_field }
+    }
+
+    #[cfg(feature = "3d")]
+    fn motion_blur_active(&self) -> bool {
+        self.motion_blur && !self.upscaling_active()
+    }
+
     #[cfg(feature = "3d")]
     fn contact_shadows_active(&self) -> bool {
-        self.contact_shadows && self.shadows != Level::Off && !self.ray_tracing_active()
+        self.contact_shadows && self.shadows != Level::Off && !self.ray_tracing_active() && !self.upscaling_active()
     }
 }
 
@@ -285,6 +338,8 @@ impl Plugin for GraphicsPlugin {
             .add_systems(PostUpdate, lod::choose_meshes.after(TransformSystems::Propagate));
         #[cfg(feature = "ray-tracing")]
         app.add_plugins(ray_tracing::RayTracingPlugin);
+        #[cfg(feature = "upscaling")]
+        app.add_plugins(upscaling::UpscalingPlugin);
     }
 }
 

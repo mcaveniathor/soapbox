@@ -79,6 +79,10 @@ Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
 - **Ray tracing.** With the feature `ray-tracing`, the settings have a row for it.
   Everything with a `StandardMaterial` takes part, except what has `NotRayTraced`.
   `SceneLook::sky` is its light from the sky.
+- **Upscaling.** With the feature `upscaling`, the settings have a row for FSR 3.1,
+  which draws at a lower resolution and rebuilds the picture. It takes the place of
+  anti-aliasing. Contact shadows, light shafts, depth of field and motion blur are
+  off with it, and it is off while rays are traced.
 - **No window.** `build_dedicated()` runs the same game without a window,
   graphics or menus.
 
@@ -167,6 +171,7 @@ everything that can do is still available.
 | `graphics` | yes | Quality and effects settings, presets, FPS counter |
 | `3d` | yes | Bevy's 3D renderer |
 | `ray-tracing` | | Ray-traced lighting, for graphics cards that can |
+| `upscaling` | | FSR 3.1: faster at high resolutions, on graphics cards of every make |
 | `2d` | | Bevy's 2D renderer, and a camera that follows and fits the window |
 | `audio` | yes | Volumes, fading loops, menu sounds |
 | `steam` | | Steam, its overlay and controller pictures |

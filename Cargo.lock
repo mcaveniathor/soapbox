@@ -1305,6 +1305,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "bevy_framegen"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "158caff50a442225b61238633509c680a2aa489dc1202cf83b0a970a3627d684"
+dependencies = [
+ "bevy",
+ "bytemuck",
+ "naga",
+ "sp-fidelity",
+ "wgpu",
+ "wgpu-naga-bridge",
+]
+
+[[package]]
 name = "bevy_gilrs"
 version = "0.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8023,6 +8037,7 @@ dependencies = [
  "avian3d",
  "axum",
  "bevy",
+ "bevy_framegen",
  "ctrlc",
  "ed25519-dalek",
  "ehttp",
@@ -8055,6 +8070,12 @@ dependencies = [
  "libc",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "sp-fidelity"
+version = "0.3.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "676fc092ad34ce67ce5d48f85a979cf3d04676992976ef808e6762a86e5a1450"
 
 [[package]]
 name = "spade"
@@ -9274,6 +9295,7 @@ dependencies = [
  "smallvec",
  "static_assertions",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
  "web-sys",
  "wgpu-core",
  "wgpu-hal",

@@ -67,6 +67,7 @@ fn rows_3d(app: &mut App) {
         (Level::High, "High"),
         (Level::Ultra, "Ultra"),
     ];
+    let no_upscaling = |on: bool, s: &G| (on && s.upscaling_active()).then_some("Off with upscaling");
     let needs_shadows = |on: bool, s: &G| (on && s.shadows == Level::Off).then_some("Needs shadows");
 
     app.add_settings_rows(
@@ -97,18 +98,27 @@ fn rows_3d(app: &mut App) {
                 "TAA is smoothest. SMAA and FXAA are cheap. MSAA is sharp but turns off ambient occlusion."
             })
             .inactive_when(|s| {
+                if s.upscaling_active() {
+                    return Some("Done by upscaling");
+                }
                 (s.anti_aliasing == A::Msaa4 && s.ray_tracing_active()).then_some("TAA with ray tracing")
             }),
             Row::toggle("Sharpening", |s: &mut G| &mut s.sharpening)
                 .help("Restores detail softened by anti-aliasing. Cheap.")
-                .inactive_when(|s| (s.sharpening && s.anti_aliasing == A::Off).then_some("Needs anti-aliasing")),
+                .inactive_when(|s| {
+                    (s.sharpening && s.anti_aliasing == A::Off && !s.upscaling_active())
+                        .then_some("Needs anti-aliasing")
+                }),
             Row::choice("Shadows", LEVELS, |s: &mut G| &mut s.shadows)
                 .help("Often the largest single cost on older graphics cards.")
                 .inactive_when(|s| (s.ray_tracing_active() && !s.light_shafts).then_some("Ray traced")),
             Row::toggle("Contact shadows", |s: &mut G| &mut s.contact_shadows)
                 .help("Fine shadows where things touch. Cheap.")
                 .inactive_when(move |s| {
-                    if s.ray_tracing_active() { Some("Ray traced") } else { needs_shadows(s.contact_shadows, s) }
+                    if s.ray_tracing_active() {
+                        return Some("Ray traced");
+                    }
+                    no_upscaling(s.contact_shadows, s).or(needs_shadows(s.contact_shadows, s))
                 }),
             Row::choice("Ambient occlusion", LEVELS, |s: &mut G| &mut s.ambient_occlusion)
                 .help("Soft shading in creases and corners. Not available with MSAA.")
@@ -116,7 +126,8 @@ fn rows_3d(app: &mut App) {
                     if s.ray_tracing_active() {
                         return Some("Ray traced");
                     }
-                    (s.ambient_occlusion != Level::Off && s.anti_aliasing == A::Msaa4).then_some("Off with MSAA")
+                    let msaa = s.anti_aliasing_active(true) == A::Msaa4;
+                    (s.ambient_occlusion != Level::Off && msaa).then_some("Off with MSAA")
                 }),
             Row::choice(
                 "Model detail",
@@ -125,6 +136,27 @@ fn rows_3d(app: &mut App) {
             )
             .help("How soon things get simpler with distance. Ultra keeps full detail everywhere."),
         ],
+    );
+    #[cfg(feature = "upscaling")]
+    app.add_settings_rows(
+        Tab::QUALITY,
+        [Row::choice(
+            "Upscaling",
+            [
+                (Upscaling::Off, "Off"),
+                (Upscaling::Quality, "FSR Quality"),
+                (Upscaling::Balanced, "FSR Balanced"),
+                (Upscaling::Performance, "FSR Performance"),
+            ],
+            |s: &mut G| &mut s.upscaling,
+        )
+        .help("Draws fewer pixels and rebuilds the rest. Faster at high resolutions, and a little softer.")
+        .inactive_when(|s| {
+            if s.upscaling == Upscaling::Off || s.upscaling_active() {
+                return None;
+            }
+            Some(if s.ray_tracing_active() { "Off with ray tracing" } else { "GPU not supported" })
+        })],
     );
     #[cfg(feature = "ray-tracing")]
     app.add_settings_rows(
@@ -143,15 +175,18 @@ fn rows_3d(app: &mut App) {
                     if world.resource::<SceneLook>().haze.is_none() {
                         return Some("Not in this scene");
                     }
-                    needs_shadows(s.light_shafts, s)
+                    no_upscaling(s.light_shafts, s).or(needs_shadows(s.light_shafts, s))
                 }),
             Row::choice(
                 "Depth of field",
                 [(DofMode::Off, "Off"), (DofMode::Gaussian, "Gaussian"), (DofMode::Bokeh, "Bokeh")],
                 |s: &mut G| &mut s.depth_of_field,
             )
-            .help("Blurs what the camera isn't focused on. Bokeh is prettier and costs more."),
-            Row::toggle("Motion blur", |s: &mut G| &mut s.motion_blur).help("Blurs fast movement."),
+            .help("Blurs what the camera isn't focused on. Bokeh is prettier and costs more.")
+            .inactive_when(move |s| no_upscaling(s.depth_of_field != DofMode::Off, s)),
+            Row::toggle("Motion blur", |s: &mut G| &mut s.motion_blur)
+                .help("Blurs fast movement.")
+                .inactive_when(move |s| no_upscaling(s.motion_blur, s)),
             lens_effects(),
             Row::toggle("Distance fog", |s: &mut G| &mut s.fog)
                 .help("Haze that hides the far distance.")
