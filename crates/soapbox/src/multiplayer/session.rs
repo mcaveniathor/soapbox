@@ -9,6 +9,7 @@ use lightyear::connection::client_of::ClientOf;
 use lightyear::prelude::client::{Client, Connect, Connected, Disconnect, Disconnected, DisconnectedReason};
 use lightyear::prelude::server::Stop;
 use lightyear::prelude::*;
+use lightyear::transport::plugin::TransportSystems;
 use serde::{Deserialize, Serialize};
 
 use super::messages::Ordered;
@@ -236,6 +237,10 @@ impl SessionCommands for Commands<'_, '_> {
 #[derive(Component)]
 struct OurEnd;
 
+/// An end of a connection that is no longer in use, and is closed by [`hang_up`].
+#[derive(Component)]
+struct HangUp;
+
 /// When to give up trying to join.
 #[derive(Resource)]
 struct GiveUpAt(Duration);
@@ -263,7 +268,9 @@ impl Plugin for plugin {
             .add_systems(PreUpdate, (read_goodbye, follow_host).chain().after(MessageSystems::Receive))
             .add_systems(Update, give_up)
             .add_systems(Update, start_when_full.run_if(in_state(Screen::Lobby)))
-            .add_systems(First, transport::close);
+            .add_systems(First, transport::close)
+            .add_systems(PostUpdate, hang_up.before(TransportSystems::Send))
+            .add_systems(Last, leave_before_exit.run_if(on_message::<AppExit>));
         if self.dedicated {
             // Before the first screen is entered, so rules can check who is in charge.
             app.insert_resource(Session::Dedicated);
@@ -446,7 +453,24 @@ fn end(world: &mut World) {
     crate::service::forget_pass(world);
     #[cfg(feature = "steam")]
     super::steam::leave_lobby(world);
-    let ends: Vec<(Entity, bool)> = world.query_filtered::<(Entity, Has<Server>), With<OurEnd>>().iter(world).collect();
+    let ends: Vec<Entity> = world.query_filtered::<Entity, With<OurEnd>>().iter(world).collect();
+    for end in ends {
+        world.entity_mut(end).remove::<OurEnd>().insert(HangUp);
+    }
+    let gone: Vec<Entity> = world.query_filtered::<Entity, Or<(With<Match>, With<Player>)>>().iter(world).collect();
+    for entity in gone {
+        world.despawn(entity);
+    }
+    world.flush();
+}
+
+/// Close the connections that [`end`] is done with. This is just before
+/// Lightyear sends, because a goodbye that is written at any other time can be
+/// lost: when a server stops, its connections are despawned at the next state
+/// transition, with all that they still had to send. The others would then wait
+/// until the connection times out.
+fn hang_up(world: &mut World) {
+    let ends: Vec<(Entity, bool)> = world.query_filtered::<(Entity, Has<Server>), With<HangUp>>().iter(world).collect();
     for (end, server) in ends {
         if server {
             world.trigger(Stop { entity: end });
@@ -456,14 +480,18 @@ fn end(world: &mut World) {
         world.flush();
         // It still has to say goodbye to the other side, which happens at the end of the frame.
         if let Ok(mut end) = world.get_entity_mut(end) {
-            end.remove::<OurEnd>().insert(transport::Closing::default());
+            end.remove::<HangUp>().insert(transport::Closing::default());
         }
     }
-    let gone: Vec<Entity> = world.query_filtered::<Entity, Or<(With<Match>, With<Player>)>>().iter(world).collect();
-    for entity in gone {
-        world.despawn(entity);
+}
+
+/// Quitting the game leaves the match, and there is no next frame to say so in.
+fn leave_before_exit(world: &mut World) {
+    end(world);
+    if world.query_filtered::<(), With<HangUp>>().iter(world).next().is_some() {
+        // This hangs up and sends. Nobody sees what else it does.
+        world.run_schedule(PostUpdate);
     }
-    world.flush();
 }
 
 fn set_playing(world: &mut World, playing: bool) {
