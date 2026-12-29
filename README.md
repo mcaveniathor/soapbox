@@ -21,7 +21,9 @@ new folder. `src/scene.rs` has a camera, a light, some ground and a cube to
 replace. An online game also has `src/rules.rs`, which runs the same way alone,
 for a host and on a server.
 
-`examples/arena` is a small shooter that uses nearly everything here.
+`examples/arena` is a small shooter that uses nearly everything here. The
+[documentation](https://mcaveniathor.github.io/soapbox/) describes every type and
+function, as of the latest `main`.
 
 To add Soapbox to a game you already have:
 

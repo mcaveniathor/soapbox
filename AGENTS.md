@@ -22,6 +22,7 @@ cargo clippy -p soapbox --all-targets --no-default-features --features <feature>
 cargo test -p soapbox --all-features <name of a test>
 tools/check.sh quick    # everything at once, and all tests
 tools/check.sh          # also each feature on its own; takes much longer
+tools/docs.sh           # the documentation, with a broken link as an error
 ```
 
 - A missing `cfg` only shows in the combination that lacks it. After touching one, lint the feature on its own and also `--no-default-features`.
