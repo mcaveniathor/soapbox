@@ -60,7 +60,10 @@ fn lines(world: &World) -> Vec<Line> {
     let waiting = world.resource::<Rebinding>().waiting;
     // A press on the other device doesn't change what is being chosen.
     let gamepad = waiting.map_or(world.resource::<ActiveDevice>().gamepad, |place| place.gamepad);
+    let any = controls.names().into_iter().any(|name| controls.places(name, gamepad).next().is_some());
     let mut lines = vec![Line::text(match (waiting, gamepad) {
+        (None, false) if !any => "This game has no keys to change. To change gamepad buttons, press one first.",
+        (None, true) if !any => "This game has no buttons to change. To change keys, press one first.",
         (None, false) => "Pick a key to change it. To change gamepad buttons, press one first.",
         (None, true) => "Pick a button to change it. To change keys, press one first.",
         (Some(_), false) => "Press the new key or mouse button. Escape keeps the old one.",
