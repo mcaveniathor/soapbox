@@ -134,7 +134,8 @@ struct Chain {
 
 /// Put this on a player's own entity to let their voice come from somewhere:
 /// from an entity with an [`Emitter`](crate::audio::Emitter), such as the
-/// head of their figure. Without it, a voice sounds like a radio.
+/// head of their figure. Without it, or once it is removed, a voice sounds
+/// like a radio.
 #[cfg(feature = "3d")]
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
 #[component(immutable)]
@@ -147,7 +148,7 @@ const WHILE_TALKING: f32 = 0.35;
 pub(crate) fn play_voices(app: &mut App) {
     app.register_node::<VoiceNode>().add_observer(play).add_observer(stop).add_systems(Update, (duck, volumes));
     #[cfg(feature = "3d")]
-    app.add_systems(Update, place);
+    app.add_systems(Update, place).add_observer(unplace);
 }
 
 fn play(new: On<Insert<Mouth>>, mouths: Query<(&Mouth, Option<&Chain>)>, mut commands: Commands) {
@@ -201,6 +202,23 @@ fn place(
             }
         };
         commands.entity(place).insert(crate::audio::Placed { from: from.0, place, echo: sends });
+    }
+}
+
+/// Someone without a place sounds like a radio again.
+#[cfg(feature = "3d")]
+fn unplace(gone: On<Remove<VoiceFrom>>, mut chains: Query<&mut Chain>, mut commands: Commands) {
+    let Ok(mut chain) = chains.get_mut(gone.entity) else { return };
+    // Only one that had a place has the last one, for its echo.
+    let chain = chain.bypass_change_detection();
+    if let Some(sends) = chain.all.get(3).copied() {
+        chain.all.truncate(3);
+        commands.entity(sends).try_despawn();
+        let place = commands.spawn(SpatialBasicNode::default()).id();
+        commands.entity(place).connect(MainBus);
+        let old = std::mem::replace(&mut chain.all[2], place);
+        commands.entity(chain.volume).connect(place);
+        commands.entity(old).try_despawn();
     }
 }
 
@@ -279,6 +297,11 @@ mod tests {
         heard.app.world_mut().entity_mut(figure).get_mut::<Emitter>().unwrap().muffled = 1.0;
         let [_, dull] = talk(&mut heard, 0.3);
         assert!(dull < far_right * 0.7, "{dull} {far_right}");
+
+        heard.app.world_mut().entity_mut(player).remove::<VoiceFrom>();
+        let [again_left, again_right] = talk(&mut heard, 0.3);
+        let same = (again_left - left).abs() < 0.01 && (again_right - right).abs() < 0.01;
+        assert!(same, "like a radio again: {again_left} {again_right}");
 
         heard.app.world_mut().despawn(player);
         heard.play(5);
