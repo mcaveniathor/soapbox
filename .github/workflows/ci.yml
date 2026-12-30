@@ -30,133 +30,30 @@ env:
   CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
-  check:
-    name: ${{ matrix.name }}
-    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+  t:
+    name: ${{ matrix.n }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: ubuntu-latest, os: ubuntu-latest, check: true, starter: true }
-          # Side by side, because each takes long on Windows.
-          - { name: windows-latest, os: windows-latest, check: true }
-          - { name: windows-latest starter, os: windows-latest, starter: true }
-    runs-on: ${{ matrix.os }}
+          - { n: flagged, flag: true }
+          - { n: unflagged, flag: false }
+    runs-on: windows-latest
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-
-      - name: Install Bevy's Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: ${{ matrix.name }}
-          # Only the same pull request could use its cache, and it would push
-          # those of main out of the space GitHub gives.
-          save-if: ${{ github.event_name != 'pull_request' }}
-
-      # A cache is never replaced until the dependencies change, so a failed run
-      # may only save it once everything is in it.
-      - name: Build the tests
-        if: matrix.check
-        run: |
-          tools/check.sh build
-          echo CACHE_ON_FAILURE=true >> "$GITHUB_ENV"
-
-      - name: Lint and test
-        if: matrix.check
-        env:
-          EACH_FEATURE: ${{ runner.os == 'Linux' || github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' }}
-        run: |
-          if [[ $EACH_FEATURE == true ]]; then
-            tools/check.sh
-          else
-            tools/check.sh quick
-          fi
-
-      - uses: taiki-e/install-action@v2
-        if: matrix.starter
-        with:
-          tool: cargo-generate
-
-      - name: Build a game from the starter
-        if: matrix.starter
-        run: |
-          tools/starter.sh clippy -- -D warnings
-          DIMENSIONS=2D STEAM=false tools/starter.sh clippy -- -D warnings
-          ONLINE=true tools/starter.sh clippy -- -D warnings
-          ONLINE=true tools/starter.sh clippy --no-default-features --features server -- -D warnings
-          ONLINE=true tools/starter.sh test --no-default-features --test rules
-
-  docs:
-    name: Documentation
-    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install Bevy's Linux dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
+          prefix-key: try-${{ matrix.n }}
+          cache-targets: false
           save-if: ${{ github.event_name != 'pull_request' }}
-      - run: tools/docs.sh
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: target/doc
-
-  # Needs "GitHub Actions" as the source in the repository's Pages settings.
-  publish-docs:
-    name: Publish documentation
-    needs: docs
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.publish.outputs.page_url }}
-    steps:
-      - id: publish
-        uses: actions/deploy-pages@v5
-
-  web:
-    name: Browser build
-    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install Bevy's Linux dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-          targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
-        with:
-          save-if: ${{ github.event_name != 'pull_request' }}
-      - run: tools/check.sh web
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-generate
-      - name: Build a 3D game from the starter
-        run: |
-          ONLINE=true WEB=true tools/starter.sh build --target wasm32-unknown-unknown --no-default-features --features web
+      - run: cargo generate --version && tools/starter.sh metadata --format-version 1 --no-deps > /dev/null
+      - if: matrix.flag
+        run: echo CACHE_ON_FAILURE=true >> "$GITHUB_ENV"
+      - run: exit 1
