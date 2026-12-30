@@ -160,7 +160,8 @@ Copies of the game can only play together if they have the same version. Give
 `.online_version("3")` to let updates that don't change the rules play with
 older ones.
 
-- **Physics.** `physics-2d` and `physics-3d` keep Avian's bodies in step.
+- **Physics.** `physics-2d` and `physics-3d` keep Avian's bodies in step. The
+  `Position` of something without a `RigidBody` isn't sent.
   `Shots` tests a shot against where the shooter saw everyone,
   `OnlyNearby` sends each player only what is near them, and
   `show_jumps_at_once` keeps teleports from being smoothed.
