@@ -3,12 +3,17 @@
 #
 # Pushes and pull requests only run it while the repository is public, where
 # Actions is free. Anyone with write access can start it from the Actions tab.
+#
+# Windows builds slowly, so there each feature is only linted on its own for a
+# release: when a version tag is pushed, or when started from the Actions tab,
+# which is the way to check before tagging. Linux always does it.
 name: CI
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
 
 concurrency:
@@ -20,15 +25,23 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # Nobody debugs these builds, and without it they link faster and the caches
+  # are smaller.
+  CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
   check:
-    name: ${{ matrix.os }}
+    name: ${{ matrix.name }}
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          # The starter next to the rest instead of after it, as each takes long.
+          - { name: ubuntu-latest, os: ubuntu-latest, check: true }
+          - { name: ubuntu-latest starter, os: ubuntu-latest, starter: true }
+          - { name: windows-latest, os: windows-latest, check: true }
+          - { name: windows-latest starter, os: windows-latest, starter: true }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -48,13 +61,39 @@ jobs:
           components: clippy, rustfmt
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.name }}
+          # Only the same pull request could use its cache, and it would push
+          # those of main out of the space GitHub gives.
+          save-if: ${{ github.event_name != 'pull_request' }}
 
-      - name: Lint each feature and test
-        run: tools/check.sh
+      # A cache is never replaced until the dependencies change, so a failed run
+      # may only save it once everything is in it.
+      - name: Build the tests
+        if: matrix.check
+        run: |
+          tools/check.sh build
+          echo CACHE_ON_FAILURE=true >> "$GITHUB_ENV"
+
+      - name: Lint and test
+        if: matrix.check
+        env:
+          EACH_FEATURE: ${{ runner.os == 'Linux' || github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' }}
+        run: |
+          if [[ $EACH_FEATURE == true ]]; then
+            tools/check.sh
+          else
+            tools/check.sh quick
+          fi
+
+      - uses: taiki-e/install-action@v2
+        if: matrix.starter
+        with:
+          tool: cargo-generate
 
       - name: Build a game from the starter
+        if: matrix.starter
         run: |
-          cargo install cargo-generate --locked
           tools/starter.sh clippy -- -D warnings
           DIMENSIONS=2D STEAM=false tools/starter.sh clippy -- -D warnings
           ONLINE=true tools/starter.sh clippy -- -D warnings
@@ -74,6 +113,8 @@ jobs:
             libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.event_name != 'pull_request' }}
       - run: tools/docs.sh
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -111,8 +152,12 @@ jobs:
           components: clippy
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.event_name != 'pull_request' }}
       - run: tools/check.sh web
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-generate
       - name: Build a 3D game from the starter
         run: |
-          cargo install cargo-generate --locked
           ONLINE=true WEB=true tools/starter.sh build --target wasm32-unknown-unknown --no-default-features --features web

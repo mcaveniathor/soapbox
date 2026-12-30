@@ -3,6 +3,7 @@
 #
 #   tools/check.sh          # also each feature on its own, which takes a while
 #   tools/check.sh quick    # only everything at once
+#   tools/check.sh build    # only build the tests, without running them
 #   tools/check.sh web      # only what browser builds need, which the others skip
 #
 # A missing `cfg` only shows in the combination that lacks it.
@@ -12,6 +13,24 @@ cd "$(dirname "$0")/.."
 lint() {
     echo "== $*"
     cargo clippy --all-targets "$@" -- -D warnings
+}
+
+# Options such as `--no-run` go to each `cargo test`.
+all_tests() {
+    cargo test -p soapbox --no-default-features "$@"
+    cargo test -p soapbox --all-features "$@"
+    cargo test -p soapbox --no-default-features --features physics-3d --test no_window "$@"
+    # Playing a game in a test, with as little as possible and with physics in two dimensions.
+    cargo test -p soapbox --no-default-features --features playtest --test playtest "$@"
+    cargo test -p soapbox --no-default-features --features playtest,multiplayer,physics-2d --test playtest "$@"
+    # These tests need physics in two dimensions only.
+    cargo test -p soapbox --no-default-features --features playtest,direct-connect,physics-2d --test nearby --test shots --test projectiles "$@"
+    # Projectiles also work without multiplayer.
+    cargo test -p soapbox --no-default-features --features playtest,physics-2d --test projectiles "$@"
+    cargo test -p soapbox-build "$@"
+    # Whole matches, with real servers and a service.
+    cargo test -p arena --no-default-features --features server "$@"
+    cargo test -p arena --no-default-features --features direct-connect --test bots "$@"
 }
 
 # Browser builds are an extra, so the usual checks don't wait for them.
@@ -26,6 +45,10 @@ if [[ "${1:-}" == web ]]; then
 fi
 
 cargo fmt --check
+if [[ "${1:-}" == build ]]; then
+    all_tests --no-run
+    exit
+fi
 lint -p soapbox-build
 if [[ "${1:-}" != quick ]]; then
     lint -p soapbox --no-default-features
@@ -45,17 +68,4 @@ if [[ "${1:-}" != quick ]]; then
     lint -p arena --features steam,dev-tools
 fi
 lint -p soapbox --all-features
-cargo test -p soapbox --no-default-features
-cargo test -p soapbox --all-features
-cargo test -p soapbox --no-default-features --features physics-3d --test no_window
-# Playing a game in a test, with as little as possible and with physics in two dimensions.
-cargo test -p soapbox --no-default-features --features playtest --test playtest
-cargo test -p soapbox --no-default-features --features playtest,multiplayer,physics-2d --test playtest
-# These tests need physics in two dimensions only.
-cargo test -p soapbox --no-default-features --features playtest,direct-connect,physics-2d --test nearby --test shots --test projectiles
-# Projectiles also work without multiplayer.
-cargo test -p soapbox --no-default-features --features playtest,physics-2d --test projectiles
-cargo test -p soapbox-build
-# Whole matches, with real servers and a service.
-cargo test -p arena --no-default-features --features server
-cargo test -p arena --no-default-features --features direct-connect --test bots
+all_tests
