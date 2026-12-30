@@ -52,7 +52,9 @@ cargo test -p soapbox --no-default-features --features physics-3d --test no_wind
 cargo test -p soapbox --no-default-features --features playtest --test playtest
 cargo test -p soapbox --no-default-features --features playtest,multiplayer,physics-2d --test playtest
 # These tests need physics in two dimensions only.
-cargo test -p soapbox --no-default-features --features playtest,direct-connect,physics-2d --test nearby --test shots
+cargo test -p soapbox --no-default-features --features playtest,direct-connect,physics-2d --test nearby --test shots --test projectiles
+# Projectiles also work without multiplayer.
+cargo test -p soapbox --no-default-features --features playtest,physics-2d --test projectiles
 cargo test -p soapbox-build
 # Whole matches, with real servers and a service.
 cargo test -p arena --no-default-features --features server

@@ -4,7 +4,14 @@ use bevy::prelude::*;
 use super::avian::prelude::*;
 use super::{Direction, Vector};
 
-pub(crate) struct PhysicsPlugin;
+#[path = "projectiles.rs"]
+mod projectiles;
+pub use projectiles::{FlyingProjectile, Projectile, ProjectileEnd, ProjectileHit, Projectiles};
+
+pub(crate) struct PhysicsPlugin {
+    /// Whether anyone could be watching, unlike on a dedicated server.
+    pub looks: bool,
+}
 
 impl Plugin for PhysicsPlugin {
     fn build(&self, app: &mut App) {
@@ -22,6 +29,7 @@ impl Plugin for PhysicsPlugin {
                 )
                 .add_systems(PreUpdate, jumps::show_at_once.after(lightyear::prelude::RollbackSystems::EndRollback));
         }
+        projectiles::plugin(app, self.looks);
     }
 }
 
@@ -156,7 +164,8 @@ pub struct Hit {
     pub normal: Vector,
 }
 
-/// Fires rays. Use it in the rules, in `FixedUpdate` or later in the same
+/// Fires rays, which arrive at once. For shots that take time, there is
+/// [`Projectiles`]. Use it in the rules, in `FixedUpdate` or later in the same
 /// tick, and it gives the right answer on the shooter's copy and on the copy
 /// in charge.
 #[derive(SystemParam)]
@@ -184,6 +193,19 @@ impl Shots<'_, '_> {
         reach: f32,
         filter: &SpatialQueryFilter,
     ) -> Option<Hit> {
+        self.cast(shooter, from, towards, reach, filter, &|_| false)
+    }
+
+    /// The shot also goes through whatever it `passes`.
+    fn cast(
+        &self,
+        shooter: Entity,
+        from: Vector,
+        towards: Direction,
+        reach: f32,
+        filter: &SpatialQueryFilter,
+        passes: &dyn Fn(Entity) -> bool,
+    ) -> Option<Hit> {
         #[cfg(feature = "multiplayer")]
         let sees = self.past.seen_by(shooter);
         let now = self.space.cast_ray_predicate(from, towards, reach, true, filter, &|entity| {
@@ -191,7 +213,7 @@ impl Shots<'_, '_> {
             if sees.is_some() && self.past.has(entity) {
                 return false;
             }
-            entity != shooter
+            entity != shooter && !passes(entity)
         });
         let now = now.map(|hit| Hit { entity: hit.entity, distance: hit.distance, normal: hit.normal });
         #[cfg(feature = "multiplayer")]

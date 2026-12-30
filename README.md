@@ -237,7 +237,9 @@ Copies of the game can only play together if they have the same version. Give
 older ones.
 
 - **Physics.** `physics-2d` and `physics-3d` keep Avian's bodies in step.
-  `Shots` tests a shot against where the shooter saw everyone, and
+  `Shots` tests a shot against where the shooter saw everyone. `Projectiles`
+  does the same for shots that take time to arrive, and lets them fall if you
+  add `.with_gravity(1.0)`. It works without multiplayer too.
   `OnlyNearby` sends each player only what is near them.
 - **Voice.** Set `Voice::mic_wanted` while the push-to-talk key is down. Players
   talk with friends only, until they change it.
@@ -264,7 +266,7 @@ everything that can do is still available.
 | `multiplayer` | | Hosting, joining, players, shared state, prediction, a lobby |
 | `direct-connect` | | Join by address, without Steam |
 | `voice-chat` | | Players talk to each other. Talking needs `steam` |
-| `physics-2d`, `physics-3d` | | Avian physics that also works online, and fair shots |
+| `physics-2d`, `physics-3d` | | Avian physics that also works online, fair shots and projectiles |
 | `dedicated-server` | | A server program with settings, admins, bans and a log |
 | `server-list` | | Marks your own servers in the list, from a file you host |
 | `service` | | Finds servers, ranks, unlocks and ranked matches through your own service |
