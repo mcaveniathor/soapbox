@@ -207,8 +207,15 @@ fn place(
 
 /// Someone without a place sounds like a radio again.
 #[cfg(feature = "3d")]
-fn unplace(gone: On<Remove<VoiceFrom>>, mut chains: Query<&mut Chain>, mut commands: Commands) {
-    let Ok(mut chain) = chains.get_mut(gone.entity) else { return };
+fn unplace(gone: On<Remove<VoiceFrom>>, mut commands: Commands) {
+    // Afterwards, because whoever leaves loses everything at once.
+    let player = gone.entity;
+    commands.queue(move |world: &mut World| world.run_system_cached_with(on_the_radio, player));
+}
+
+#[cfg(feature = "3d")]
+fn on_the_radio(player: In<Entity>, mut chains: Query<&mut Chain, With<Mouth>>, mut commands: Commands) {
+    let Ok(mut chain) = chains.get_mut(*player) else { return };
     // Only one that had a place has the last one, for its echo.
     let chain = chain.bypass_change_detection();
     if let Some(sends) = chain.all.get(3).copied() {
@@ -267,6 +274,10 @@ mod tests {
         use crate::audio::tests::rendered::{FRAME, Heard, RATE, loudness};
 
         let mut heard = Heard::new();
+        // The engine has some of its own.
+        heard.play(1);
+        let places = |app: &mut App| app.world_mut().query::<&SpatialBasicNode>().iter(app.world()).count();
+        let before = places(&mut heard.app);
         let figure = (Emitter { echo: 0.0, ..default() }, Transform::from_xyz(4.0, 0.0, 0.0));
         let figure = heard.app.world_mut().spawn(figure).id();
         let player = heard.app.world_mut().spawn(Mouth::new(RATE, Codec::Plain)).id();
@@ -303,8 +314,14 @@ mod tests {
         let same = (again_left - left).abs() < 0.01 && (again_right - right).abs() < 0.01;
         assert!(same, "like a radio again: {again_left} {again_right}");
 
+        // Whoever leaves takes everything along, also from a place.
+        heard.app.world_mut().entity_mut(player).insert(VoiceFrom(figure));
+        heard.play(1);
         heard.app.world_mut().despawn(player);
         heard.play(5);
         assert!(loudness(&heard.play(5)[0]) < 0.001);
+        let world = heard.app.world_mut();
+        assert_eq!(world.query::<&VoiceNode>().iter(world).count(), 0);
+        assert_eq!(places(&mut heard.app), before, "nothing of it is left");
     }
 }
