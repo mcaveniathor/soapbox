@@ -20,7 +20,7 @@ impl Plugin for PhysicsPlugin {
                     (rewind::remember, nearby::choose.run_if(crate::multiplayer::in_charge))
                         .after(PhysicsSystems::Writeback),
                 )
-                .add_systems(PreUpdate, jumps::show_at_once.after(lightyear::prelude::RollbackSystems::EndRollback));
+                .add_systems(RunFixedMainLoop, jumps::show_at_once.in_set(RunFixedMainLoopSystems::AfterFixedMainLoop));
         }
     }
 }
@@ -70,6 +70,9 @@ mod jumps {
     /// When the copy in charge corrects a player's own position, lightyear hides
     /// the small jump by gliding there. After a respawn or a teleport they would
     /// glide across the whole map, so show those at once.
+    ///
+    /// This is after the ticks of the frame, because lightyear compares the two
+    /// places at its end. Something can also jump in one of those ticks.
     pub fn show_at_once(
         corrected: Query<(
             Entity,

@@ -6,6 +6,7 @@ use std::net::{Ipv4Addr, SocketAddr};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
+use soapbox::multiplayer::lightyear::prelude::LocalTimeline;
 use soapbox::multiplayer::{BadNetwork, Host, HostOn, Join, JoinTo, MultiplayerSettings};
 use soapbox::physics::d3::AppPhysicsExt;
 use soapbox::physics::d3::avian::prelude::*;
@@ -20,6 +21,7 @@ const THERE: Vec3 = Vec3::new(40.0, -900.0, 60.0);
 fn copy() -> App {
     let mut app = Game::new("jumps", "Jumps", "1").build_headless();
     app.component::<Traveller>().replicate();
+    app.component::<Walker>().replicate();
     app.show_jumps_at_once::<100>();
     app.world_mut().resource_mut::<MultiplayerSettings>().bad_network =
         Some(BadNetwork { delay: Duration::from_millis(50), jitter: Duration::from_millis(10), loss: 0.02 });
@@ -79,4 +81,61 @@ fn a_jump_is_never_seen_half_way_and_velocities_still_arrive() {
         });
     }
     assert_eq!((arrivals, half_way), (24, 0));
+}
+
+#[derive(Component, Serialize, Deserialize, Clone, PartialEq, Debug)]
+struct Walker;
+
+/// Every copy works out for itself when a player's own body jumps, and the one
+/// in charge keeps correcting where it is, also right when it does.
+#[test]
+fn a_player_never_sees_their_own_jump_half_way() {
+    let port = 47352;
+    let mut apps = [copy(), copy()];
+    for app in &mut apps {
+        app.add_observer(|enters: On<PlayerEnters>, mut commands: Commands| {
+            // With a speed, small corrections are smoothed.
+            commands.spawn((Walker, Position(HERE), LinearVelocity(Vec3::X * 2.0), enters.player.owns()));
+        });
+        app.add_observer(|new: On<Add<Walker>>, mut commands: Commands| {
+            commands.entity(new.entity).insert((RigidBody::Kinematic, CustomPositionIntegration));
+        });
+        app.add_systems(
+            FixedUpdate,
+            |mut walkers: Query<&mut Position, (With<Walker>, Simulated)>, time: Res<LocalTimeline>| {
+                if time.tick().0.is_multiple_of(16) {
+                    for mut at in &mut walkers {
+                        let far = at.y < -450.0;
+                        at.0 += if far { HERE - THERE } else { THERE - HERE };
+                    }
+                }
+            },
+        );
+    }
+    apps[0].add_systems(FixedUpdate, |mut walkers: Query<&mut Position, With<Walker>>, time: Res<LocalTimeline>| {
+        if time.tick().0.is_multiple_of(5) {
+            for mut at in &mut walkers {
+                at.x += if time.tick().0.is_multiple_of(2) { 0.2 } else { -0.2 };
+            }
+        }
+    });
+    apps[0].world_mut().commands().host_match(Host { on: HostOn::Port(port), ..default() });
+    run_for(&mut apps, 0.2, |_| {});
+    let to = JoinTo::Address(SocketAddr::new(Ipv4Addr::LOCALHOST.into(), port));
+    apps[1].world_mut().commands().join_match(Join { to, password: String::new() });
+    run_for(&mut apps, 1.5, |_| {});
+    apps[0].world_mut().commands().start_match();
+    run_for(&mut apps, 1.5, |_| {});
+    let (mut half_way, mut jumps, mut last) = (Vec::new(), 0, None);
+    run_for(&mut apps, 8.0, |guest| {
+        let world = guest.world_mut();
+        let at = world.query_filtered::<&Position, (With<Walker>, With<Predicted>)>().single(world).unwrap();
+        let (here, there) = (at.distance(HERE) < 2.0, at.distance(THERE) < 2.0);
+        if !here && !there {
+            half_way.push(at.0);
+        }
+        jumps += usize::from(last.replace(there).is_some_and(|before| before != there));
+    });
+    assert!(jumps > 20, "only {jumps} jumps");
+    assert!(half_way.is_empty(), "seen {} times, as at {}", half_way.len(), half_way[0]);
 }
