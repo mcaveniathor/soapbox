@@ -38,6 +38,8 @@
 //! | `dev-tools` | Scripted input and screenshots ([`dev_tools`]) |
 //! | `playtest` | Tests that play the game without a window ([`playtest`]) |
 
+#[cfg(feature = "3d")]
+pub mod areas;
 #[cfg(feature = "audio")]
 pub mod audio;
 #[cfg(feature = "client")]
@@ -74,6 +76,8 @@ pub mod prelude {
     #[doc(no_inline)]
     pub use bevy::prelude::*;
 
+    #[cfg(feature = "3d")]
+    pub use crate::areas::{Area, Areas, Opening};
     #[cfg(feature = "audio")]
     pub use crate::audio::{AudioSettings, Bus, Loop, Mix, sound};
     #[cfg(feature = "client")]
@@ -114,4 +118,6 @@ pub mod prelude {
     #[cfg(feature = "client")]
     #[doc(no_inline)]
     pub use bevy::settings::{ReflectSettingsGroup, SettingsGroup};
+    #[cfg(feature = "3d")]
+    pub use bevy::shape::Aabb3d;
 }

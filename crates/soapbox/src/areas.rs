@@ -1,0 +1,324 @@
+//! The parts of a building or a ship, and the openings between them: which can
+//! be seen from where, and which lamps matter there.
+//!
+//! Put [`Areas`] on the entity that everything in the building is a child of.
+//! Each [`Lamp`](crate::scene::Lamp) below it is then only lit while its light
+//! can get to something that can be seen, so that the shadows that the player's
+//! settings pay for are never spent behind a wall.
+//!
+//! ```no_run
+//! # use soapbox::prelude::*;
+//! # fn spawn(mut commands: Commands) {
+//! let hall = Area(vec![Aabb3d::new(Vec3::ZERO, Vec3::new(4.0, 2.0, 4.0))]);
+//! let cellar = Area(vec![Aabb3d::new(Vec3::new(0.0, -4.2, 0.0), Vec3::new(4.0, 2.0, 4.0))]);
+//! let hatch = Opening {
+//!     at: Aabb3d::new(Vec3::new(0.0, -2.1, 0.0), Vec3::new(0.5, 0.1, 0.5)),
+//!     between: [Some(0), Some(1)],
+//!     open: 1.0,
+//! };
+//! commands.spawn((
+//!     Areas { areas: vec![hall, cellar], openings: vec![hatch] },
+//!     Transform::default(),
+//!     Visibility::default(),
+//! ));
+//! # }
+//! ```
+
+use bevy::prelude::*;
+use bevy::shape::Aabb3d;
+
+/// Eyes this close to an opening see everything behind it, in metres.
+const IN_IT: f32 = 0.35;
+
+/// A part of the building: the boxes that its air fills.
+#[derive(Clone, Debug, Default)]
+pub struct Area(pub Vec<Aabb3d>);
+
+impl Area {
+    /// Whether a place is in it.
+    pub fn contains(&self, at: Vec3) -> bool {
+        self.0.iter().any(|b| at.cmpge(b.min.into()).all() && at.cmple(b.max.into()).all())
+    }
+}
+
+/// A door, a window, or a hole between two areas.
+#[derive(Clone, Copy, Debug)]
+pub struct Opening {
+    /// It counts as a rectangle across the direction in which this is thinnest.
+    pub at: Aabb3d,
+    /// The numbers of the areas on both sides. `None` is outside.
+    pub between: [Option<usize>; 2],
+    /// From 0 to 1. With 0, nothing gets through. Change it as a door moves.
+    pub open: f32,
+}
+
+/// The areas of what it is on, seen from there.
+#[derive(Component, Clone, Debug, Default)]
+pub struct Areas {
+    /// Each is known by its place in this list.
+    pub areas: Vec<Area>,
+    /// What joins them.
+    pub openings: Vec<Opening>,
+}
+
+impl Areas {
+    /// The area that a place is in, if it isn't outside.
+    pub fn at(&self, place: Vec3) -> Option<usize> {
+        self.areas.iter().position(|area| area.contains(place))
+    }
+
+    /// For each area, whether any of it can be seen by eyes in this place,
+    /// whichever way they look. Never says no by mistake, but walls within an
+    /// area don't count.
+    pub fn seen_from(&self, eyes: Vec3) -> Vec<bool> {
+        let mut seen = vec![false; self.areas.len()];
+        let start = self.nearest(eyes);
+        if let Some(area) = start {
+            seen[area] = true;
+        }
+        self.look(eyes, start, None, &mut vec![start], &mut seen);
+        seen
+    }
+
+    /// For each area, whether light in it can get to one that is seen: those
+    /// themselves, and what is open to them.
+    pub fn lights_up(&self, seen: &[bool]) -> Vec<bool> {
+        let is_seen = |area: usize| seen.get(area).copied().unwrap_or(false);
+        let mut lit: Vec<bool> = (0..self.areas.len()).map(is_seen).collect();
+        for opening in self.openings.iter().filter(|o| o.open > 0.0) {
+            if let [Some(a), Some(b)] = opening.between {
+                for (from, to) in [(a, b), (b, a)] {
+                    if is_seen(to) && from < lit.len() {
+                        lit[from] = true;
+                    }
+                }
+            }
+        }
+        lit
+    }
+
+    /// Whoever stands in a doorway is in no area, but not outside either.
+    fn nearest(&self, eyes: Vec3) -> Option<usize> {
+        self.at(eyes).or_else(|| {
+            let near = |o: &&Opening| distance(o.at, eyes) < IN_IT;
+            self.openings.iter().filter(near).find_map(|o| o.between[0].or(o.between[1]))
+        })
+    }
+
+    /// Goes on through every opening of an area that is in view. `view` is the
+    /// last opening's visible part, and `way` the areas on the way there.
+    fn look(
+        &self,
+        eyes: Vec3,
+        from: Option<usize>,
+        view: Option<&[Vec3]>,
+        way: &mut Vec<Option<usize>>,
+        seen: &mut [bool],
+    ) {
+        for opening in self.openings.iter().filter(|o| o.open > 0.0) {
+            let to = match opening.between {
+                [a, b] if a == from => b,
+                [a, b] if b == from => a,
+                _ => continue,
+            };
+            if way.contains(&to) {
+                continue;
+            }
+            let part = if distance(opening.at, eyes) < IN_IT {
+                // It fills the view, so that it doesn't narrow it.
+                view.map(<[Vec3]>::to_vec)
+            } else {
+                let part = clip(corners(opening.at), eyes, view.unwrap_or_default());
+                if part.len() < 3 {
+                    continue;
+                }
+                Some(part)
+            };
+            if let Some(area) = to
+                && let Some(seen) = seen.get_mut(area)
+            {
+                *seen = true;
+            }
+            way.push(to);
+            self.look(eyes, to, part.as_deref(), way, seen);
+            way.pop();
+        }
+    }
+}
+
+fn distance(of: Aabb3d, at: Vec3) -> f32 {
+    at.distance(at.clamp(of.min.into(), of.max.into()))
+}
+
+/// The rectangle through the middle of a thin box, in order around it.
+fn corners(of: Aabb3d) -> Vec<Vec3> {
+    let (middle, half) = (Vec3::from(of.min + of.max) / 2.0, Vec3::from(of.max - of.min) / 2.0);
+    let thin = half.min_position();
+    let mut a = Vec3::ZERO;
+    let mut b = Vec3::ZERO;
+    a[(thin + 1) % 3] = half[(thin + 1) % 3];
+    b[(thin + 2) % 3] = half[(thin + 2) % 3];
+    vec![middle - a - b, middle + a - b, middle + a + b, middle - a + b]
+}
+
+/// What is left of a shape when it is seen through another one.
+fn clip(mut shape: Vec<Vec3>, eyes: Vec3, through: &[Vec3]) -> Vec<Vec3> {
+    if through.is_empty() {
+        return shape;
+    }
+    let middle = through.iter().sum::<Vec3>() / through.len() as f32;
+    for (i, a) in through.iter().enumerate() {
+        let b = through[(i + 1) % through.len()];
+        let mut side = (*a - eyes).cross(b - eyes).normalize_or_zero();
+        if side.dot(middle - eyes) < 0.0 {
+            side = -side;
+        }
+        // A little generous, as this must never hide what can be seen.
+        let inside = |at: Vec3| side.dot(at - eyes) + 0.01;
+        let mut left = Vec::with_capacity(shape.len() + 1);
+        for (i, from) in shape.iter().enumerate() {
+            let to = shape[(i + 1) % shape.len()];
+            let (here, there) = (inside(*from), inside(to));
+            if here >= 0.0 {
+                left.push(*from);
+            }
+            if (here < 0.0) != (there < 0.0) {
+                left.push(from.lerp(to, here / (here - there)));
+            }
+        }
+        shape = left;
+    }
+    shape
+}
+
+#[cfg(feature = "graphics")]
+pub(crate) mod lamps {
+    use super::*;
+    use crate::scene::{Lamp, MainCamera};
+
+    /// Hides the lamps whose light nobody can see.
+    pub(crate) fn light_up(
+        buildings: Query<(&Areas, &GlobalTransform)>,
+        cameras: Query<&GlobalTransform, With<MainCamera>>,
+        mut lamps: Query<(Entity, &GlobalTransform, &mut Visibility), With<Lamp>>,
+        parents: Query<&ChildOf>,
+        mut known: Local<bevy::platform::collections::HashMap<Entity, Vec<bool>>>,
+    ) {
+        known.clear();
+        for (lamp, at, mut visible) in &mut lamps {
+            let Some((building, (areas, place))) =
+                parents.iter_ancestors(lamp).find_map(|parent| Some((parent, buildings.get(parent).ok()?)))
+            else {
+                continue;
+            };
+            let inside = |at: &GlobalTransform| place.affine().inverse().transform_point3(at.translation());
+            let lit = known.entry(building).or_insert_with(|| {
+                let mut seen = vec![false; areas.areas.len()];
+                for camera in &cameras {
+                    let more = areas.seen_from(inside(camera));
+                    seen.iter_mut().zip(more).for_each(|(seen, more)| *seen |= more);
+                }
+                areas.lights_up(&seen)
+            });
+            // One that hangs in no area shines everywhere.
+            let shines = areas.at(inside(at)).is_none_or(|area| lit[area]);
+            visible.set_if_neq(if shines { Visibility::Inherited } else { Visibility::Hidden });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn block(low: [f32; 3], high: [f32; 3]) -> Aabb3d {
+        Aabb3d { min: Vec3::from(low).into(), max: Vec3::from(high).into() }
+    }
+
+    /// Three rooms in a row along x, each 4 metres long, with doors 1 metre
+    /// wide: the first in the middle, and the second at the side given. The
+    /// last room has a window at its end.
+    fn row(second: f32) -> Areas {
+        let room = |i: usize| Area(vec![block([i as f32 * 4.1, 0.0, -2.0], [i as f32 * 4.1 + 4.0, 2.5, 2.0])]);
+        let door = |x: f32, z: f32, between| Opening {
+            at: block([x, 0.0, z - 0.5], [x + 0.1, 2.0, z + 0.5]),
+            between,
+            open: 1.0,
+        };
+        Areas {
+            areas: (0..3).map(room).collect(),
+            openings: vec![
+                door(4.0, 0.0, [Some(0), Some(1)]),
+                door(8.1, second, [Some(2), Some(1)]),
+                door(12.2, 0.0, [Some(2), None]),
+            ],
+        }
+    }
+
+    #[test]
+    fn a_door_shows_the_next_room_until_it_is_shut() {
+        let mut areas = row(0.0);
+        let eyes = Vec3::new(1.0, 1.6, 0.0);
+        assert_eq!(areas.at(eyes), Some(0));
+        assert_eq!(areas.seen_from(eyes), [true, true, true], "straight through both");
+        areas.openings[1].open = 0.0;
+        assert_eq!(areas.seen_from(eyes), [true, true, false]);
+        areas.openings[0].open = 0.0;
+        assert_eq!(areas.seen_from(eyes), [true, false, false]);
+    }
+
+    #[test]
+    fn a_second_door_counts_only_where_the_first_one_shows_it() {
+        let areas = row(1.6);
+        // From far back, the first door shows only the middle of the wall behind it.
+        assert_eq!(areas.seen_from(Vec3::new(0.2, 1.6, 0.0)), [true, true, false]);
+        // From the other side of the room, it shows the way to the second one.
+        assert_eq!(areas.seen_from(Vec3::new(2.0, 1.6, -1.0)), [true, true, true]);
+        // And someone in the doorway sees both.
+        assert_eq!(areas.seen_from(Vec3::new(4.05, 1.6, 0.0)), [true, true, true]);
+    }
+
+    #[test]
+    fn it_never_hides_what_a_straight_line_reaches() {
+        let areas = row(1.0);
+        let mut rng = crate::rng::Rng::new(5);
+        let mut far = 0;
+        for _ in 0..20_000 {
+            let mut any = |areas: std::ops::Range<f32>| {
+                Vec3::new(rng.range_f32(areas.start, areas.end), rng.range_f32(0.1, 2.4), rng.range_f32(-1.9, 1.9))
+            };
+            let (from, to) = (any(0.1..12.0), any(0.1..12.0));
+            let (Some(a), Some(b)) = (areas.at(from), areas.at(to)) else { continue };
+            // Every wall between them has to be crossed in its door.
+            let free = areas.openings[..2].iter().all(|door| {
+                let x = (door.at.min.x + door.at.max.x) / 2.0;
+                let part = (x - from.x) / (to.x - from.x);
+                !(0.0..=1.0).contains(&part) || distance(door.at, from.lerp(to, part)) == 0.0
+            });
+            if free {
+                assert!(areas.seen_from(from)[b], "{from} sees {to}");
+                far += usize::from(a.abs_diff(b) == 2);
+            }
+        }
+        assert!(far > 20, "only {far} lines went through both doors");
+    }
+
+    #[test]
+    fn from_outside_it_is_seen_through_the_window() {
+        let mut areas = row(0.0);
+        assert_eq!(areas.seen_from(Vec3::new(20.0, 1.6, 0.0)), [true, true, true]);
+        areas.openings[1].open = 0.0;
+        assert_eq!(areas.seen_from(Vec3::new(20.0, 1.6, 0.0)), [false, false, true]);
+        areas.openings[2].open = 0.0;
+        assert_eq!(areas.seen_from(Vec3::new(20.0, 1.6, 0.0)), [false; 3]);
+    }
+
+    #[test]
+    fn light_comes_through_one_more_door_than_eyes_do() {
+        let mut areas = row(1.6);
+        let seen = areas.seen_from(Vec3::new(0.2, 1.6, 0.0));
+        assert_eq!(areas.lights_up(&seen), [true, true, true]);
+        areas.openings[1].open = 0.0;
+        assert_eq!(areas.lights_up(&seen), [true, true, false]);
+    }
+}

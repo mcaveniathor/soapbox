@@ -29,7 +29,9 @@ pub struct KeyLight;
 /// with shadows costs a lot, a point light most of all, so the player's shadow
 /// setting says how many do at once: those that are closest to the camera,
 /// compared to how far they reach. The others shine without shadows, also
-/// through walls. In a building, keep their `range` short.
+/// through walls. In a building, keep their `range` short, and describe its
+/// rooms with [`Areas`](crate::areas::Areas): that turns off, through their
+/// `Visibility`, the lamps whose light nobody can see.
 ///
 /// The settings turn its shadows on and off, and its light shafts, which need
 /// [`SceneLook::haze`] or a `FogVolume` of the game's own.

@@ -292,6 +292,12 @@ impl Plugin for GraphicsPlugin {
                     // Which looks for what throws shadows only where there are any.
                     .before(bevy::light::SimulationLightSystems::AssignLightsToClusters),
             )
+            .add_systems(
+                PostUpdate,
+                crate::areas::lamps::light_up
+                    .after(TransformSystems::Propagate)
+                    .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
+            )
             .add_systems(PostUpdate, mips::add_mips.after(bevy::asset::AssetEventSystems))
             .add_systems(PostUpdate, lod::choose_meshes.after(TransformSystems::Propagate));
         #[cfg(feature = "ray-tracing")]

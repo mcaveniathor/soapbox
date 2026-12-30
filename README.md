@@ -78,6 +78,9 @@ Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
   models get their mipmaps when they are loaded. Browser builds leave out what WebGL can't do:
   ambient occlusion, TAA, contact shadows, light shafts, depth of field and
   motion blur.
+- `Areas` describes the rooms of a building and the doors between them. Lamps
+  whose light nobody can see are turned off, and `seen_from` says which rooms
+  can be seen from a place.
 - **Ray tracing.** With the feature `ray-tracing`, the settings have a row for it.
   Everything with a `StandardMaterial` takes part, except what has `NotRayTraced`.
   `SceneLook::sky` is its light from the sky.
