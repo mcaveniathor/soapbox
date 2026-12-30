@@ -14,6 +14,8 @@ mod apply;
 mod fps;
 #[cfg(feature = "3d")]
 mod lod;
+#[cfg(feature = "3d")]
+mod mips;
 #[cfg(feature = "ray-tracing")]
 mod ray_tracing;
 mod rows;
@@ -282,7 +284,15 @@ impl Plugin for GraphicsPlugin {
         );
         #[cfg(feature = "3d")]
         app.add_systems(PostUpdate, (apply::lights, apply::follow_focus))
-            .add_systems(PostUpdate, apply::lamps.after(TransformSystems::Propagate))
+            .add_systems(
+                PostUpdate,
+                apply::lamps
+                    .after(TransformSystems::Propagate)
+                    .after(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate)
+                    // Which looks for what throws shadows only where there are any.
+                    .before(bevy::light::SimulationLightSystems::AssignLightsToClusters),
+            )
+            .add_systems(PostUpdate, mips::add_mips.after(bevy::asset::AssetEventSystems))
             .add_systems(PostUpdate, lod::choose_meshes.after(TransformSystems::Propagate));
         #[cfg(feature = "ray-tracing")]
         app.add_plugins(ray_tracing::RayTracingPlugin);

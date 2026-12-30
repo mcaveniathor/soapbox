@@ -73,7 +73,9 @@ Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
   fades in and out between screens.
 - **Graphics.** Put `MainCamera` on the camera and `KeyLight` on the sun, and the
   graphics settings apply to them. `SceneLook` holds the fog, haze and shadow
-  distance that suit the scene. Browser builds leave out what WebGL can't do:
+  distance that suit the scene. Put `Lamp` on point and spot lights, and the
+  closest of them cast shadows, as many as the settings allow. Textures of glTF
+  models get their mipmaps when they are loaded. Browser builds leave out what WebGL can't do:
   ambient occlusion, TAA, contact shadows, light shafts, depth of field and
   motion blur.
 - **Ray tracing.** With the feature `ray-tracing`, the settings have a row for it.
