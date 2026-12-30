@@ -29,7 +29,7 @@
 //! | `items` | Things that people pick up, carry, hand over and put down ([`items`]) |
 //! | `direct-connect` | Join by address, without Steam |
 //! | `voice-chat` | Players talk to each other. Talking needs `steam`, hearing needs `audio` ([`multiplayer::Voice`]) |
-//! | `physics-2d`, `physics-3d` | Avian physics that also works online, and fair shots ([`physics`]) |
+//! | `physics-2d`, `physics-3d` | Avian physics that also works online, fair shots and projectiles ([`physics`]) |
 //! | `dedicated-server` | A server program with settings, admins, bans and a log ([`server`]) |
 //! | `server-list` | Marks your own servers in the list, from a file you host ([`Game::official_servers`]) |
 //! | `service` | Finds servers, ranks, unlocks and ranked matches through your own service ([`service`]) |
@@ -115,11 +115,17 @@ pub mod prelude {
     #[cfg(all(feature = "physics-2d", not(feature = "physics-3d"), feature = "multiplayer"))]
     pub use crate::physics::d2::AppPhysicsExt;
     #[cfg(all(feature = "physics-2d", not(feature = "physics-3d")))]
-    pub use crate::physics::d2::{Hit, Shootable, Shots, avian::prelude::*};
+    pub use crate::physics::d2::{
+        FlyingProjectile, Hit, Projectile, ProjectileEnd, ProjectileHit, Projectiles, Shootable, Shots,
+        avian::prelude::*,
+    };
     #[cfg(all(feature = "physics-3d", not(feature = "physics-2d"), feature = "multiplayer"))]
     pub use crate::physics::d3::AppPhysicsExt;
     #[cfg(all(feature = "physics-3d", not(feature = "physics-2d")))]
-    pub use crate::physics::d3::{Hit, Shootable, Shots, avian::prelude::*};
+    pub use crate::physics::d3::{
+        FlyingProjectile, Hit, Projectile, ProjectileEnd, ProjectileHit, Projectiles, Shootable, Shots,
+        avian::prelude::*,
+    };
     #[cfg(any(feature = "2d", feature = "3d"))]
     pub use crate::scene::*;
     #[cfg(feature = "service")]

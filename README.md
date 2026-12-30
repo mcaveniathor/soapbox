@@ -175,7 +175,9 @@ older ones.
 
 - **Physics.** `physics-2d` and `physics-3d` keep Avian's bodies in step. The
   `Position` of something without a `RigidBody` isn't sent.
-  `Shots` tests a shot against where the shooter saw everyone,
+  `Shots` tests a shot against where the shooter saw everyone. `Projectiles`
+  does the same for shots that take time to arrive, and lets them fall if you
+  add `.with_gravity(1.0)`. It works without multiplayer too.
   `OnlyNearby` sends each player only what is near them, and
   `show_jumps_at_once` keeps teleports from being smoothed.
 - **Items.** With `items`, people carry things: one in their hands, and more in
@@ -207,7 +209,7 @@ everything that can do is still available.
 | `items` | | Things that people pick up, carry, hand over and put down |
 | `direct-connect` | | Join by address, without Steam |
 | `voice-chat` | | Players talk to each other. Talking needs `steam` |
-| `physics-2d`, `physics-3d` | | Avian physics that also works online, and fair shots |
+| `physics-2d`, `physics-3d` | | Avian physics that also works online, fair shots and projectiles |
 | `dedicated-server` | | A server program with settings, admins, bans and a log |
 | `server-list` | | Marks your own servers in the list, from a file you host |
 | `service` | | Finds servers, ranks, unlocks and ranked matches through your own service |
