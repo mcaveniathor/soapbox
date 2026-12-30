@@ -154,7 +154,7 @@ impl Plugin for MultiplayerPlugin {
             })
             .set_error_handler(handle_error)
             .add_plugins((messages::plugin, players::plugin, session::plugin { dedicated: self.dedicated }))
-            .add_plugins(listing::plugin);
+            .add_plugins((listing::plugin, crate::cues::plugin));
         #[cfg(feature = "voice-chat")]
         app.add_plugins(voice::plugin);
         #[cfg(feature = "server-list")]

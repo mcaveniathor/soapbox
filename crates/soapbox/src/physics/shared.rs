@@ -69,6 +69,12 @@ mod jumps {
 #[require(nearby::Hidden)]
 pub struct OnlyNearby(pub f32);
 
+/// Whether [`OnlyNearby`] keeps this from the player with this connection.
+#[cfg(feature = "multiplayer")]
+pub(crate) fn is_hidden(world: &World, thing: Entity, link: Entity) -> bool {
+    world.get::<nearby::Hidden>(thing).is_some_and(|hidden| hidden.contains(link))
+}
+
 #[cfg(feature = "multiplayer")]
 mod nearby {
     use bevy::platform::collections::{HashMap, HashSet};
@@ -80,6 +86,12 @@ mod nearby {
     /// The connections it isn't sent to.
     #[derive(Component, Default)]
     pub struct Hidden(HashSet<Entity>);
+
+    impl Hidden {
+        pub fn contains(&self, link: Entity) -> bool {
+            self.0.contains(&link)
+        }
+    }
 
     /// Ticks between two looks at who is where.
     const EVERY: u32 = 8;

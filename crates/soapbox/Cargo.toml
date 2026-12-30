@@ -30,6 +30,9 @@ upscaling = ["graphics", "3d", "dep:bevy_framegen"]
 # Volume settings, loops that fade between screens, and menu sounds. Plays
 # Ogg Vorbis; turn on bevy/wav, bevy/mp3 or bevy/symphonia-flac for others.
 audio = ["client", "bevy/audio"]
+# What cues usually do: shake the camera, rumble, flash, throw particles and
+# play sounds, with settings for players who want less of it.
+feel = ["client"]
 # Steam: its overlay, controller pictures and API. The game's build.rs has to
 # call soapbox-build, which puts Steam's library next to the program.
 steam = ["dep:steamworks", "dep:libc", "lightyear?/steam"]
