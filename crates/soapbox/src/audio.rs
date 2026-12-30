@@ -25,10 +25,14 @@
 //! that has [`Areas`](crate::areas::Areas), it goes around corners and is muffled
 //! by shut doors and walls.
 
-use std::num::NonZeroU32;
+use std::num::{NonZeroU32, NonZeroUsize};
+use std::ops::Range;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use bevy::prelude::*;
 use bevy::settings::{ReflectSettingsGroup, SettingsGroup};
+use bevy_seedling::context::SampleRate;
+use bevy_seedling::firewheel::sample_resource::{SampleResource, SampleResourceInfo};
 use bevy_seedling::prelude::*;
 pub use bevy_seedling::prelude::{AudioSample, OnComplete, PlaybackSettings, RepeatMode, SamplePlayer};
 
@@ -155,7 +159,56 @@ pub fn sound(sound: Handle<AudioSample>, bus: Bus, level: f32) -> impl Bundle {
 ///
 /// If `rate` is 0.
 pub fn samples(samples: impl Into<Vec<f32>>, rate: u32) -> AudioSample {
-    AudioSample::new(vec![samples.into()], NonZeroU32::new(rate).expect("a sound needs a sample rate"))
+    let rate = NonZeroU32::new(rate).expect("a sound needs a sample rate");
+    AudioSample::new(Made { samples: samples.into(), rate, device: &DEVICE_RATE }, rate)
+}
+
+/// The sample rate of the sound device. The engine plays samples as if they had it.
+static DEVICE_RATE: AtomicU32 = AtomicU32::new(48_000);
+
+fn follow_device(rate: Option<Res<SampleRate>>) {
+    if let Some(rate) = rate {
+        DEVICE_RATE.store(rate.get().get(), Ordering::Relaxed);
+    }
+}
+
+/// Samples that sound the same on every device.
+struct Made {
+    samples: Vec<f32>,
+    rate: NonZeroU32,
+    device: &'static AtomicU32,
+}
+
+impl Made {
+    /// How many of its samples pass in one of the device's.
+    fn step(&self) -> f64 {
+        f64::from(self.rate.get()) / f64::from(self.device.load(Ordering::Relaxed).max(1))
+    }
+}
+
+impl SampleResourceInfo for Made {
+    fn num_channels(&self) -> NonZeroUsize {
+        NonZeroUsize::MIN
+    }
+
+    fn len_frames(&self) -> u64 {
+        (self.samples.len() as f64 / self.step()) as u64
+    }
+}
+
+impl SampleResource for Made {
+    fn fill_buffers(&self, out: &mut [&mut [f32]], range: Range<usize>, start: u64) -> usize {
+        let (step, left) = (self.step(), self.len_frames().saturating_sub(start) as usize);
+        let count = range.len().min(left);
+        let Some(out) = out.first_mut() else { return 0 };
+        for (i, sample) in out[range][..count].iter_mut().enumerate() {
+            let at = (start + i as u64) as f64 * step;
+            let before = self.samples.get(at as usize).copied().unwrap_or(0.0);
+            let after = self.samples.get(at as usize + 1).copied().unwrap_or(before);
+            *sample = before.lerp(after, at.fract() as f32);
+        }
+        count
+    }
 }
 
 #[cfg(feature = "3d")]
@@ -201,6 +254,7 @@ fn parts(app: &mut App) {
     };
     app.insert_resource(menu)
         .add_systems(Update, menu_sounds)
+        .add_systems(First, follow_device)
         .add_systems(PostUpdate, (fade_loops, repeat_loops))
         // Once a new sound has its own volume, and before it is heard.
         .add_systems(Last, follow_settings.after(SeedlingSystems::Pool).before(SeedlingSystems::Queue));
@@ -307,14 +361,22 @@ fn menu_sounds(mut commands: Commands, mut messages: MessageReader<UiSound>, sou
 
 /// A game goes on without a sound device, and without one that was unplugged.
 mod device {
+    use std::num::NonZeroU32;
     use std::sync::OnceLock;
     use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
+    use audioadapter_buffers::direct::InterleavedSlice;
     use bevy::ecs::error::{BevyError, ErrorContext, ErrorHandler, FallbackErrorHandler};
+    use bevy::platform::cell::SyncCell;
     use bevy::prelude::*;
     use bevy::time::common_conditions::on_real_timer;
-    use bevy_seedling::context::SampleRate;
+    use bevy_seedling::SeedlingSystems;
+    use bevy_seedling::context::{AudioContext, SampleRate};
+    use bevy_seedling::firewheel::ActivateInfo;
+    use bevy_seedling::firewheel::backend::BackendProcessInfo;
     use bevy_seedling::firewheel::cpal::StartStreamError;
+    use bevy_seedling::firewheel::node::StreamStatus;
+    use bevy_seedling::firewheel::processor::FirewheelProcessor;
     use bevy_seedling::platform::{RestartAudioStream, initialize_stream};
     use bevy_seedling::prelude::SeedlingStartupSystems;
 
@@ -328,6 +390,7 @@ mod device {
     pub fn plugin(app: &mut App) {
         app.add_systems(PostStartup, start_without.after(SeedlingStartupSystems::StreamInitialization));
         app.add_systems(Update, try_again.run_if(on_real_timer(std::time::Duration::from_secs(3))));
+        app.add_systems(Last, stand_in.after(SeedlingSystems::PollStream));
     }
 
     /// The engine reports a missing device as an error, which would end the game.
@@ -356,13 +419,92 @@ mod device {
     /// reads a file, so it is told that there is one. The real one says its own rate.
     fn start_without(commands: Commands) {
         if GONE.load(Relaxed) {
-            initialize_stream(SampleRate::new(std::num::NonZeroU32::new(RATE).expect("not 0")), commands);
+            initialize_stream(SampleRate::new(NonZeroU32::new(RATE).expect("not 0")), commands);
         }
     }
 
     fn try_again(mut commands: Commands) {
         if GONE.swap(false, Relaxed) {
+            commands.remove_resource::<StandIn>();
             commands.trigger(RestartAudioStream);
+        }
+    }
+
+    /// Takes the sound while there is no device. Otherwise all of it would wait
+    /// for one, and no sound would ever end.
+    #[derive(Resource)]
+    struct StandIn(SyncCell<FirewheelProcessor>);
+
+    const BLOCK: usize = 512;
+
+    fn stand_in(
+        silence: Option<ResMut<StandIn>>,
+        rate: Option<Res<SampleRate>>,
+        mut context: ResMut<AudioContext>,
+        time: Res<Time<Real>>,
+        mut commands: Commands,
+    ) {
+        let (true, Some(rate)) = (GONE.load(Relaxed), rate) else { return };
+        let rate = rate.get();
+        let Some(mut silence) = silence else {
+            let info = ActivateInfo {
+                sample_rate: rate,
+                max_block_frames: NonZeroU32::new(BLOCK as u32).expect("not 0"),
+                num_stream_in_channels: 0,
+                num_stream_out_channels: 2,
+                input_to_output_latency_seconds: 0.0,
+            };
+            // The last device can take a moment to let go. Then the next frame does it.
+            if let Ok(processor) = context.with(move |context| context.activate(info)) {
+                commands.insert_resource(StandIn(SyncCell::new(processor)));
+            }
+            return;
+        };
+        let frames = (time.delta_secs().min(0.25) * rate.get() as f32) as usize;
+        for _ in 0..frames.div_ceil(BLOCK) {
+            let mut nowhere = [0.0_f32; BLOCK * 2];
+            let input = InterleavedSlice::new(&[0.0_f32; 0], 0, BLOCK).expect("no channels");
+            let mut output = InterleavedSlice::new_mut(&mut nowhere, 2, BLOCK).expect("two channels");
+            let info = BackendProcessInfo {
+                frames: BLOCK,
+                process_timestamp: None,
+                duration_since_stream_start: time.elapsed(),
+                input_stream_status: StreamStatus::empty(),
+                output_stream_status: StreamStatus::empty(),
+                dropped_frames: 0,
+                process_to_playback_delay: None,
+            };
+            silence.0.get().process(&input, &mut output, info);
+        }
+    }
+
+    #[cfg(all(test, feature = "3d"))]
+    mod tests {
+        use super::super::*;
+        use super::*;
+
+        #[test]
+        fn sounds_end_without_a_device() {
+            let mut app = App::new();
+            app.add_plugins((MinimalPlugins, AssetPlugin::default(), TransformPlugin));
+            app.add_plugins(bevy::state::app::StatesPlugin).init_state::<Screen>();
+            app.add_plugins((bevy_seedling::SeedlingCorePlugin, plugin));
+            app.init_resource::<AudioSettings>().init_resource::<Menu>().init_resource::<PauseMode>();
+            app.add_message::<UiSound>().add_plugins(parts);
+            GONE.store(true, Relaxed);
+            app.finish();
+            app.cleanup();
+            app.update();
+            let short = samples(vec![0.1; 4_000], 48_000);
+            let short = app.world_mut().resource_mut::<Assets<AudioSample>>().add(short);
+            let playing = app.world_mut().spawn(sound(short, Bus::Effects, 1.0)).id();
+            let start = std::time::Instant::now();
+            while app.world().get_entity(playing).is_ok() {
+                assert!(start.elapsed().as_secs_f32() < 2.0, "it never ends");
+                app.update();
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            assert!(start.elapsed().as_secs_f32() > 0.05, "it takes as long as it should");
         }
     }
 }
@@ -651,6 +793,29 @@ mod placed {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    fn made_sounds_keep_their_pitch_on_every_device() {
+        let wave = |i: f32| (i / 44_100.0 * 440.0 * std::f32::consts::TAU).sin();
+        for device in [44_100, 48_000, 96_000] {
+            let made = Made {
+                samples: (0..44_100).map(|i| wave(i as f32)).collect(),
+                rate: NonZeroU32::new(44_100).unwrap(),
+                device: Box::leak(Box::new(AtomicU32::new(device))),
+            };
+            assert!(made.len_frames().abs_diff(u64::from(device)) <= 1, "it takes a second");
+            // In two parts, as the engine does it.
+            let mut out = vec![0.0; device as usize + 100];
+            let half = device as usize / 2;
+            let first = made.fill_buffers(&mut [&mut out], 0..half, 0);
+            let rest = made.fill_buffers(&mut [&mut out], half..device as usize + 100, half as u64);
+            assert!((first + rest).abs_diff(device as usize) <= 1);
+            for (i, sample) in out[..first + rest - 2].iter().enumerate() {
+                let right = wave(i as f32 * 44_100.0 / device as f32);
+                assert!((sample - right).abs() < 0.01, "{sample} is not {right} at {i} of {device}");
+            }
+        }
+    }
 
     #[test]
     fn volumes_multiply_and_survive_a_broken_file() {

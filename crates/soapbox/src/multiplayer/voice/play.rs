@@ -15,7 +15,7 @@ use lightyear::prelude::Controlled;
 use ringbuf::HeapCons;
 use ringbuf::traits::Consumer;
 
-use super::buffer::Buffer;
+use super::buffer::{Buffer, PIECE};
 use super::{Mouth, Speaking};
 use crate::audio::{AudioSettings, Bus, Ducking};
 
@@ -57,7 +57,7 @@ impl AudioNode for VoiceNode {
         _: ConstructProcessorContext,
     ) -> Result<impl AudioNodeProcessor, NodeError> {
         let samples = self.samples.lock().unwrap_or_else(PoisonError::into_inner).take();
-        Ok(Voice { samples, home: self.samples.clone(), sound: Resampled::new(self.rate), piece: vec![0.0; 256] })
+        Ok(Voice { samples, home: self.samples.clone(), sound: Resampled::new(self.rate), piece: vec![0.0; PIECE] })
     }
 }
 

@@ -15,10 +15,14 @@ pub(super) struct Buffer {
 const START: f32 = 0.08;
 /// The most to have. With more, the player would hear everything late.
 const MOST: f32 = 0.4;
+/// The most samples to push at once.
+pub(super) const PIECE: usize = 256;
 
 impl Buffer {
     pub fn new(rate: u32) -> Self {
-        Self { rate, samples: VecDeque::new(), filling: true }
+        // Never grows after this: the sound thread mustn't ask for memory.
+        let most = (rate as f32 * MOST) as usize + PIECE;
+        Self { rate, samples: VecDeque::with_capacity(most), filling: true }
     }
 
     fn seconds(&self, seconds: f32) -> usize {
@@ -91,6 +95,16 @@ mod tests {
         buffer.push(&[0.5; 10]);
         buffer.pull(&mut out);
         assert_eq!(out, [0.0; 10], "waits again");
+    }
+
+    #[test]
+    fn never_asks_for_memory_while_it_plays() {
+        let mut buffer = Buffer::new(48_000);
+        let before = buffer.samples.capacity();
+        for _ in 0..1000 {
+            buffer.push(&[0.1; PIECE]);
+        }
+        assert_eq!(buffer.samples.capacity(), before);
     }
 
     #[test]

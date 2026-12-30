@@ -23,7 +23,7 @@ ray-tracing = ["graphics", "3d", "bevy/bevy_solari"]
 3d = ["client", "bevy/3d"]
 # Volume settings, loops that fade between screens, menu sounds, and sounds
 # that go through doors and echo. Plays Ogg Vorbis and WAV.
-audio = ["client", "dep:bevy_seedling"]
+audio = ["client", "dep:audioadapter-buffers", "dep:bevy_seedling"]
 # Steam: its overlay, controller pictures and API. The game's build.rs has to
 # call soapbox-build, which puts Steam's library next to the program.
 steam = ["dep:steamworks", "dep:libc", "lightyear?/steam"]
@@ -70,6 +70,8 @@ playtest = []
 # Only what a program without a window needs; features add the rest.
 bevy = { version = "0.20.1", default-features = false, features = ["std", "default_app", "multi_threaded"] }
 # Instead of Bevy's own audio, which can't muffle anything.
+# Without a sound device, sound is still played, into nothing.
+audioadapter-buffers = { version = "5", optional = true }
 bevy_seedling = { version = "0.9", optional = true, default-features = false, features = [
     "cpal",
     "effects",
@@ -110,10 +112,6 @@ steamworks = { version = "0.13.1", optional = true, features = ["raw-bindings"] 
 toml = { version = "1", optional = true }
 # Bevy only listens for Ctrl+C. This also hears systemd, Docker and closed terminals.
 ctrlc = { version = "3.4", optional = true, features = ["termination"] }
-
-[dev-dependencies]
-# To play sounds into memory in the tests.
-audioadapter-buffers = "5"
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 axum = { version = "0.8.9", optional = true }
