@@ -26,10 +26,43 @@ impl Plugin for PhysicsPlugin {
 }
 
 #[cfg(feature = "multiplayer")]
-mod jumps {
-    use lightyear::prediction::correction::PreviousVisual;
+pub use jumps::AppPhysicsExt;
 
+#[cfg(feature = "multiplayer")]
+mod jumps {
+    use lightyear::prediction::correction::{PreviousVisual, VisualCorrection};
+    use lightyear::prelude::{AppInterpolationExt, InterpolationFns};
+
+    use super::super::lightyear_avian::types::position_rotation::hermite;
     use super::*;
+
+    /// All that is smoothed about a body. Leaving one out would stop it from arriving.
+    type Moving = (Position, Rotation, LinearVelocity, AngularVelocity);
+
+    /// What a game can say about its physics.
+    pub trait AppPhysicsExt {
+        /// Things that move further than this between two updates jumped: show
+        /// them where they are now, instead of gliding there through whatever is
+        /// in between. For teleports, doors to another part of the world and
+        /// respawns.
+        ///
+        /// Choose a distance that nothing covers by moving, not even when some
+        /// updates are lost. Without this, everything glides, except that a
+        /// player's own body doesn't when the copy in charge moves it far away.
+        fn show_jumps_at_once<const DISTANCE: u32>(&mut self) -> &mut Self;
+    }
+
+    impl AppPhysicsExt for App {
+        fn show_jumps_at_once<const DISTANCE: u32>(&mut self) -> &mut Self {
+            // Lightyear's own rule for these four has a priority of 4.
+            self.interpolate_bundle_with_priority::<Moving>(
+                5,
+                InterpolationFns::interpolate_with_context(|from: Moving, to: Moving, when| {
+                    if from.0.distance(to.0.0) > DISTANCE as f32 { to } else { hermite(from, to, when) }
+                }),
+            )
+        }
+    }
 
     /// How far off a player's copy can be about its own movement, in seconds of it.
     const LAG: f32 = 0.5;
@@ -50,7 +83,13 @@ mod jumps {
         for (entity, now, before, velocity, velocity_before) in &corrected {
             let speed = velocity.map_or(0.0, |v| v.length()).max(velocity_before.map_or(0.0, |v| v.0.length()));
             if now.distance(before.0.0) > speed * LAG {
-                commands.entity(entity).remove::<(PreviousVisual<Position>, PreviousVisual<Rotation>)>();
+                commands.entity(entity).remove::<(
+                    PreviousVisual<Position>,
+                    PreviousVisual<Rotation>,
+                    // What was left of an earlier correction.
+                    VisualCorrection<Position>,
+                    VisualCorrection<Rotation>,
+                )>();
             }
         }
     }

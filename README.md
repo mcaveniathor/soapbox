@@ -149,8 +149,9 @@ Copies of the game can only play together if they have the same version. Give
 older ones.
 
 - **Physics.** `physics-2d` and `physics-3d` keep Avian's bodies in step.
-  `Shots` tests a shot against where the shooter saw everyone, and
-  `OnlyNearby` sends each player only what is near them.
+  `Shots` tests a shot against where the shooter saw everyone,
+  `OnlyNearby` sends each player only what is near them, and
+  `show_jumps_at_once` keeps teleports from being smoothed.
 - **Voice.** Set `Voice::mic_wanted` while the push-to-talk key is down. Players
   talk with friends only, until they change it.
 - **Servers, ranks and browser games.** See [docs/servers.md](docs/servers.md).

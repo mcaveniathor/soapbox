@@ -95,8 +95,12 @@ pub mod prelude {
     };
     #[cfg(feature = "voice-chat")]
     pub use crate::multiplayer::{Speaking, Voice, VoiceGroup};
+    #[cfg(all(feature = "physics-2d", not(feature = "physics-3d"), feature = "multiplayer"))]
+    pub use crate::physics::d2::AppPhysicsExt;
     #[cfg(all(feature = "physics-2d", not(feature = "physics-3d")))]
     pub use crate::physics::d2::{Hit, Shootable, Shots, avian::prelude::*};
+    #[cfg(all(feature = "physics-3d", not(feature = "physics-2d"), feature = "multiplayer"))]
+    pub use crate::physics::d3::AppPhysicsExt;
     #[cfg(all(feature = "physics-3d", not(feature = "physics-2d")))]
     pub use crate::physics::d3::{Hit, Shootable, Shots, avian::prelude::*};
     #[cfg(any(feature = "2d", feature = "3d"))]
