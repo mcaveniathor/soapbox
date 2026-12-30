@@ -77,9 +77,13 @@ pub mod prelude {
     pub use bevy::prelude::*;
 
     #[cfg(feature = "3d")]
-    pub use crate::areas::{Area, Areas, Opening};
+    pub use crate::areas::{Area, Areas, Heard, Opening};
     #[cfg(feature = "audio")]
-    pub use crate::audio::{AudioSettings, Bus, Loop, Mix, sound};
+    pub use crate::audio::{
+        AudioSample, AudioSettings, Bus, Loop, Mix, OnComplete, PlaybackSettings, SamplePlayer, samples, sound,
+    };
+    #[cfg(all(feature = "audio", feature = "3d"))]
+    pub use crate::audio::{Ears, Emitter};
     #[cfg(feature = "client")]
     pub use crate::client::{
         AppClientExt, Line, LivePage, MenuItem, PauseMode, Row, Tab, Theme, Ui, UiSound, menu_closed, paused,

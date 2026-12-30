@@ -103,6 +103,10 @@ pub use steam::InviteCommands;
 pub use transport::BadNetwork;
 #[cfg(all(feature = "service", feature = "dedicated-server"))]
 pub(crate) use transport::random_key;
+#[cfg(all(feature = "voice-chat", feature = "audio", feature = "3d"))]
+pub use voice::VoiceFrom;
+#[cfg(all(feature = "voice-chat", feature = "audio"))]
+pub(crate) use voice::play_voices;
 #[cfg(feature = "voice-chat")]
 pub use voice::{Speaking, TalkWith, Voice, VoiceGroup, VoiceSettings};
 #[cfg(feature = "service-host")]

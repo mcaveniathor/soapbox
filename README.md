@@ -70,7 +70,11 @@ Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
   `MenuPart` component to find it by. `cargo run -p soapbox --example looks -F 2d`
   switches between three looks.
 - **Sounds.** Give a sound a `Mix` and it follows the volume settings. A `Loop`
-  fades in and out between screens.
+  fades in and out between screens. An `Emitter` comes from where it is, with an
+  echo, and is muffled as much as you say. With `Areas`, it goes around corners
+  and through doors. `samples` makes a sound from numbers. All of it plays
+  through [`bevy_seedling`](https://docs.rs/bevy_seedling), whose nodes you can
+  use too. Leave Bevy's own `audio` feature off.
 - **Graphics.** Put `MainCamera` on the camera and `KeyLight` on the sun, and the
   graphics settings apply to them. `SceneLook` holds the fog, haze and shadow
   distance that suit the scene. Put `Lamp` on point and spot lights, and the
@@ -80,7 +84,8 @@ Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
   motion blur.
 - `Areas` describes the rooms of a building and the doors between them. Lamps
   whose light nobody can see are turned off, and `seen_from` says which rooms
-  can be seen from a place.
+  can be seen from a place. `heard_from` does the same for sounds, which
+  `Emitter` uses.
 - **Ray tracing.** With the feature `ray-tracing`, the settings have a row for it.
   Everything with a `StandardMaterial` takes part, except what has `NotRayTraced`.
   `SceneLook::sky` is its light from the sky.
@@ -158,7 +163,8 @@ older ones.
   `OnlyNearby` sends each player only what is near them, and
   `show_jumps_at_once` keeps teleports from being smoothed.
 - **Voice.** Set `Voice::mic_wanted` while the push-to-talk key is down. Players
-  talk with friends only, until they change it.
+  talk with friends only, until they change it. In 3D, `VoiceFrom` lets a voice
+  come from the head of a figure.
 - **Servers, ranks and browser games.** See [docs/servers.md](docs/servers.md).
 
 It is built on [lightyear](https://github.com/cBournhonesque/lightyear), and
@@ -174,7 +180,7 @@ everything that can do is still available.
 | `3d` | yes | Bevy's 3D renderer |
 | `ray-tracing` | | Ray-traced lighting, for graphics cards that can |
 | `2d` | | Bevy's 2D renderer, and a camera that follows and fits the window |
-| `audio` | yes | Volumes, fading loops, menu sounds |
+| `audio` | yes | Volumes, fading loops, menu sounds, sounds that go through doors and echo |
 | `steam` | | Steam, its overlay and controller pictures |
 | `multiplayer` | | Hosting, joining, players, shared state, prediction, a lobby |
 | `direct-connect` | | Join by address, without Steam |

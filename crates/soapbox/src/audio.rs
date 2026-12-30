@@ -1,33 +1,36 @@
 //! Sound: volumes the player can set, loops that fade between screens, and
 //! the menus' own sounds.
 //!
-//! Anything Bevy can play works. Give the entity a [`Mix`] and its volume
-//! follows the player's settings, also while it plays:
+//! It plays through [`bevy_seedling`], not through Bevy's own audio. Give a
+//! `SamplePlayer` a [`Mix`] and its volume follows the player's settings, also
+//! while it plays:
 //!
 //! ```no_run
 //! # use soapbox::prelude::*;
 //! fn start(mut commands: Commands, assets: Res<AssetServer>) {
 //!     // Music for the menu that fades out when a game starts.
 //!     commands.spawn((
-//!         AudioPlayer::new(assets.load("menu.ogg")),
+//!         SamplePlayer::new(assets.load("menu.ogg")),
 //!         Mix::new(Bus::Music, 0.7),
 //!         Loop::during([Screen::Menu, Screen::Lobby]),
 //!     ));
 //! }
 //!
 //! fn shoot(mut commands: Commands, assets: Res<AssetServer>) {
-//!     commands.spawn(sound::<AudioSource>(assets.load("shot.ogg"), Bus::Effects, 0.9));
+//!     commands.spawn(sound(assets.load("shot.ogg"), Bus::Effects, 0.9));
 //! }
 //! ```
+//!
+//! A sound that comes from a place gets an [`Emitter`] as well. In a building
+//! that has [`Areas`](crate::areas::Areas), it goes around corners and is muffled
+//! by shut doors and walls.
 
-use std::sync::Arc;
-use std::time::Duration;
+use std::num::NonZeroU32;
 
-use bevy::audio::{
-    AddAudioSource, AudioSinkPlayback, ChannelCount, Decodable, PlaybackMode, SampleRate, Source, Volume,
-};
 use bevy::prelude::*;
 use bevy::settings::{ReflectSettingsGroup, SettingsGroup};
+use bevy_seedling::prelude::*;
+pub use bevy_seedling::prelude::{AudioSample, OnComplete, PlaybackSettings, RepeatMode, SamplePlayer};
 
 use crate::Screen;
 use crate::client::{AppClientExt, Menu, PauseMode, Row, Tab, UiSound};
@@ -140,103 +143,66 @@ impl Default for Ducking {
 }
 
 /// Play a sound once.
-pub fn sound<S: Asset + Decodable>(sound: Handle<S>, bus: Bus, level: f32) -> impl Bundle {
-    (
-        AudioPlayer(sound),
-        PlaybackSettings { mode: PlaybackMode::Despawn, ..PlaybackSettings::ONCE },
-        Mix::new(bus, level),
-    )
+pub fn sound(sound: Handle<AudioSample>, bus: Bus, level: f32) -> impl Bundle {
+    (SamplePlayer::new(sound), Mix::new(bus, level))
 }
 
 /// A sound made by the program rather than read from a file: one channel of
-/// samples between -1 and 1.
-#[derive(Asset, TypePath, Clone, Debug)]
-pub struct Samples {
-    samples: Arc<[f32]>,
-    rate: SampleRate,
+/// samples between -1 and 1, and how many of them there are in a second.
+///
+/// # Panics
+///
+/// If `rate` is 0.
+pub fn samples(samples: impl Into<Vec<f32>>, rate: u32) -> AudioSample {
+    AudioSample::new(vec![samples.into()], NonZeroU32::new(rate).expect("a sound needs a sample rate"))
 }
 
-impl Samples {
-    /// These samples, at this many per second.
-    ///
-    /// # Panics
-    ///
-    /// If `rate` is 0.
-    pub fn new(samples: impl Into<Arc<[f32]>>, rate: u32) -> Self {
-        Self { samples: samples.into(), rate: SampleRate::new(rate).expect("a sound needs a sample rate") }
-    }
-}
-
-/// Plays [`Samples`] from the start.
-pub struct SamplesDecoder {
-    sound: Samples,
-    at: usize,
-}
-
-impl Iterator for SamplesDecoder {
-    type Item = f32;
-
-    fn next(&mut self) -> Option<f32> {
-        let sample = self.sound.samples.get(self.at).copied();
-        self.at += 1;
-        sample
-    }
-
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        let left = self.sound.samples.len().saturating_sub(self.at);
-        (left, Some(left))
-    }
-}
-
-impl Source for SamplesDecoder {
-    fn current_span_len(&self) -> Option<usize> {
-        Some(self.sound.samples.len().saturating_sub(self.at))
-    }
-    fn channels(&self) -> ChannelCount {
-        ChannelCount::MIN
-    }
-    fn sample_rate(&self) -> SampleRate {
-        self.sound.rate
-    }
-    fn total_duration(&self) -> Option<Duration> {
-        Some(Duration::from_secs_f64(self.sound.samples.len() as f64 / self.sound.rate.get() as f64))
-    }
-}
-
-impl Decodable for Samples {
-    type Decoder = SamplesDecoder;
-    fn decoder(&self) -> SamplesDecoder {
-        SamplesDecoder { sound: self.clone(), at: 0 }
-    }
-}
+#[cfg(feature = "3d")]
+pub use placed::{Ears, Emitter};
+#[cfg(all(feature = "3d", feature = "voice-chat"))]
+pub(crate) use placed::{Echo, Placed};
 
 /// The menus' sounds. Replace any of them with a game's own, or with `None`
 /// for silence.
 #[derive(Resource, Clone, Debug)]
 #[allow(missing_docs)]
 pub struct MenuSounds {
-    pub select: Option<Handle<Samples>>,
-    pub confirm: Option<Handle<Samples>>,
-    pub back: Option<Handle<Samples>>,
+    pub select: Option<Handle<AudioSample>>,
+    pub confirm: Option<Handle<AudioSample>>,
+    pub back: Option<Handle<AudioSample>>,
 }
 
 pub(crate) struct AudioPlugin;
 
 impl Plugin for AudioPlugin {
     fn build(&self, app: &mut App) {
-        app.add_audio_source::<Samples>().init_resource::<Ducking>();
-        let mut samples = app.world_mut().resource_mut::<Assets<Samples>>();
-        let menu = MenuSounds {
-            select: Some(samples.add(synth::tick())),
-            confirm: Some(samples.add(synth::two_notes(660.0, 990.0))),
-            back: Some(samples.add(synth::two_notes(880.0, 587.0))),
-        };
-        app.insert_resource(menu)
-            .add_systems(Update, menu_sounds)
-            // Between `Update`, where games start sounds, and `PostUpdate`, where Bevy plays them.
-            .add_systems(SpawnScene, (fade_loops, first_volume, follow_settings).chain());
+        app.add_plugins((SeedlingPlugins, device::plugin, parts));
         add_rows(app);
     }
+
+    fn finish(&self, app: &mut App) {
+        device::keep_playing_without(app);
+    }
+}
+
+/// Everything besides the sound device and the settings page.
+fn parts(app: &mut App) {
+    app.init_resource::<Ducking>();
+    #[cfg(feature = "3d")]
+    placed::plugin(app);
+    #[cfg(feature = "voice-chat")]
+    crate::multiplayer::play_voices(app);
+    let mut samples = app.world_mut().resource_mut::<Assets<AudioSample>>();
+    let menu = MenuSounds {
+        select: Some(samples.add(synth::tick())),
+        confirm: Some(samples.add(synth::two_notes(660.0, 990.0))),
+        back: Some(samples.add(synth::two_notes(880.0, 587.0))),
+    };
+    app.insert_resource(menu)
+        .add_systems(Update, menu_sounds)
+        .add_systems(PostUpdate, (fade_loops, repeat_loops))
+        // Once a new sound has its own volume, and before it is heard.
+        .add_systems(Last, follow_settings.after(SeedlingSystems::Pool).before(SeedlingSystems::Queue));
 }
 
 fn add_rows(app: &mut App) {
@@ -281,17 +247,11 @@ fn volume(settings: &AudioSettings, ducking: Ducking, mix: &Mix, l: Option<&Loop
     mix.level * settings.gain(mix.bus) * fade
 }
 
-/// Before Bevy starts a sound, so its first moments aren't at full volume.
-fn first_volume(
-    settings: Res<AudioSettings>,
-    ducking: Res<Ducking>,
-    mut new: Query<(&Mix, Option<&Loop>, &mut PlaybackSettings), Added<Mix>>,
-) {
-    for (mix, l, mut playback) in &mut new {
-        playback.volume = Volume::Linear(volume(&settings, *ducking, mix, l));
-        // Not a required component of `Loop`: `AudioPlayer` requires the same one, and the first in the bundle wins.
-        if l.is_some() {
-            playback.mode = PlaybackMode::Loop;
+/// A [`Loop`] repeats, whatever its player says.
+fn repeat_loops(new: Query<(Entity, &SamplePlayer), (With<Loop>, Changed<SamplePlayer>)>, mut commands: Commands) {
+    for (entity, player) in &new {
+        if player.repeat_mode != RepeatMode::RepeatEndlessly {
+            commands.entity(entity).insert(player.clone().looping());
         }
     }
 }
@@ -303,30 +263,24 @@ fn follow_settings(
     ducking: Res<Ducking>,
     menu: Res<Menu>,
     mode: Res<PauseMode>,
-    mut sinks: Query<(&Mix, Option<&Loop>, AnyOf<(&mut AudioSink, &mut SpatialAudioSink)>)>,
+    mut playing: Query<(&Mix, Option<&Loop>, &SampleEffects, &mut PlaybackSettings)>,
+    mut volumes: Query<&mut VolumeNode>,
     mut was_frozen: Local<bool>,
 ) {
     let frozen = menu.is_paused() && *mode == PauseMode::Freeze;
     // Only when it changes, so a game can also pause a sound itself.
     let switched = std::mem::replace(&mut *was_frozen, frozen) != frozen;
-    for (mix, l, (flat, spatial)) in &mut sinks {
-        let volume = volume(&settings, *ducking, mix, l);
-        let switch = switched && mix.pauses;
-        if let Some(mut sink) = flat {
-            set(&mut *sink, volume, switch, frozen);
+    for (mix, l, effects, mut playback) in &mut playing {
+        // Not `get_effect_mut`: in 0.9 it finds nothing when a sound has several effects.
+        if let Some(mut node) = volumes.iter_effects_mut(effects).matched().next() {
+            let volume = Volume::Linear(volume(&settings, *ducking, mix, l));
+            if node.volume != volume {
+                node.volume = volume;
+            }
         }
-        if let Some(mut sink) = spatial {
-            set(&mut *sink, volume, switch, frozen);
+        if switched && mix.pauses {
+            if frozen { playback.pause() } else { playback.play() }
         }
-    }
-}
-
-fn set(sink: &mut impl AudioSinkPlayback, volume: f32, switch: bool, frozen: bool) {
-    if (sink.volume().to_linear() - volume).abs() > 0.0005 {
-        sink.set_volume(Volume::Linear(volume));
-    }
-    if switch {
-        if frozen { sink.pause() } else { sink.play() }
     }
 }
 
@@ -350,29 +304,288 @@ fn menu_sounds(mut commands: Commands, mut messages: MessageReader<UiSound>, sou
     }
 }
 
+/// A game goes on without a sound device, and without one that was unplugged.
+mod device {
+    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+
+    use bevy::ecs::error::{BevyError, ErrorContext, ErrorHandler, FallbackErrorHandler};
+    use bevy::prelude::*;
+    use bevy::time::common_conditions::on_real_timer;
+    use bevy_seedling::context::SampleRate;
+    use bevy_seedling::firewheel::cpal::StartStreamError;
+    use bevy_seedling::platform::{RestartAudioStream, initialize_stream};
+    use bevy_seedling::prelude::SeedlingStartupSystems;
+
+    use super::synth::RATE;
+
+    /// Set when a device couldn't be used, until it is tried again.
+    static GONE: AtomicBool = AtomicBool::new(false);
+    /// What else happens with errors.
+    static OTHERS: OnceLock<ErrorHandler> = OnceLock::new();
+
+    pub fn plugin(app: &mut App) {
+        app.add_systems(PostStartup, start_without.after(SeedlingStartupSystems::StreamInitialization));
+        app.add_systems(Update, try_again.run_if(on_real_timer(std::time::Duration::from_secs(3))));
+    }
+
+    /// The engine reports a missing device as an error, which would end the game.
+    pub fn keep_playing_without(app: &mut App) {
+        let others = app.world().get_resource::<FallbackErrorHandler>().copied().unwrap_or_default().0;
+        if OTHERS.set(others).is_ok() || !std::ptr::fn_addr_eq(others, handle as ErrorHandler) {
+            app.insert_resource(FallbackErrorHandler(handle));
+        }
+    }
+
+    fn handle(error: BevyError, context: ErrorContext) {
+        if let Some(error) = error.downcast_ref::<StartStreamError>() {
+            debug!("no sound for now: {error}");
+            if !GONE.swap(true, Relaxed) {
+                static SAID: AtomicBool = AtomicBool::new(false);
+                if !SAID.swap(true, Relaxed) {
+                    warn!("no sound until there is a device for it: {error}");
+                }
+            }
+            return;
+        }
+        OTHERS.get().copied().unwrap_or(FallbackErrorHandler::default().0)(error, context);
+    }
+
+    /// The rest of the engine waits for a device before it connects anything or
+    /// reads a file, so it is told that there is one. The real one says its own rate.
+    fn start_without(commands: Commands) {
+        if GONE.load(Relaxed) {
+            initialize_stream(SampleRate::new(std::num::NonZeroU32::new(RATE).expect("not 0")), commands);
+        }
+    }
+
+    fn try_again(mut commands: Commands) {
+        if GONE.swap(false, Relaxed) {
+            commands.trigger(RestartAudioStream);
+        }
+    }
+}
+
+/// Sounds that come from somewhere.
+#[cfg(feature = "3d")]
+mod placed {
+    use bevy::prelude::*;
+    use bevy_seedling::firewheel::core::dsp::distance_attenuation::DistanceAttenuation;
+    use bevy_seedling::prelude::*;
+
+    use crate::areas::{Areas, Heard, both};
+    use crate::scene::MainCamera;
+
+    /// The highest and the lowest that a sound keeps when it is muffled, in hertz.
+    const CLEAR: f32 = 20_480.0;
+    const DULL: f32 = 220.0;
+
+    /// Sounds and voices that come from where this is, for the [`MainCamera`].
+    /// Put it on the entity of a sound, with a `Transform`.
+    ///
+    /// Below an entity with [`Areas`], sounds go through its doors.
+    #[derive(Component, Clone, Copy, Debug, PartialEq)]
+    #[require(Transform, InPlace)]
+    pub struct Emitter {
+        /// So close it is at its own loudness, in metres. Twice as far away it
+        /// is half as loud.
+        pub reach: f32,
+        /// How dull it is before it goes anywhere, from 0 to 1: under water, or
+        /// inside a machine.
+        pub muffled: f32,
+        /// How much of it echoes, from 0 to 1.
+        pub echo: f32,
+    }
+
+    impl Default for Emitter {
+        fn default() -> Self {
+            Self { reach: 1.0, muffled: 0.0, echo: 0.25 }
+        }
+    }
+
+    /// The samplers that such sounds are played with.
+    #[derive(PoolLabel, Clone, Debug, Default, PartialEq, Eq, Hash)]
+    pub struct InPlace;
+
+    /// What everything sounds like to the player.
+    #[derive(Resource, Clone, Copy, Debug, Default, PartialEq)]
+    pub struct Ears {
+        /// How dull everything is, from 0 to 1: under water, or in a helmet.
+        pub muffled: f32,
+    }
+
+    /// The echo that every sound can go to.
+    #[derive(Resource, Clone, Copy)]
+    pub(crate) struct Echo(pub Entity);
+
+    /// What makes a voice come from an [`Emitter`]: the volume, the place and
+    /// the echo that it goes through, for [`place`] to set.
+    #[derive(Component, Clone, Copy)]
+    #[cfg_attr(not(feature = "voice-chat"), allow(dead_code))]
+    pub(crate) struct Placed {
+        pub from: Entity,
+        pub place: Entity,
+        pub echo: Entity,
+    }
+
+    pub(super) fn plugin(app: &mut App) {
+        app.init_resource::<Ears>()
+            .add_systems(PreStartup, build.after(SeedlingStartupSystems::GraphSetup))
+            .add_systems(Last, (place, echo).after(SeedlingSystems::Pool).before(SeedlingSystems::Queue));
+    }
+
+    fn build(mut commands: Commands) {
+        let echo = commands.spawn(FreeverbNode { room_size: 0.3, damping: 0.6, width: 0.8, ..default() }).id();
+        commands.entity(echo).connect(SoundEffectsBus);
+        commands.insert_resource(Echo(echo));
+        commands
+            .spawn((
+                SamplerPool(InPlace),
+                sample_effects![
+                    VolumeNode::default(),
+                    SpatialBasicNode::default(),
+                    SendNode::new(Volume::Linear(0.0), echo),
+                ],
+            ))
+            .connect(SoundEffectsBus);
+    }
+
+    /// Between two places in the world, of which each can be in a building.
+    pub(super) fn heard<'a>(
+        buildings: impl Iterator<Item = (&'a Areas, &'a GlobalTransform)>,
+        ears: Vec3,
+        source: Vec3,
+    ) -> Heard {
+        let straight = Heard {
+            towards: (source - ears).normalize_or_zero(),
+            distance: ears.distance(source),
+            gain: 1.0,
+            muffled: 0.0,
+        };
+        // Out of the one and into the other, if they aren't the same.
+        buildings.fold(straight, |heard, (areas, at)| {
+            let inside = at.affine().inverse();
+            let (from, to) = (inside.transform_point3(ears), inside.transform_point3(source));
+            if areas.at(from).is_none() && areas.at(to).is_none() {
+                return heard;
+            }
+            let part = areas.heard_from(from, to);
+            // It comes from where it enters the building that the ears are in.
+            let turn = areas.at(from).is_some() || heard == straight;
+            Heard {
+                towards: if turn { at.rotation() * part.towards } else { heard.towards },
+                distance: heard.distance.max(part.distance),
+                gain: heard.gain * part.gain,
+                muffled: both(heard.muffled, part.muffled),
+            }
+        })
+    }
+
+    /// What a voice or a sound goes through to sound like that.
+    pub(super) fn set(node: &mut Mut<SpatialBasicNode>, heard: Heard, turned: Quat, emitter: &Emitter, ears: &Ears) {
+        let offset = turned.inverse() * heard.towards * heard.distance;
+        let muffled = both(both(heard.muffled, emitter.muffled), ears.muffled);
+        let next = SpatialBasicNode {
+            volume: Volume::Linear(heard.gain),
+            offset: offset.into(),
+            muffle_cutoff_hz: CLEAR * (DULL / CLEAR).powf(muffled),
+            distance_attenuation: DistanceAttenuation {
+                reference_distance: emitter.reach.max(0.01),
+                ..node.distance_attenuation
+            },
+            ..**node
+        };
+        node.set_if_neq(next);
+    }
+
+    fn place(
+        cameras: Query<&GlobalTransform, With<MainCamera>>,
+        buildings: Query<(&Areas, &GlobalTransform)>,
+        emitters: Query<(&Emitter, &GlobalTransform)>,
+        playing: Query<(Entity, &SampleEffects), With<Emitter>>,
+        voices: Query<&Placed>,
+        ears: Res<Ears>,
+        mut places: Query<&mut SpatialBasicNode>,
+        mut sends: Query<&mut SendNode>,
+        mut volumes: Query<&mut VolumeNode>,
+    ) {
+        let Some(camera) = cameras.iter().next() else { return };
+        let hears = |at: &GlobalTransform| heard(buildings.iter(), camera.translation(), at.translation());
+        for (entity, effects) in &playing {
+            let Ok((emitter, at)) = emitters.get(entity) else { continue };
+            let heard = hears(at);
+            if let Some(mut node) = places.iter_effects_mut(effects).matched().next() {
+                set(&mut node, heard, camera.rotation(), emitter, &ears);
+            }
+            if let Some(mut send) = sends.iter_effects_mut(effects).matched().next() {
+                // Already placed, so that it is as quiet as the sound itself.
+                let volume = Volume::Linear(emitter.echo);
+                if send.send_volume != volume {
+                    send.send_volume = volume;
+                }
+            }
+        }
+        for voice in &voices {
+            let Ok((emitter, at)) = emitters.get(voice.from) else { continue };
+            if let Ok(mut node) = places.get_mut(voice.place) {
+                set(&mut node, hears(at), camera.rotation(), emitter, &ears);
+            }
+            if let Ok(mut node) = volumes.get_mut(voice.echo) {
+                let volume = Volume::Linear(emitter.echo);
+                if node.volume != volume {
+                    node.volume = volume;
+                }
+            }
+        }
+    }
+
+    /// Echoes as large as the room that the player is in.
+    fn echo(
+        echo: Res<Echo>,
+        cameras: Query<&GlobalTransform, With<MainCamera>>,
+        buildings: Query<(&Areas, &GlobalTransform)>,
+        mut nodes: Query<&mut FreeverbNode>,
+    ) {
+        let (Some(camera), Ok(mut node)) = (cameras.iter().next(), nodes.get_mut(echo.0)) else { return };
+        let room = buildings.iter().find_map(|(areas, at)| {
+            let area = areas.at(at.affine().inverse().transform_point3(camera.translation()))?;
+            Some(areas.areas[area].volume())
+        });
+        // A small cabin is hardly there, and outside it goes on and on.
+        let size = room.map_or(0.9, |volume| (volume.cbrt() / 12.0).clamp(0.05, 0.9));
+        if (node.room_size - size).abs() > 0.001 {
+            node.room_size = size;
+        }
+    }
+}
+
 /// The menus' sounds, made at startup so there are no files to ship.
 mod synth {
     use std::f32::consts::TAU;
 
-    use super::Samples;
+    use super::{AudioSample, samples as sample};
 
-    const RATE: u32 = 44_100;
+    pub const RATE: u32 = 44_100;
 
     fn seconds(s: f32) -> usize {
         (s * RATE as f32) as usize
     }
 
     /// Start from silence, so it doesn't click, and peak at `peak`.
-    fn finish(mut samples: Vec<f32>, peak: f32) -> Samples {
+    fn finish(samples: Vec<f32>, peak: f32) -> AudioSample {
+        sample(shape(samples, peak), RATE)
+    }
+
+    pub fn shape(mut samples: Vec<f32>, peak: f32) -> Vec<f32> {
         for (i, s) in samples.iter_mut().take(20).enumerate() {
             *s *= i as f32 / 20.0;
         }
         let loudest = samples.iter().fold(0.0f32, |m, s| m.max(s.abs())).max(1e-6);
-        Samples::new(samples.into_iter().map(|s| s * peak / loudest).collect::<Vec<_>>(), RATE)
+        samples.into_iter().map(|s| s * peak / loudest).collect()
     }
 
     /// A short, bright tick.
-    pub fn tick() -> Samples {
+    pub fn tick() -> AudioSample {
         let samples = (0..seconds(0.06)).map(|i| {
             let t = i as f32 / RATE as f32;
             ((TAU * 1400.0 * t).sin() + 0.3 * (TAU * 2800.0 * t).sin()) * (-t / 0.01).exp()
@@ -381,7 +594,7 @@ mod synth {
     }
 
     /// Two quick notes: rising to confirm, falling to go back.
-    pub fn two_notes(first: f32, second: f32) -> Samples {
+    pub fn two_notes(first: f32, second: f32) -> AudioSample {
         let note = seconds(0.07);
         let samples = (0..note * 2).map(|i| {
             let t = (i % note) as f32 / RATE as f32;
@@ -393,7 +606,7 @@ mod synth {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -409,7 +622,7 @@ mod tests {
     fn loops_fade_between_screens() {
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, bevy::state::app::StatesPlugin)).init_state::<Screen>();
-        app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(Duration::from_millis(100)));
+        app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(100)));
         app.add_systems(PostUpdate, fade_loops);
         let menu = app.world_mut().spawn(Loop::during([Screen::Menu, Screen::Lobby])).id();
         let game = app.world_mut().spawn(Loop::during([Screen::Playing])).id();
@@ -431,11 +644,192 @@ mod tests {
     }
 
     #[test]
-    fn menu_sounds_are_short_and_do_not_clip() {
+    fn made_sounds_start_silent_and_do_not_clip() {
+        let made = synth::shape((0..500).map(|i| (i as f32 * 0.3).cos() * 7.0).collect(), 0.5);
+        assert_eq!(made[0], 0.0);
+        assert!(made.iter().all(|s| s.abs() <= 0.5) && made.iter().any(|s| s.abs() > 0.49));
         for sound in [synth::tick(), synth::two_notes(660.0, 990.0)] {
-            assert!(sound.decoder().total_duration().unwrap() < Duration::from_millis(200));
-            assert!(sound.decoder().all(|s| s.abs() <= 0.5));
-            assert_eq!(sound.decoder().next(), Some(0.0));
+            let seconds = sound.get().len_frames() as f32 / sound.original_sample_rate().get() as f32;
+            assert!((0.01..0.2).contains(&seconds), "{seconds}");
+        }
+    }
+
+    /// The whole graph, played into memory instead of to a sound device.
+    #[cfg(feature = "3d")]
+    pub(crate) mod rendered {
+        use audioadapter_buffers::direct::InterleavedSlice;
+        use bevy_seedling::context::SampleRate;
+        use bevy_seedling::firewheel::node::StreamStatus;
+        use bevy_seedling::firewheel::processor::FirewheelProcessor;
+        use bevy_seedling::firewheel::{ActivateInfo, backend::BackendProcessInfo};
+        use bevy_seedling::platform::initialize_stream;
+
+        use super::super::*;
+        use crate::areas::{Area, Areas, Opening};
+        use crate::scene::MainCamera;
+
+        pub const RATE: u32 = 48_000;
+        /// Of one frame of the game, at 60 a second.
+        pub const FRAME: usize = 800;
+
+        pub struct Heard {
+            pub app: App,
+            processor: FirewheelProcessor,
+        }
+
+        impl Heard {
+            pub fn new() -> Self {
+                let mut app = App::new();
+                app.add_plugins((MinimalPlugins, AssetPlugin::default(), TransformPlugin));
+                app.add_plugins(bevy::state::app::StatesPlugin).init_state::<Screen>();
+                app.add_plugins(bevy_seedling::SeedlingCorePlugin);
+                let frame = std::time::Duration::from_secs_f64(FRAME as f64 / RATE as f64);
+                app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(frame));
+                app.insert_resource(bevy_seedling::node::DiffRate(std::time::Duration::ZERO));
+                app.insert_resource(AudioSettings { master: 1.0, effects: 1.0, ..default() })
+                    .init_resource::<Menu>()
+                    .init_resource::<PauseMode>()
+                    .add_message::<UiSound>()
+                    .add_plugins(parts);
+                app.finish();
+                app.cleanup();
+                // As a device would do it, before the first frame ends.
+                let rate = NonZeroU32::new(RATE).unwrap();
+                let start = move |commands: Commands| initialize_stream(SampleRate::new(rate), commands);
+                app.add_systems(PostStartup, start);
+                // Which makes the graph.
+                app.update();
+                let processor = app.world_mut().resource_mut::<AudioContext>().with(move |context| {
+                    let info = ActivateInfo {
+                        sample_rate: rate,
+                        max_block_frames: NonZeroU32::new(FRAME as u32).unwrap(),
+                        num_stream_in_channels: 0,
+                        num_stream_out_channels: 2,
+                        input_to_output_latency_seconds: 0.0,
+                    };
+                    context.activate(info).unwrap()
+                });
+                app.world_mut().spawn((MainCamera, Transform::default()));
+                Self { app, processor }
+            }
+
+            /// Some frames of the game, and the sound of each ear in them.
+            pub fn play(&mut self, frames: usize) -> [Vec<f32>; 2] {
+                let mut ears = [Vec::new(), Vec::new()];
+                for _ in 0..frames {
+                    self.app.update();
+                    let mut out = [0.0_f32; FRAME * 2];
+                    let input = InterleavedSlice::new(&[0.0_f32; 0], 0, FRAME).unwrap();
+                    let mut output = InterleavedSlice::new_mut(&mut out, 2, FRAME).unwrap();
+                    self.processor.process(
+                        &input,
+                        &mut output,
+                        BackendProcessInfo {
+                            frames: FRAME,
+                            process_timestamp: None,
+                            duration_since_stream_start: std::time::Duration::ZERO,
+                            input_stream_status: StreamStatus::empty(),
+                            output_stream_status: StreamStatus::empty(),
+                            dropped_frames: 0,
+                            process_to_playback_delay: None,
+                        },
+                    );
+                    for both in out.chunks(2) {
+                        ears[0].push(both[0]);
+                        ears[1].push(both[1]);
+                    }
+                }
+                ears
+            }
+
+            /// A second of a tone that comes from there, once it plays evenly.
+            fn tone(&mut self, hertz: f32, from: Vec3, emitter: Emitter) -> [f32; 2] {
+                let wave = (0..RATE).map(|i| (i as f32 / RATE as f32 * hertz * std::f32::consts::TAU).sin() * 0.3);
+                let made = samples(wave.collect::<Vec<_>>(), RATE);
+                let made = self.app.world_mut().resource_mut::<Assets<AudioSample>>().add(made);
+                let playing = (sound(made, Bus::Effects, 1.0), emitter, Transform::from_translation(from));
+                let playing = self.app.world_mut().spawn(playing).id();
+                self.play(15);
+                let heard = self.play(20).map(|ear| loudness(&ear));
+                self.app.world_mut().despawn(playing);
+                self.play(15);
+                heard
+            }
+        }
+
+        pub fn loudness(sound: &[f32]) -> f32 {
+            (sound.iter().map(|s| s * s).sum::<f32>() / sound.len() as f32).sqrt()
+        }
+
+        const DRY: Emitter = Emitter { reach: 1.0, muffled: 0.0, echo: 0.0 };
+
+        #[test]
+        fn a_sound_is_louder_on_its_side_and_quieter_far_away() {
+            let mut heard = Heard::new();
+            let [left, right] = heard.tone(440.0, Vec3::new(3.0, 0.0, 0.0), DRY);
+            assert!(right > left * 1.3 && left > 0.0, "{left} {right}");
+            let far = heard.tone(440.0, Vec3::new(12.0, 0.0, 0.0), DRY)[1];
+            assert!(far < right / 2.0 && far > 0.0, "{far} {right}");
+        }
+
+        #[test]
+        fn a_shut_door_takes_the_high_notes_first() {
+            let mut heard = Heard::new();
+            let room = |x: f32| {
+                Area(vec![bevy::shape::Aabb3d::from_min_max(Vec3::new(x, -1.0, -2.0), Vec3::new(x + 4.0, 1.0, 2.0))])
+            };
+            let door = Opening {
+                at: bevy::shape::Aabb3d::from_min_max(Vec3::new(1.9, -1.0, -0.5), Vec3::new(2.1, 1.0, 0.5)),
+                between: [Some(0), Some(1)],
+                open: 1.0,
+                glass: false,
+            };
+            let areas = Areas { areas: vec![room(-2.0), room(2.0)], openings: vec![door] };
+            let building = heard.app.world_mut().spawn((areas, Transform::default())).id();
+            let from = Vec3::new(4.0, 0.0, 0.0);
+            let open = [150.0, 4000.0].map(|hertz| heard.tone(hertz, from, DRY)[1]);
+            heard.app.world_mut().get_mut::<Areas>(building).unwrap().openings[0].open = 0.0;
+            let shut = [150.0, 4000.0].map(|hertz| heard.tone(hertz, from, DRY)[1]);
+            let left = [shut[0] / open[0], shut[1] / open[1]];
+            assert!(left[0] < 0.4 && left[0] > 0.02, "{left:?}");
+            assert!(left[1] < left[0] / 3.0, "{left:?}");
+        }
+
+        #[test]
+        fn an_echo_goes_on_after_the_sound() {
+            let mut heard = Heard::new();
+            let after = |heard: &mut Heard, echo| {
+                let click = samples(vec![0.8; 200], RATE);
+                let click = heard.app.world_mut().resource_mut::<Assets<AudioSample>>().add(click);
+                heard.app.world_mut().spawn((sound(click, Bus::Effects, 1.0), Emitter { echo, ..DRY }));
+                heard.play(12);
+                loudness(&heard.play(6)[0])
+            };
+            let dry = after(&mut heard, 0.0);
+            let wet = after(&mut heard, 0.5);
+            assert!(wet > dry * 5.0 && wet > 1e-5, "{dry} {wet}");
+        }
+
+        #[test]
+        fn the_settings_and_a_pause_stop_it() {
+            let mut heard = Heard::new();
+            let playing = heard.tone(440.0, Vec3::ZERO, DRY)[0];
+            heard.app.world_mut().resource_mut::<AudioSettings>().effects = 0.5;
+            let half = heard.tone(440.0, Vec3::ZERO, DRY)[0];
+            assert!((half / playing - 0.25).abs() < 0.3 && half < playing * 0.8, "{half} {playing}");
+            heard.app.world_mut().resource_mut::<AudioSettings>().master = 0.0;
+            assert_eq!(heard.tone(440.0, Vec3::ZERO, DRY), [0.0, 0.0]);
+        }
+
+        #[test]
+        fn a_loop_plays_again_and_again() {
+            let mut heard = Heard::new();
+            let short = samples((0..4800).map(|i| (i as f32 * 0.05).sin() * 0.5).collect::<Vec<_>>(), RATE);
+            let short = heard.app.world_mut().resource_mut::<Assets<AudioSample>>().add(short);
+            let mix = Mix::new(Bus::Effects, 1.0);
+            heard.app.world_mut().spawn((SamplePlayer::new(short), Loop::during([Screen::Menu]), mix));
+            heard.play(200);
+            assert!(loudness(&heard.play(20)[0]) > 0.05);
         }
     }
 }

@@ -1,5 +1,6 @@
 //! The parts of a building or a ship, and the openings between them: which can
-//! be seen from where, and which lamps matter there.
+//! be seen from where, which lamps matter there, and how a sound gets from one
+//! to another.
 //!
 //! Put [`Areas`] on the entity that everything in the building is a child of.
 //! Each [`Lamp`](crate::scene::Lamp) below it is then only lit while its light
@@ -15,6 +16,7 @@
 //!     at: Aabb3d::new(Vec3::new(0.0, -2.1, 0.0), Vec3::new(0.5, 0.1, 0.5)),
 //!     between: [Some(0), Some(1)],
 //!     open: 1.0,
+//!     glass: false,
 //! };
 //! commands.spawn((
 //!     Areas { areas: vec![hall, cellar], openings: vec![hatch] },
@@ -27,6 +29,11 @@
 use bevy::prelude::*;
 use bevy::shape::Aabb3d;
 
+/// What is left of a sound behind a shut door, and how much that muffles it.
+const SHUT: (f32, f32) = (0.15, 0.75);
+/// The same right through the walls.
+const WALL: (f32, f32) = (0.04, 0.95);
+
 /// Eyes this close to an opening see everything behind it, in metres.
 const IN_IT: f32 = 0.35;
 
@@ -35,6 +42,11 @@ const IN_IT: f32 = 0.35;
 pub struct Area(pub Vec<Aabb3d>);
 
 impl Area {
+    /// In cubic metres.
+    pub fn volume(&self) -> f32 {
+        self.0.iter().map(|b| Vec3::from(b.max - b.min).element_product()).sum()
+    }
+
     /// Whether a place is in it.
     pub fn contains(&self, at: Vec3) -> bool {
         self.0.iter().any(|b| at.cmpge(b.min.into()).all() && at.cmple(b.max.into()).all())
@@ -48,8 +60,11 @@ pub struct Opening {
     pub at: Aabb3d,
     /// The numbers of the areas on both sides. `None` is outside.
     pub between: [Option<usize>; 2],
-    /// From 0 to 1. With 0, nothing gets through. Change it as a door moves.
+    /// From 0 to 1. With 0, nothing is seen through it, and sounds are muffled.
+    /// Change it as a door moves.
     pub open: f32,
+    /// A window: light gets through, and sound only as through a shut door.
+    pub glass: bool,
 }
 
 /// The areas of what it is on, seen from there.
@@ -59,6 +74,30 @@ pub struct Areas {
     pub areas: Vec<Area>,
     /// What joins them.
     pub openings: Vec<Opening>,
+}
+
+/// How a sound gets to someone's ears. See [`Areas::heard_from`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Heard {
+    /// Where it seems to come from, such as the door that it comes through.
+    pub towards: Vec3,
+    /// How long its way is.
+    pub distance: f32,
+    /// What is left of it besides that, from 0 to 1.
+    pub gain: f32,
+    /// How dull it gets on the way, from 0 to 1.
+    pub muffled: f32,
+}
+
+impl Heard {
+    fn loudness(&self) -> f32 {
+        self.gain / self.distance.max(1.0)
+    }
+}
+
+/// Two things that muffle, one after the other.
+pub(crate) fn both(a: f32, b: f32) -> f32 {
+    1.0 - (1.0 - a.clamp(0.0, 1.0)) * (1.0 - b.clamp(0.0, 1.0))
 }
 
 impl Areas {
@@ -95,6 +134,62 @@ impl Areas {
             }
         }
         lit
+    }
+
+    /// How something at `source` sounds to ears in another place. It takes the
+    /// loudest way through the openings, or through the walls if that is louder.
+    pub fn heard_from(&self, ears: Vec3, source: Vec3) -> Heard {
+        let straight = |(gain, muffled)| Heard {
+            towards: (source - ears).normalize_or_zero(),
+            distance: ears.distance(source),
+            gain,
+            muffled,
+        };
+        let (from, to) = (self.nearest(ears), self.nearest(source));
+        if from == to {
+            return straight((1.0, 0.0));
+        }
+        let mut best = straight(WALL);
+        self.listen(ears, source, from, to, &mut vec![from], &mut Vec::new(), &mut best);
+        best
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn listen(
+        &self,
+        ears: Vec3,
+        source: Vec3,
+        from: Option<usize>,
+        to: Option<usize>,
+        way: &mut Vec<Option<usize>>,
+        through: &mut Vec<Opening>,
+        best: &mut Heard,
+    ) {
+        if from == to {
+            let heard = along(ears, source, through);
+            if heard.loudness() > best.loudness() {
+                *best = heard;
+            }
+            return;
+        }
+        for opening in &self.openings {
+            let next = match opening.between {
+                [a, b] if a == from => b,
+                [a, b] if b == from => a,
+                _ => continue,
+            };
+            if way.contains(&next) {
+                continue;
+            }
+            way.push(next);
+            through.push(*opening);
+            // Not on ways that are too quiet already.
+            if along(ears, source, through).loudness() > best.loudness() {
+                self.listen(ears, source, next, to, way, through, best);
+            }
+            through.pop();
+            way.pop();
+        }
     }
 
     /// Whoever stands in a doorway is in no area, but not outside either.
@@ -144,6 +239,36 @@ impl Areas {
             way.pop();
         }
     }
+}
+
+/// From ears through these openings to a source, around their edges.
+fn along(ears: Vec3, source: Vec3, through: &[Opening]) -> Heard {
+    let mut heard = Heard { towards: Vec3::ZERO, distance: 0.0, gain: 1.0, muffled: 0.0 };
+    let mut at = ears;
+    for opening in through {
+        // As straight on as the opening allows.
+        let half = Vec3::from(opening.at.max - opening.at.min) / 2.0;
+        let middle = Vec3::from(opening.at.max + opening.at.min) / 2.0;
+        let thin = half.min_position();
+        let part = (middle[thin] - at[thin]) / (source[thin] - at[thin]);
+        // Someone in the doorway is through it already.
+        let straight = at.lerp(source, part.clamp(0.0, 1.0));
+        let next = if part < 0.0 { at } else { straight.clamp(opening.at.min.into(), opening.at.max.into()) };
+        if heard.towards == Vec3::ZERO && next.distance(ears) > 0.001 {
+            heard.towards = (next - ears).normalize_or_zero();
+        }
+        heard.distance += at.distance(next);
+        at = next;
+        // A door that is a little open lets most of it through.
+        let open = if opening.glass { 0.0 } else { opening.open.clamp(0.0, 1.0).sqrt() };
+        heard.gain *= SHUT.0.lerp(1.0, open);
+        heard.muffled = both(heard.muffled, SHUT.1 * (1.0 - open));
+    }
+    if heard.towards == Vec3::ZERO {
+        heard.towards = (source - ears).normalize_or_zero();
+    }
+    heard.distance += at.distance(source);
+    heard
 }
 
 fn distance(of: Aabb3d, at: Vec3) -> f32 {
@@ -244,6 +369,7 @@ mod tests {
             at: block([x, 0.0, z - 0.5], [x + 0.1, 2.0, z + 0.5]),
             between,
             open: 1.0,
+            glass: false,
         };
         Areas {
             areas: (0..3).map(room).collect(),
@@ -320,5 +446,54 @@ mod tests {
         assert_eq!(areas.lights_up(&seen), [true, true, true]);
         areas.openings[1].open = 0.0;
         assert_eq!(areas.lights_up(&seen), [true, true, false]);
+    }
+
+    #[test]
+    fn a_sound_comes_through_the_open_door_and_is_dull_behind_a_shut_one() {
+        let mut areas = row(1.5);
+        let (ears, near, far) = (Vec3::new(2.0, 1.6, -1.5), Vec3::new(2.0, 1.6, 1.5), Vec3::new(10.0, 1.6, -1.5));
+        let same = areas.heard_from(ears, near);
+        assert_eq!((same.distance, same.gain, same.muffled), (3.0, 1.0, 0.0));
+
+        let open = areas.heard_from(ears, far);
+        assert!(open.distance > 9.0, "a detour through both doors: {open:?}");
+        assert!(open.towards.z > 0.2, "from the first door, not straight through the wall: {open:?}");
+        assert_eq!((open.gain, open.muffled), (1.0, 0.0));
+
+        areas.openings[1].open = 0.0;
+        let shut = areas.heard_from(ears, far);
+        assert!(shut.gain < 0.2 && shut.muffled > 0.7, "{shut:?}");
+        areas.openings[0].open = 0.0;
+        let both = areas.heard_from(ears, far);
+        assert!(both.gain < shut.gain && both.gain > 0.0 && both.muffled > shut.muffled, "{both:?}");
+    }
+
+    #[test]
+    fn a_door_that_opens_gets_louder_all_the_way_and_glass_stays_shut() {
+        let mut areas = row(0.0);
+        let mut last = 0.0;
+        for step in 0..=20 {
+            areas.openings[0].open = step as f32 / 20.0;
+            let heard = areas.heard_from(Vec3::new(1.0, 1.6, 0.0), Vec3::new(6.0, 1.6, 0.0));
+            assert!(heard.loudness() > last, "{step}: {heard:?}");
+            last = heard.loudness();
+        }
+        areas.openings[0].glass = true;
+        assert!(areas.heard_from(Vec3::new(1.0, 1.6, 0.0), Vec3::new(6.0, 1.6, 0.0)).loudness() < last / 4.0);
+    }
+
+    #[test]
+    fn nothing_jumps_for_someone_who_walks_through_a_door() {
+        let areas = row(0.0);
+        let source = Vec3::new(7.0, 1.6, 1.0);
+        let mut before: Option<Heard> = None;
+        for step in 0..200 {
+            let heard = areas.heard_from(Vec3::new(2.0 + step as f32 * 0.02, 1.6, -0.2), source);
+            if let Some(before) = before {
+                assert!((heard.distance - before.distance).abs() < 0.05, "{before:?} {heard:?}");
+                assert!(heard.towards.distance(before.towards) < 0.1, "{before:?} {heard:?}");
+            }
+            before = Some(heard);
+        }
     }
 }

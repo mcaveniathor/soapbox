@@ -21,11 +21,6 @@ impl Buffer {
         Self { rate, samples: VecDeque::new(), filling: true }
     }
 
-    #[cfg_attr(not(all(feature = "client", feature = "audio")), allow(dead_code))]
-    pub fn rate(&self) -> u32 {
-        self.rate
-    }
-
     fn seconds(&self, seconds: f32) -> usize {
         (self.rate as f32 * seconds) as usize
     }
@@ -39,7 +34,6 @@ impl Buffer {
     }
 
     /// The next sound to play, and silence when there is none.
-    #[cfg_attr(not(all(feature = "client", feature = "audio")), allow(dead_code))]
     pub fn pull(&mut self, out: &mut [f32]) {
         if self.samples.len() >= self.seconds(START) {
             self.filling = false;

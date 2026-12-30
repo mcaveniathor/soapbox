@@ -21,9 +21,9 @@ graphics = ["client", "bevy/bevy_anti_alias", "bevy/bevy_post_process", "bevy/sm
 ray-tracing = ["graphics", "3d", "bevy/bevy_solari"]
 # Bevy's 3D renderer.
 3d = ["client", "bevy/3d"]
-# Volume settings, loops that fade between screens, and menu sounds. Plays
-# Ogg Vorbis; turn on bevy/wav, bevy/mp3 or bevy/symphonia-flac for others.
-audio = ["client", "bevy/audio"]
+# Volume settings, loops that fade between screens, menu sounds, and sounds
+# that go through doors and echo. Plays Ogg Vorbis and WAV.
+audio = ["client", "dep:bevy_seedling"]
 # Steam: its overlay, controller pictures and API. The game's build.rs has to
 # call soapbox-build, which puts Steam's library next to the program.
 steam = ["dep:steamworks", "dep:libc", "lightyear?/steam"]
@@ -41,7 +41,7 @@ server-list = ["multiplayer", "dep:ehttp"]
 service = ["multiplayer", "lightyear/netcode", "dep:ehttp", "ehttp/json", "dep:serde_json", "dep:ed25519-dalek"]
 # Players talk to each other. Steam records it, so talking needs `steam` and
 # hearing needs `audio`; a server only needs this.
-voice-chat = ["multiplayer"]
+voice-chat = ["multiplayer", "dep:ringbuf"]
 # Browser builds, and servers that browsers can join.
 web = ["service", "lightyear/webtransport", "lightyear/webtransport_self_signed", "bevy/webgl2", "dep:tokio"]
 # The service itself, as another mode of the server program.
@@ -69,6 +69,15 @@ playtest = []
 [dependencies]
 # Only what a program without a window needs; features add the rest.
 bevy = { version = "0.20.1", default-features = false, features = ["std", "default_app", "multi_threaded"] }
+# Instead of Bevy's own audio, which can't muffle anything.
+bevy_seedling = { version = "0.9", optional = true, default-features = false, features = [
+    "cpal",
+    "effects",
+    "ogg",
+    "reflect",
+    "wav",
+] }
+ringbuf = { version = "0.5", optional = true }
 lightyear = { version = "0.31", optional = true, default-features = false, features = [
     "std",
     "client",
@@ -101,6 +110,10 @@ steamworks = { version = "0.13.1", optional = true, features = ["raw-bindings"] 
 toml = { version = "1", optional = true }
 # Bevy only listens for Ctrl+C. This also hears systemd, Docker and closed terminals.
 ctrlc = { version = "3.4", optional = true, features = ["termination"] }
+
+[dev-dependencies]
+# To play sounds into memory in the tests.
+audioadapter-buffers = "5"
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 axum = { version = "0.8.9", optional = true }
