@@ -297,6 +297,8 @@ impl Game {
             unlocks: self.unlocks,
             menus: true,
         });
+        #[cfg(feature = "items")]
+        app.add_plugins(crate::items::plugin);
         add_physics(&mut app);
         #[cfg(feature = "graphics")]
         app.add_plugins(crate::graphics::GraphicsPlugin);
@@ -386,6 +388,8 @@ impl Game {
             menus: false,
         });
         let _ = (dedicated, ctrl_c);
+        #[cfg(feature = "items")]
+        app.add_plugins(crate::items::plugin);
         add_physics(&mut app);
         app
     }

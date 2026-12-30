@@ -26,6 +26,7 @@
 //! | `audio` (default) | Volume settings, loops that fade between screens, menu sounds ([`audio`]) |
 //! | `steam` | Steam, its overlay and controller pictures ([`steam`]) |
 //! | `multiplayer` | Hosting, joining, players, shared state, prediction, a lobby ([`multiplayer`]) |
+//! | `items` | Things that people pick up, carry, hand over and put down ([`items`]) |
 //! | `direct-connect` | Join by address, without Steam |
 //! | `voice-chat` | Players talk to each other. Talking needs `steam`, hearing needs `audio` ([`multiplayer::Voice`]) |
 //! | `physics-2d`, `physics-3d` | Avian physics that also works online, and fair shots ([`physics`]) |
@@ -49,6 +50,8 @@ pub mod dev_tools;
 mod game;
 #[cfg(feature = "graphics")]
 pub mod graphics;
+#[cfg(feature = "items")]
+pub mod items;
 #[cfg(feature = "multiplayer")]
 pub mod multiplayer;
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
@@ -92,6 +95,8 @@ pub mod prelude {
     };
     #[cfg(feature = "graphics")]
     pub use crate::graphics::GraphicsSettings;
+    #[cfg(feature = "items")]
+    pub use crate::items::{Carrier, HANDS, Held, Item, Items};
     #[cfg(all(feature = "multiplayer", feature = "client"))]
     pub use crate::multiplayer::AppLobbyExt;
     #[cfg(feature = "multiplayer")]

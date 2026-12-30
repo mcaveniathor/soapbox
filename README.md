@@ -165,6 +165,11 @@ older ones.
   `Shots` tests a shot against where the shooter saw everyone,
   `OnlyNearby` sends each player only what is near them, and
   `show_jumps_at_once` keeps teleports from being smoothed.
+- **Items.** With `items`, people carry things: one in their hands, and more in
+  as many other places as the game gives them. Rules use `Items` to take, put
+  away, hand over and drop, and everyone sees the same. When two people reach
+  for one thing, one of them gets it, and whoever leaves the match leaves theirs
+  behind. What the items are, do and look like is up to the game.
 - **Voice.** Set `Voice::mic_wanted` while the push-to-talk key is down. Players
   talk with friends only, until they change it. In 3D, `VoiceFrom` lets a voice
   come from the head of a figure.
@@ -186,6 +191,7 @@ everything that can do is still available.
 | `audio` | yes | Volumes, fading loops, menu sounds, sounds that go through doors and echo |
 | `steam` | | Steam, its overlay and controller pictures |
 | `multiplayer` | | Hosting, joining, players, shared state, prediction, a lobby |
+| `items` | | Things that people pick up, carry, hand over and put down |
 | `direct-connect` | | Join by address, without Steam |
 | `voice-chat` | | Players talk to each other. Talking needs `steam` |
 | `physics-2d`, `physics-3d` | | Avian physics that also works online, and fair shots |
