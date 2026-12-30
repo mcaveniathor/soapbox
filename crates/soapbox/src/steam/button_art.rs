@@ -48,7 +48,7 @@ struct Found {
 
 /// The buttons prompts can show, with their Xbox-layout origin (which
 /// Steam translates to the real controller) and the Steam Deck origin.
-const BUTTONS: [(GamepadButton, sys::EXboxOrigin, sys::EInputActionOrigin); 11] = {
+const BUTTONS: [(GamepadButton, sys::EXboxOrigin, sys::EInputActionOrigin); 16] = {
     use GamepadButton as B;
     use sys::EInputActionOrigin as D;
     use sys::EXboxOrigin as X;
@@ -63,6 +63,11 @@ const BUTTONS: [(GamepadButton, sys::EXboxOrigin, sys::EInputActionOrigin); 11] 
         (B::DPadRight, X::k_EXboxOrigin_DPad_East, D::k_EInputActionOrigin_SteamDeck_DPad_East),
         (B::LeftTrigger, X::k_EXboxOrigin_LeftBumper, D::k_EInputActionOrigin_SteamDeck_L1),
         (B::RightTrigger, X::k_EXboxOrigin_RightBumper, D::k_EInputActionOrigin_SteamDeck_R1),
+        (B::LeftTrigger2, X::k_EXboxOrigin_LeftTrigger_Pull, D::k_EInputActionOrigin_SteamDeck_L2),
+        (B::RightTrigger2, X::k_EXboxOrigin_RightTrigger_Pull, D::k_EInputActionOrigin_SteamDeck_R2),
+        (B::LeftThumb, X::k_EXboxOrigin_LeftStick_Click, D::k_EInputActionOrigin_SteamDeck_L3),
+        (B::RightThumb, X::k_EXboxOrigin_RightStick_Click, D::k_EInputActionOrigin_SteamDeck_R3),
+        (B::Select, X::k_EXboxOrigin_View, D::k_EInputActionOrigin_SteamDeck_View),
         (B::Start, X::k_EXboxOrigin_Menu, D::k_EInputActionOrigin_SteamDeck_Menu),
     ]
 };
@@ -75,6 +80,9 @@ fn style_of(t: sys::ESteamInputType) -> PadStyle {
         | T::k_ESteamInputType_PS4Controller
         | T::k_ESteamInputType_PS5Controller => PadStyle::PlayStation,
         T::k_ESteamInputType_XBox360Controller | T::k_ESteamInputType_XBoxOneController => PadStyle::Xbox,
+        T::k_ESteamInputType_SwitchProController
+        | T::k_ESteamInputType_SwitchJoyConPair
+        | T::k_ESteamInputType_SwitchJoyConSingle => PadStyle::Nintendo,
         _ => PadStyle::Generic,
     }
 }

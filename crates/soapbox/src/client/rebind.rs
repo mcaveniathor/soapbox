@@ -137,7 +137,9 @@ fn wait_for_key(
     }
     let button = mouse.get_just_pressed().next().copied();
     let new = if place.gamepad {
-        pads.iter().flat_map(|p| p.get_just_pressed()).next().map(|b| Binding::from(*b))
+        // The middle one belongs to Steam or the console.
+        let mut buttons = pads.iter().flat_map(|p| p.get_just_pressed()).filter(|b| **b != GamepadButton::Mode);
+        buttons.next().map(|b| Binding::from(*b))
     } else {
         keys.get_just_pressed().next().map(|k| Binding::from(*k)).or(button.map(Binding::from))
     };
