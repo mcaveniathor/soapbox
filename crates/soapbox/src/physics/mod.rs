@@ -1,5 +1,6 @@
 //! Physics with [Avian](https://docs.rs/avian3d), set up for playing alone
-//! and together, and shots that hit what the shooter saw.
+//! and together, and shots that hit what the shooter saw: at once with `Shots`,
+//! or after a flight with `Projectiles`.
 //!
 //! `physics-2d` and `physics-3d` each have a module here with the same names
 //! in it. A game uses one of them; with both on, only 3D runs. Everything Avian

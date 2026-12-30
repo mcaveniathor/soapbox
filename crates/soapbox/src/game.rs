@@ -301,7 +301,7 @@ impl Game {
             unlocks: self.unlocks,
             menus: true,
         });
-        add_physics(&mut app);
+        add_physics(&mut app, true);
         #[cfg(feature = "graphics")]
         app.add_plugins(crate::graphics::GraphicsPlugin);
         #[cfg(feature = "audio")]
@@ -392,21 +392,21 @@ impl Game {
             menus: false,
         });
         let _ = (dedicated, ctrl_c);
-        add_physics(&mut app);
+        add_physics(&mut app, !dedicated);
         app
     }
 }
 
 /// After multiplayer, which it adds what it sends to.
-fn add_physics(app: &mut App) {
+fn add_physics(app: &mut App, looks: bool) {
     // Both would move the same `Transform`s.
     #[cfg(feature = "physics-2d")]
     if !cfg!(feature = "physics-3d") {
-        app.add_plugins(crate::physics::d2::PhysicsPlugin);
+        app.add_plugins(crate::physics::d2::PhysicsPlugin { looks });
     }
     #[cfg(feature = "physics-3d")]
-    app.add_plugins(crate::physics::d3::PhysicsPlugin);
-    let _ = app;
+    app.add_plugins(crate::physics::d3::PhysicsPlugin { looks });
+    let _ = (app, looks);
 }
 
 /// The usual log, without what is only of use to the authors of a library.
