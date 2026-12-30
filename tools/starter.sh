@@ -17,7 +17,10 @@ mkdir -p "$out"
 cargo generate --path "$root/starter" --name starter_test --define dimensions="${DIMENSIONS:-3D}" --define steam="${STEAM:-true}" --define online="${ONLINE:-false}" --define web="${WEB:-false}" --destination "$out" --vcs none --no-workspace --silent
 
 cd "$out/starter_test"
-sed -i.bak "s|^\(soapbox[a-z-]*\) = { git = \"[^\"]*\", tag = \"[^\"]*\"|\1 = { path = \"$root/crates/\1\"|" Cargo.toml
+# Git Bash on Windows says /d/folder, which Cargo doesn't find.
+lib="$root"
+if command -v cygpath >/dev/null; then lib="$(cygpath -m "$root")"; fi
+sed -i.bak "s|^\(soapbox[a-z-]*\) = { git = \"[^\"]*\", tag = \"[^\"]*\"|\1 = { path = \"$lib/crates/\1\"|" Cargo.toml
 rm Cargo.toml.bak
 
 # Same place for build output, so the library's dependencies are built once.
