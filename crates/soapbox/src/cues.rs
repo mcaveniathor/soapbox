@@ -403,6 +403,9 @@ mod tests {
         let mut app = crate::Game::new("test", "Test", "1").build_headless();
         app.add_cue::<Bang>().init_resource::<Heard>();
         app.add_observer(|bang: On<Cue<Bang>>, mut heard: ResMut<Heard>| heard.0.push(bang.what.0));
+        // Bevy's runner does this, which a test goes without.
+        app.finish();
+        app.cleanup();
         app.update();
         let mut commands = app.world_mut().commands();
         commands.play_cue(None, Bang(1));
