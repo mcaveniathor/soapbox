@@ -84,7 +84,7 @@ use lightyear::prelude::*;
 
 pub use listing::{FindMatches, Listing, Listings, RunBy};
 #[cfg(feature = "client")]
-pub use menus::OnlineSettings;
+pub use menus::{AppLobbyExt, OnlineSettings};
 pub use messages::{AppMessageExt, FromPlayer, FromServer, MessageCommands, To};
 #[cfg(feature = "playtest")]
 pub(crate) use players::Entered;

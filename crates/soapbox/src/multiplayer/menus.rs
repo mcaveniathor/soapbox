@@ -101,6 +101,52 @@ fn add_items(items: &mut MenuItems) {
 
 type Shared = LazyLock<Arc<LivePage>>;
 
+type GameLines = Box<dyn Fn(&World) -> Vec<Line> + Send + Sync>;
+type PlayerNote = Box<dyn Fn(&World, Entity) -> Option<String> + Send + Sync>;
+
+/// What a game adds to the lobby, such as a choice of teams or maps.
+#[derive(Resource, Default)]
+struct LobbyExtras {
+    lines: Vec<GameLines>,
+    notes: Vec<PlayerNote>,
+}
+
+/// Adding to the lobby.
+pub trait AppLobbyExt {
+    /// Lines below the players, such as buttons to choose something. They are
+    /// asked for again whenever something may have changed.
+    ///
+    /// ```no_run
+    /// # use soapbox::prelude::*;
+    /// #[derive(Resource)]
+    /// struct Map(&'static str);
+    ///
+    /// # fn add(app: &mut App) {
+    /// app.add_lobby_lines(|world| vec![Line::text(world.resource::<Map>().0)]);
+    /// # }
+    /// ```
+    fn add_lobby_lines(&mut self, lines: impl Fn(&World) -> Vec<Line> + Send + Sync + 'static) -> &mut Self;
+    /// A word next to a [`Player`] in the lobby and the list of players, such
+    /// as their team.
+    fn add_player_note(&mut self, note: impl Fn(&World, Entity) -> Option<String> + Send + Sync + 'static)
+    -> &mut Self;
+}
+
+impl AppLobbyExt for App {
+    fn add_lobby_lines(&mut self, lines: impl Fn(&World) -> Vec<Line> + Send + Sync + 'static) -> &mut Self {
+        self.world_mut().get_resource_or_init::<LobbyExtras>().lines.push(Box::new(lines));
+        self
+    }
+
+    fn add_player_note(
+        &mut self,
+        note: impl Fn(&World, Entity) -> Option<String> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.world_mut().get_resource_or_init::<LobbyExtras>().notes.push(Box::new(note));
+        self
+    }
+}
+
 static ONLINE: Shared = LazyLock::new(|| {
     Arc::new(LivePage::new("Play online", |world| {
         let mut lines = Vec::new();
@@ -335,7 +381,9 @@ fn player_lines(world: &World, lobby: bool) -> Vec<Line> {
     let players = in_order(world);
     let admin = players.iter().any(|(_, p, me)| *me && p.admin);
     let players = players.into_iter().map(|(entity, player, me)| {
-        let mut notes = Vec::new();
+        let extras = world.get_resource::<LobbyExtras>();
+        let own: Vec<String> = extras.iter().flat_map(|e| &e.notes).filter_map(|note| note(world, entity)).collect();
+        let mut notes: Vec<&str> = own.iter().map(String::as_str).collect();
         if me {
             notes.push("You");
         }
@@ -423,6 +471,9 @@ static LOBBY: Shared = LazyLock::new(|| {
             lines.push(Line::text(format!("Others on your network can join at {}", settings.reached_at)));
         }
         lines.extend(player_lines(world, true));
+        if let Some(extras) = world.get_resource::<LobbyExtras>() {
+            lines.extend(extras.lines.iter().flat_map(|more| more(world)));
+        }
         #[cfg(feature = "steam")]
         if super::steam::can_invite(world) {
             use super::InviteCommands;

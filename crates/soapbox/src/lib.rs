@@ -92,6 +92,8 @@ pub mod prelude {
     };
     #[cfg(feature = "graphics")]
     pub use crate::graphics::GraphicsSettings;
+    #[cfg(all(feature = "multiplayer", feature = "client"))]
+    pub use crate::multiplayer::AppLobbyExt;
     #[cfg(feature = "multiplayer")]
     pub use crate::multiplayer::lightyear::prelude::{
         AppComponentExt as _, AppInterpolationExt as _, Controlled, Interpolated, InterpolationRegistrationExt as _,
