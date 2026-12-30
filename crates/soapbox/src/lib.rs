@@ -65,6 +65,8 @@ pub mod server;
 pub mod service;
 #[cfg(feature = "steam")]
 pub mod steam;
+#[cfg(feature = "audio")]
+pub mod synth;
 
 pub use game::{Game, GameInfo};
 pub use screen::Screen;
@@ -83,7 +85,7 @@ pub mod prelude {
         AudioSample, AudioSettings, Bus, Loop, Mix, OnComplete, PlaybackSettings, SamplePlayer, samples, sound,
     };
     #[cfg(all(feature = "audio", feature = "3d"))]
-    pub use crate::audio::{Ears, Emitter};
+    pub use crate::audio::{Ears, Emitter, Hum};
     #[cfg(feature = "client")]
     pub use crate::client::{
         AppClientExt, Line, LivePage, MenuItem, PauseMode, Row, Tab, Theme, Ui, UiSound, menu_closed, paused,

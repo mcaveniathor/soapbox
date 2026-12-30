@@ -72,7 +72,9 @@ Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
 - **Sounds.** Give a sound a `Mix` and it follows the volume settings. A `Loop`
   fades in and out between screens. An `Emitter` comes from where it is, with an
   echo, and is muffled as much as you say. With `Areas`, it goes around corners
-  and through doors. `samples` makes a sound from numbers. All of it plays
+  and through doors. A `Hum` goes on while a machine runs, as loud and as fast as
+  you set it. `soapbox::synth` makes sounds from numbers, for when there is no
+  recording yet. All of it plays
   through [`bevy_seedling`](https://docs.rs/bevy_seedling), whose nodes you can
   use too. Leave Bevy's own `audio` feature off.
 - **Graphics.** Put `MainCamera` on the camera and `KeyLight` on the sun, and the

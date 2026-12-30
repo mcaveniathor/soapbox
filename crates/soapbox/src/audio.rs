@@ -34,6 +34,7 @@ pub use bevy_seedling::prelude::{AudioSample, OnComplete, PlaybackSettings, Repe
 
 use crate::Screen;
 use crate::client::{AppClientExt, Menu, PauseMode, Row, Tab, UiSound};
+use crate::synth;
 
 /// Volumes, saved to the `[audio]` section of the settings file. Each goes
 /// from 0 (silent) to 1 (full); hand-edited values are clamped.
@@ -158,7 +159,7 @@ pub fn samples(samples: impl Into<Vec<f32>>, rate: u32) -> AudioSample {
 }
 
 #[cfg(feature = "3d")]
-pub use placed::{Ears, Emitter};
+pub use placed::{Ears, Emitter, Hum};
 #[cfg(all(feature = "3d", feature = "voice-chat"))]
 pub(crate) use placed::{Echo, Placed};
 
@@ -317,7 +318,7 @@ mod device {
     use bevy_seedling::platform::{RestartAudioStream, initialize_stream};
     use bevy_seedling::prelude::SeedlingStartupSystems;
 
-    use super::synth::RATE;
+    use crate::synth::RATE;
 
     /// Set when a device couldn't be used, until it is tried again.
     static GONE: AtomicBool = AtomicBool::new(false);
@@ -371,8 +372,10 @@ mod device {
 mod placed {
     use bevy::prelude::*;
     use bevy_seedling::firewheel::core::dsp::distance_attenuation::DistanceAttenuation;
+    use bevy_seedling::pool::PoolSize;
     use bevy_seedling::prelude::*;
 
+    use super::{Bus, Mix};
     use crate::areas::{Areas, Heard, both};
     use crate::scene::MainCamera;
 
@@ -403,6 +406,89 @@ mod placed {
         }
     }
 
+    /// A sound that goes on while something runs: a machine, wind, a leak. Set
+    /// how loud and how fast it is as often as you like; it follows smoothly,
+    /// and takes nothing while it is silent.
+    ///
+    /// It comes from the [`Emitter`] on the same entity, or from everywhere.
+    #[derive(Component, Clone, Debug)]
+    #[require(Transform, Visibility)]
+    pub struct Hum {
+        /// Repeats without a pause, so it should have no seam.
+        pub sound: Handle<AudioSample>,
+        /// Which volume setting it follows.
+        pub bus: Bus,
+        /// From 0, silent.
+        pub level: f32,
+        /// 1 is as recorded, and 2 is twice as fast and an octave higher.
+        pub speed: f32,
+        now: (f32, f32),
+        playing: Option<Entity>,
+    }
+
+    impl Hum {
+        /// Silent until it is [`set`](Self::set).
+        pub fn new(sound: Handle<AudioSample>, bus: Bus) -> Self {
+            Self { sound, bus, level: 0.0, speed: 1.0, now: (0.0, 1.0), playing: None }
+        }
+
+        /// How loud and how fast it should be from now on.
+        pub fn set(&mut self, level: f32, speed: f32) {
+            (self.level, self.speed) = (level, speed);
+        }
+    }
+
+    /// Below this, nobody hears it.
+    const SILENT: f32 = 0.002;
+
+    fn hum(
+        mut hums: Query<(Entity, &mut Hum, Option<&Emitter>)>,
+        mut playing: Query<(&mut Mix, &mut PlaybackSettings, Option<&mut Emitter>), Without<Hum>>,
+        time: Res<Time>,
+        mut commands: Commands,
+    ) {
+        let share = 1.0 - (-time.delta_secs() * 7.0).exp();
+        for (entity, mut hum, emitter) in &mut hums {
+            let hum = hum.bypass_change_detection();
+            let finite = |x: f32, or: f32| if x.is_finite() { x } else { or };
+            let to = (finite(hum.level, 0.0).max(0.0), finite(hum.speed, 1.0).clamp(0.05, 8.0));
+            hum.now.0 += (to.0 - hum.now.0) * share;
+            hum.now.1 += (to.1 - hum.now.1) * share;
+            let heard = to.0.max(hum.now.0) > SILENT;
+            match hum.playing {
+                None if heard => {
+                    let once = (SamplePlayer::new(hum.sound.clone()).looping(), Mix::new(hum.bus, hum.now.0));
+                    let settings = PlaybackSettings::default().with_speed(f64::from(hum.now.1));
+                    let mut child = commands.spawn((once, settings, ChildOf(entity)));
+                    if let Some(emitter) = emitter {
+                        child.insert(*emitter);
+                    }
+                    hum.playing = Some(child.id());
+                }
+                Some(child) if !heard => {
+                    commands.entity(child).try_despawn();
+                    hum.playing = None;
+                }
+                Some(child) => {
+                    let Ok((mut mix, mut settings, at)) = playing.get_mut(child) else {
+                        // Something else ended it, such as a more important sound.
+                        hum.playing = None;
+                        continue;
+                    };
+                    mix.level = hum.now.0;
+                    // Each change is a message to the sound thread.
+                    if (settings.speed as f32 - hum.now.1).abs() > 0.002 {
+                        settings.speed = f64::from(hum.now.1);
+                    }
+                    if let (Some(mut at), Some(emitter)) = (at, emitter) {
+                        at.set_if_neq(*emitter);
+                    }
+                }
+                None => {}
+            }
+        }
+    }
+
     /// The samplers that such sounds are played with.
     #[derive(PoolLabel, Clone, Debug, Default, PartialEq, Eq, Hash)]
     pub struct InPlace;
@@ -430,6 +516,7 @@ mod placed {
 
     pub(super) fn plugin(app: &mut App) {
         app.init_resource::<Ears>()
+            .add_systems(PostUpdate, hum.before(TransformSystems::Propagate))
             .add_systems(PreStartup, build.after(SeedlingStartupSystems::GraphSetup))
             .add_systems(Last, (place, echo).after(SeedlingSystems::Pool).before(SeedlingSystems::Queue));
     }
@@ -441,6 +528,8 @@ mod placed {
         commands
             .spawn((
                 SamplerPool(InPlace),
+                // More than by default, because machines keep theirs.
+                PoolSize(8..=64),
                 sample_effects![
                     VolumeNode::default(),
                     SpatialBasicNode::default(),
@@ -559,52 +648,6 @@ mod placed {
     }
 }
 
-/// The menus' sounds, made at startup so there are no files to ship.
-mod synth {
-    use std::f32::consts::TAU;
-
-    use super::{AudioSample, samples as sample};
-
-    pub const RATE: u32 = 44_100;
-
-    fn seconds(s: f32) -> usize {
-        (s * RATE as f32) as usize
-    }
-
-    /// Start from silence, so it doesn't click, and peak at `peak`.
-    fn finish(samples: Vec<f32>, peak: f32) -> AudioSample {
-        sample(shape(samples, peak), RATE)
-    }
-
-    pub fn shape(mut samples: Vec<f32>, peak: f32) -> Vec<f32> {
-        for (i, s) in samples.iter_mut().take(20).enumerate() {
-            *s *= i as f32 / 20.0;
-        }
-        let loudest = samples.iter().fold(0.0f32, |m, s| m.max(s.abs())).max(1e-6);
-        samples.into_iter().map(|s| s * peak / loudest).collect()
-    }
-
-    /// A short, bright tick.
-    pub fn tick() -> AudioSample {
-        let samples = (0..seconds(0.06)).map(|i| {
-            let t = i as f32 / RATE as f32;
-            ((TAU * 1400.0 * t).sin() + 0.3 * (TAU * 2800.0 * t).sin()) * (-t / 0.01).exp()
-        });
-        finish(samples.collect(), 0.45)
-    }
-
-    /// Two quick notes: rising to confirm, falling to go back.
-    pub fn two_notes(first: f32, second: f32) -> AudioSample {
-        let note = seconds(0.07);
-        let samples = (0..note * 2).map(|i| {
-            let t = (i % note) as f32 / RATE as f32;
-            let phase = t * if i < note { first } else { second };
-            (1.0 - 4.0 * (phase.fract() - 0.5).abs()) * (-t / 0.03).exp()
-        });
-        finish(samples.collect(), 0.5)
-    }
-}
-
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -641,17 +684,6 @@ pub(crate) mod tests {
             app.update();
         }
         assert_eq!((now(&app, menu), now(&app, game)), (0.0, 1.0));
-    }
-
-    #[test]
-    fn made_sounds_start_silent_and_do_not_clip() {
-        let made = synth::shape((0..500).map(|i| (i as f32 * 0.3).cos() * 7.0).collect(), 0.5);
-        assert_eq!(made[0], 0.0);
-        assert!(made.iter().all(|s| s.abs() <= 0.5) && made.iter().any(|s| s.abs() > 0.49));
-        for sound in [synth::tick(), synth::two_notes(660.0, 990.0)] {
-            let seconds = sound.get().len_frames() as f32 / sound.original_sample_rate().get() as f32;
-            assert!((0.01..0.2).contains(&seconds), "{seconds}");
-        }
     }
 
     /// The whole graph, played into memory instead of to a sound device.
@@ -819,6 +851,29 @@ pub(crate) mod tests {
             assert!((half / playing - 0.25).abs() < 0.3 && half < playing * 0.8, "{half} {playing}");
             heard.app.world_mut().resource_mut::<AudioSettings>().master = 0.0;
             assert_eq!(heard.tone(440.0, Vec3::ZERO, DRY), [0.0, 0.0]);
+        }
+
+        #[test]
+        fn a_machine_starts_changes_and_stops() {
+            let mut heard = Heard::new();
+            let tone = samples((0..RATE).map(|i| (i as f32 * 0.05).sin() * 0.5).collect::<Vec<_>>(), RATE);
+            let tone = heard.app.world_mut().resource_mut::<Assets<AudioSample>>().add(tone);
+            let machine = heard.app.world_mut().spawn((Hum::new(tone, Bus::Effects), DRY)).id();
+            let set = |heard: &mut Heard, level, speed| {
+                heard.app.world_mut().get_mut::<Hum>(machine).unwrap().set(level, speed);
+                heard.play(90);
+                let now = heard.play(20);
+                let ups = now[0].windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count();
+                let sounds = heard.app.world_mut().query::<&SamplePlayer>().iter(heard.app.world()).count();
+                (loudness(&now[0]), ups, sounds)
+            };
+            assert_eq!(set(&mut heard, 0.0, 1.0), (0.0, 0, 0));
+            let (loud, ups, sounds) = set(&mut heard, 1.0, 1.0);
+            assert!(loud > 0.1 && sounds == 1, "{loud} {sounds}");
+            let (quieter, faster, _) = set(&mut heard, 0.3, 2.0);
+            assert!(quieter < loud * 0.6 && quieter > 0.0, "{quieter} {loud}");
+            assert!((faster as f32 / ups as f32 - 2.0).abs() < 0.05, "{ups} {faster}");
+            assert_eq!(set(&mut heard, 0.0, 1.0), (0.0, 0, 0));
         }
 
         #[test]
