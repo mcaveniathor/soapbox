@@ -47,20 +47,20 @@ pub trait AppClientExt {
     /// #[derive(Resource, SettingsGroup, Reflect, Clone, PartialEq)]
     /// #[reflect(Resource, SettingsGroup, Default)]
     /// struct GameplaySettings {
-    ///     shake: bool,
+    ///     damage_numbers: bool,
     ///     auto_aim: bool,
     ///     aim: f32,
     /// }
     ///
     /// impl Default for GameplaySettings {
     ///     fn default() -> Self {
-    ///         Self { shake: true, auto_aim: false, aim: 1.0 }
+    ///         Self { damage_numbers: true, auto_aim: false, aim: 1.0 }
     ///     }
     /// }
     ///
     /// let mut app = Game::new("my_game", "My Game", "1.0").settings::<GameplaySettings>().build();
     /// app.add_settings_rows(Tab::new("Gameplay"), [
-    ///     Row::toggle("Screen shake", |s: &mut GameplaySettings| &mut s.shake),
+    ///     Row::toggle("Damage numbers", |s: &mut GameplaySettings| &mut s.damage_numbers),
     ///     Row::slider("Aim speed", 0.1..=2.0, 0.05, |s: &mut GameplaySettings| &mut s.aim)
     ///         .help("How fast the view turns.")
     ///         .inactive_when(|s| s.auto_aim.then_some("Auto aim on")),

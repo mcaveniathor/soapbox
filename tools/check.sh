@@ -30,10 +30,10 @@ lint -p soapbox-build
 if [[ "${1:-}" != quick ]]; then
     lint -p soapbox --no-default-features
     for features in \
-        client controls graphics 2d 3d ray-tracing upscaling audio steam default-font dev-tools playtest \
+        client controls graphics 2d 3d ray-tracing upscaling audio feel steam default-font dev-tools playtest \
         multiplayer direct-connect server-list voice-chat physics-2d physics-3d \
         dedicated-server service service-host \
-        client,steam client,multiplayer client,steam,multiplayer \
+        feel,2d feel,3d,audio client,steam client,multiplayer client,steam,multiplayer \
         client,service,direct-connect client,audio,steam,voice-chat \
         multiplayer,physics-2d multiplayer,physics-3d \
         dedicated-server,steam dedicated-server,service

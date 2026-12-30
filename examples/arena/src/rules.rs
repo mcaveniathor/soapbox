@@ -40,13 +40,26 @@ pub struct Health(pub u8);
 #[derive(Component, Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
 pub struct Points(pub u32);
 
-/// Ticks until the next shot, and how many there were. Looks react to the count.
+/// Ticks until the next shot, and how many there were.
 #[derive(Component, Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
 pub struct Gun {
     pub reload: u8,
     pub shots: u32,
-    /// Where the last one ended.
-    pub hit: Vec2,
+}
+
+/// Someone fired. A [`Cue`] by their fighter.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
+pub struct Shot {
+    pub from: Vec2,
+    pub to: Vec2,
+}
+
+/// Someone was hit. A [`Cue`] by their fighter, which only the copy in charge plays.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
+pub struct Struck {
+    pub at: Vec2,
+    /// Whether that was their last bit of health.
+    pub down: bool,
 }
 
 /// How the round stands. There is one on every copy.
@@ -89,6 +102,7 @@ pub fn plugin(app: &mut App) {
     app.component::<Points>().replicate();
     app.component::<Round>().replicate();
     app.component::<Gun>().replicate().predict();
+    app.add_cue::<Shot>().add_cue::<Struck>();
     app.add_player_input::<Steer>()
         .add_server_message::<Down>()
         .add_message::<RoundOver>()
@@ -197,11 +211,14 @@ fn shoot(
         let hit = shots.ray(shooter, from.0, Dir2::new_unchecked(towards), REACH);
         gun.reload = RELOAD;
         gun.shots += 1;
-        gun.hit = from.0 + towards * hit.map_or(REACH, |h| h.distance);
+        let to = from.0 + towards * hit.map_or(REACH, |h| h.distance);
+        // Their own copy and the one in charge both say so, and everyone sees it once.
+        commands.play_cue(shooter, Shot { from: from.0 + towards * RADIUS * 1.6, to });
         // Only the copy in charge says who was hurt.
         let Some(hit) = hit.filter(|_| session.in_charge()) else { continue };
         let Ok((victim, mut health, _)) = everyone.get_mut(hit.entity) else { continue };
         health.0 = health.0.saturating_sub(1);
+        commands.play_cue(hit.entity, Struck { at: to, down: health.0 == 0 });
         if health.0 > 0 {
             continue;
         }

@@ -265,6 +265,8 @@ impl Game {
         self.settings.add::<crate::graphics::GraphicsSettings>();
         #[cfg(feature = "audio")]
         self.settings.add::<crate::audio::AudioSettings>();
+        #[cfg(feature = "feel")]
+        self.settings.add::<crate::feel::FeelSettings>();
         #[cfg(feature = "multiplayer")]
         self.settings.add::<crate::multiplayer::OnlineSettings>();
         #[cfg(feature = "voice-chat")]
@@ -306,6 +308,8 @@ impl Game {
         app.add_plugins(crate::audio::AudioPlugin);
         #[cfg(any(feature = "2d", feature = "3d"))]
         app.add_plugins(crate::scene::ScenePlugin);
+        #[cfg(feature = "feel")]
+        app.add_plugins(crate::feel::FeelPlugin);
         #[cfg(feature = "dev-tools")]
         app.add_plugins(crate::dev_tools::DevToolsPlugin);
         app

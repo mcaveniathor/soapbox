@@ -17,6 +17,7 @@ client = [
     "soapbox/graphics",
     "soapbox/2d",
     "soapbox/audio",
+    "soapbox/feel",
     "soapbox/default-font",
     "dep:bevy_enhanced_input",
 ]

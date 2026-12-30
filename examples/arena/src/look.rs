@@ -1,13 +1,16 @@
 //! Everything there is to see: fighters, walls, shots and the score.
 
+use soapbox::audio::Samples;
 use soapbox::prelude::*;
 
-use crate::rules::{ARENA, Down, Fighter, Gun, Health, Points, RADIUS, Round, Wall};
+use crate::rules::{ARENA, Down, Fighter, Health, Points, RADIUS, Round, Shot, Struck, Wall};
 
 pub fn plugin(app: &mut App) {
     app.insert_resource(ClearColor(Color::srgb(0.16, 0.18, 0.24)))
         .init_resource::<Feed>()
-        .add_systems(Startup, setup)
+        .add_systems(Startup, (setup, make_sounds))
+        .add_observer(draw_shot)
+        .add_observer(draw_struck)
         .add_systems(OnEnter(Screen::Playing), draw_score)
         // Once this frame's places are known.
         .add_systems(PostUpdate, show_health.after(PhysicsSystems::Writeback).before(TransformSystems::Propagate))
@@ -18,7 +21,6 @@ pub fn plugin(app: &mut App) {
                 draw_fighters,
                 follow_me,
                 show_talking,
-                draw_shots,
                 fade,
                 (read_news, write_score).chain().run_if(in_state(Screen::Playing)),
             ),
@@ -126,25 +128,82 @@ fn follow_me(mut camera: Single<&mut Camera2dRig>, me: Query<Entity, (With<Fight
 #[derive(Component)]
 struct Fades(f32);
 
-fn draw_shots(
-    guns: Query<(Entity, &Gun, &Transform, &Fighter), Changed<Gun>>,
-    mut seen: Local<std::collections::HashMap<Entity, u32>>,
+/// Made by the program, so that there are no files to ship.
+#[derive(Resource)]
+struct Sounds {
+    shot: Handle<Samples>,
+    hit: Handle<Samples>,
+    down: Handle<Samples>,
+}
+
+fn make_sounds(mut samples: ResMut<Assets<Samples>>, mut commands: Commands) {
+    // A tone that falls while it fades, with some noise in it.
+    let mut rng = Rng::new(1);
+    let mut fall = |from: f32, to: f32, seconds: f32, noise: f32| {
+        let mut phase = 0.0f32;
+        let all = (seconds * 44_100.0) as usize;
+        let sound = (0..all).map(|i| {
+            let part = i as f32 / all as f32;
+            phase += from * (to / from).powf(part) / 44_100.0;
+            let tone = (phase * std::f32::consts::TAU).sin();
+            // It starts from silence, or it would click.
+            let loud = (1.0 - part).powi(3) * (i as f32 / 60.0).min(1.0);
+            tone.lerp(rng.range_f32(-1.0, 1.0), noise) * loud * 0.6
+        });
+        samples.add(Samples::new(sound.collect::<Vec<_>>(), 44_100))
+    };
+    commands.insert_resource(Sounds {
+        shot: fall(900.0, 180.0, 0.12, 0.25),
+        hit: fall(320.0, 90.0, 0.16, 0.5),
+        down: fall(240.0, 35.0, 0.5, 0.4),
+    });
+}
+
+/// How far away something can be and still be heard and felt.
+const NEAR: f32 = 1100.0;
+
+fn draw_shot(
+    shot: On<Cue<Shot>>,
+    fighters: Query<&Fighter>,
+    sounds: Res<Sounds>,
+    mut feel: Feel,
     mut commands: Commands,
 ) {
-    for (entity, gun, place, fighter) in &guns {
-        let last = seen.insert(entity, gun.shots);
-        // What was fired before this copy knew them isn't news.
-        if last.is_none_or(|last| last >= gun.shots) {
-            continue;
-        }
-        let from = place.translation.xy() + (place.rotation * Vec3::X).xy() * RADIUS * 1.6;
-        let line = gun.hit - from;
-        commands.spawn((
-            Sprite::from_color(color(fighter.slot).lighter(0.2), Vec2::new(line.length(), 3.0)),
-            Transform::from_translation((from + line / 2.0).extend(-1.0))
-                .with_rotation(Quat::from_rotation_z(line.to_angle())),
-            Fades(0.15),
-        ));
+    let Shot { from, to } = shot.what;
+    let slot = shot.by.and_then(|by| fighters.get(by).ok()).map_or(0, |f| f.slot);
+    let line = to - from;
+    commands.spawn((
+        Sprite::from_color(color(slot).lighter(0.2), Vec2::new(line.length(), 3.0)),
+        Transform::from_translation((from + line / 2.0).extend(-1.0))
+            .with_rotation(Quat::from_rotation_z(line.to_angle())),
+        Fades(0.15),
+    ));
+    let fire = Burst::new(Color::srgb(1.0, 0.85, 0.5), 5, 260.0, 7.0).towards(line.extend(0.0), 0.5).lasting(0.15);
+    let sparks = Burst::new(Color::srgb(1.0, 0.9, 0.7), 6, 220.0, 4.0).towards(-line.extend(0.0), 1.0).lasting(0.3);
+    let near = feel.nearness(from.extend(0.0), NEAR);
+    feel.burst(from.extend(2.0), fire).burst(to.extend(2.0), sparks).sound(sounds.shot.clone(), 0.35 * near);
+    if shot.mine {
+        feel.shake(0.18).rumble(0.0, 0.35, 0.07);
+    }
+}
+
+fn draw_struck(struck: On<Cue<Struck>>, fighters: Query<&Fighter>, sounds: Res<Sounds>, mut feel: Feel) {
+    let Struck { at, down } = struck.what;
+    let slot = struck.by.and_then(|by| fighters.get(by).ok()).map_or(0, |f| f.slot);
+    let near = feel.nearness(at.extend(0.0), NEAR);
+    let at = at.extend(3.0);
+    if down {
+        feel.burst(at, Burst::new(color(slot), 40, 420.0, 12.0).lasting(0.7))
+            .shake(0.4 * near)
+            .sound(sounds.down.clone(), 0.8 * near);
+    } else {
+        feel.burst(at, Burst::new(color(slot), 12, 240.0, 7.0)).sound(sounds.hit.clone(), 0.6 * near);
+    }
+    if struck.mine {
+        let much = if down { 1.0 } else { 0.5 };
+        feel.shake(0.7 * much)
+            .rumble(much, 0.5 * much, 0.2 + 0.2 * much)
+            .flash(Color::srgba(0.9, 0.1, 0.1, 0.3 * much), 0.3);
     }
 }
 

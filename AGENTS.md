@@ -43,8 +43,9 @@ That needs a screen. What it can press is at the top of `crates/soapbox/src/dev_
 
 ## Rules
 
-- **Without a window, too.** `build_dedicated` and `build_headless` run without rendering, input or menus. Code outside `client`, `graphics`, `audio`, `scene` and `dev_tools` can't assume any of them.
+- **Without a window, too.** `build_dedicated` and `build_headless` run without rendering, input or menus. Code outside `client`, `graphics`, `audio`, `scene`, `feel` and `dev_tools` can't assume any of them.
 - **Rules and looks stay apart.** What happens in a game runs in `FixedUpdate`, on the copy in charge and early on a player's own copy. How it looks only reads that.
+- **What happens once is a cue.** For a shot or a hit, rules call `play_cue`, and looks have an observer on `Cue`. Don't compare counters to find out, and don't shake, flash or play sounds from rules: those also run when a player's copy corrects its last ticks.
 - **Settings are the player's.** `GraphicsSettings` and the other groups say what the player wants, and systems copy it to cameras, lights and sounds. The file can be edited by hand, so clamp numbers when they are used.
 - **Bevy stays reachable.** `Game::build` returns a normal `App`. Use what Bevy has before writing it again, and don't hide it.
 - **Desktop comes first.** Browser builds are an optional extra. New effects can be for desktop only, as long as browser builds leave them out; see `fit_browser` in `src/graphics/mod.rs`. `tools/check.sh web` checks browser builds; the other checks skip them.
