@@ -10,6 +10,8 @@ pub fn plugin(app: &mut App) {
         .init_resource::<Feed>()
         .add_systems(Startup, (setup, make_sounds))
         .add_observer(draw_shot)
+        .add_observer(draw_flight)
+        .add_observer(draw_end)
         .add_observer(draw_struck)
         .add_systems(OnEnter(Screen::Playing), draw_score)
         // Once this frame's places are known.
@@ -21,7 +23,6 @@ pub fn plugin(app: &mut App) {
                 draw_fighters,
                 follow_me,
                 show_talking,
-                fade,
                 (read_news, write_score).chain().run_if(in_state(Screen::Playing)),
             ),
         );
@@ -124,10 +125,6 @@ fn follow_me(mut camera: Single<&mut Camera2dRig>, me: Query<Entity, (With<Fight
     }
 }
 
-/// Disappears in this many seconds.
-#[derive(Component)]
-struct Fades(f32);
-
 /// Made by the program, so that there are no files to ship.
 #[derive(Resource)]
 struct Sounds {
@@ -162,29 +159,35 @@ fn make_sounds(mut samples: ResMut<Assets<Samples>>, mut commands: Commands) {
 /// How far away something can be and still be heard and felt.
 const NEAR: f32 = 1100.0;
 
-fn draw_shot(
-    shot: On<Cue<Shot>>,
-    fighters: Query<&Fighter>,
-    sounds: Res<Sounds>,
-    mut feel: Feel,
-    mut commands: Commands,
-) {
-    let Shot { from, to } = shot.what;
-    let slot = shot.by.and_then(|by| fighters.get(by).ok()).map_or(0, |f| f.slot);
-    let line = to - from;
-    commands.spawn((
-        Sprite::from_color(color(slot).lighter(0.2), Vec2::new(line.length(), 3.0)),
-        Transform::from_translation((from + line / 2.0).extend(-1.0))
-            .with_rotation(Quat::from_rotation_z(line.to_angle())),
-        Fades(0.15),
-    ));
-    let fire = Burst::new(Color::srgb(1.0, 0.85, 0.5), 5, 260.0, 7.0).towards(line.extend(0.0), 0.5).lasting(0.15);
-    let sparks = Burst::new(Color::srgb(1.0, 0.9, 0.7), 6, 220.0, 4.0).towards(-line.extend(0.0), 1.0).lasting(0.3);
+fn draw_shot(shot: On<Cue<Shot>>, sounds: Res<Sounds>, mut feel: Feel) {
+    let Shot { from, towards } = shot.what;
+    let fire = Burst::new(Color::srgb(1.0, 0.85, 0.5), 5, 260.0, 7.0).towards(towards.extend(0.0), 0.5).lasting(0.15);
     let near = feel.nearness(from.extend(0.0), NEAR);
-    feel.burst(from.extend(2.0), fire).burst(to.extend(2.0), sparks).sound(sounds.shot.clone(), 0.35 * near);
+    feel.burst(from.extend(2.0), fire).sound(sounds.shot.clone(), 0.35 * near);
     if shot.mine {
         feel.shake(0.18).rumble(0.0, 0.35, 0.07);
     }
+}
+
+/// A shot is in the air. The library moves it, and takes it away at the end.
+fn draw_flight(
+    new: On<Add<FlyingProjectile>>,
+    mut shots: Query<(&FlyingProjectile, &mut Transform)>,
+    fighters: Query<&Fighter>,
+    mut commands: Commands,
+) {
+    let Ok((shot, mut place)) = shots.get_mut(new.entity) else { return };
+    let slot = fighters.get(shot.shooter).map_or(0, |f| f.slot);
+    // Below the fighters, so it comes out from under the gun.
+    place.translation.z = -1.0;
+    commands.entity(new.entity).insert(Sprite::from_color(color(slot).lighter(0.2), Vec2::new(26.0, 5.0)));
+}
+
+/// Sparks fly off whatever it hit.
+fn draw_end(end: On<ProjectileEnd>, mut feel: Feel) {
+    let Some(normal) = end.normal else { return };
+    let sparks = Burst::new(Color::srgb(1.0, 0.9, 0.7), 6, 220.0, 4.0).towards(normal.extend(0.0), 1.0).lasting(0.3);
+    feel.burst(end.at.extend(2.0), sparks);
 }
 
 fn draw_struck(struck: On<Cue<Struck>>, fighters: Query<&Fighter>, sounds: Res<Sounds>, mut feel: Feel) {
@@ -204,16 +207,6 @@ fn draw_struck(struck: On<Cue<Struck>>, fighters: Query<&Fighter>, sounds: Res<S
         feel.shake(0.7 * much)
             .rumble(much, 0.5 * much, 0.2 + 0.2 * much)
             .flash(Color::srgba(0.9, 0.1, 0.1, 0.3 * much), 0.3);
-    }
-}
-
-fn fade(time: Res<Time>, mut fading: Query<(Entity, &mut Fades, &mut Sprite)>, mut commands: Commands) {
-    for (entity, mut fades, mut sprite) in &mut fading {
-        fades.0 -= time.delta_secs();
-        sprite.color.set_alpha((fades.0 / 0.15).clamp(0.0, 1.0));
-        if fades.0 <= 0.0 {
-            commands.entity(entity).despawn();
-        }
     }
 }
 
