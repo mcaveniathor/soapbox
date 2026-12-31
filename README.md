@@ -35,7 +35,7 @@ soapbox = { git = "https://github.com/mcaveniathor/soapbox", branch = "main" }
 bevy = { version = "0.20.1", default-features = false }
 ```
 
-It is not on crates.io. It is young: things will still change between versions,
+Soapbox is young. Things will still change between versions,
 and so far it has only been tried on Linux.
 
 ## How it works
@@ -373,6 +373,7 @@ own `Cargo.toml`. There, the lines above are worth copying.
 
 ## Work on Soapbox
 
+- [Releasing Soapbox](docs/releasing.md) covers packaging and publishing both crates.
 - `tools/check.sh` lints every feature on its own and runs the tests. The first
   run takes a while. `tools/check.sh quick` only does everything at once.
   Neither builds for browsers; `tools/check.sh web` does, and needs
