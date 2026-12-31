@@ -42,8 +42,7 @@ impl bevy::ecs::entity::MapEntities for Steer {
 
 pub fn plugin(app: &mut App) {
     // What is sent. Every copy of the game needs the same, in the same order.
-    app.component::<Piece>().replicate();
-    app.component::<Place>().replicate().predict();
+    replicate!(app; Piece, Place => predict());
     app.linear_interpolate::<Place>();
     app.add_player_input::<Steer>();
     app.add_observer(give_piece).add_systems(FixedUpdate, walk);

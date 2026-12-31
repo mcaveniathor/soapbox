@@ -70,7 +70,7 @@ pub trait AppClientExt {
     /// # Panics
     ///
     /// If the settings group wasn't passed to [`Game::settings`](crate::Game::settings).
-    fn add_settings_rows<G: Settings, const N: usize>(&mut self, tab: Tab, rows: [Row<G>; N]) -> &mut Self;
+    fn add_settings_rows<G: Settings>(&mut self, tab: Tab, rows: impl IntoIterator<Item = Row<G>>) -> &mut Self;
 
     /// Take out a row of the settings page; see [`SettingsPage::remove`].
     fn remove_settings_row(&mut self, tab: Tab, label: &str) -> &mut Self;
@@ -95,7 +95,7 @@ pub trait AppClientExt {
 }
 
 impl AppClientExt for App {
-    fn add_settings_rows<G: Settings, const N: usize>(&mut self, tab: Tab, rows: [Row<G>; N]) -> &mut Self {
+    fn add_settings_rows<G: Settings>(&mut self, tab: Tab, rows: impl IntoIterator<Item = Row<G>>) -> &mut Self {
         assert!(
             self.world().contains_resource::<G>(),
             "add `.settings::<{0}>()` to `Game` before adding rows for {0}",

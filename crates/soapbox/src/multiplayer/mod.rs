@@ -29,8 +29,7 @@
 //!
 //! fn rules(app: &mut App) {
 //!     // What is sent, which has to be the same in every copy of the game.
-//!     app.component::<Ship>().replicate();
-//!     app.component::<Place>().replicate().predict();
+//!     replicate!(app; Ship, Place => predict());
 //!     app.add_player_input::<Steer>();
 //!     app.add_observer(give_ship).add_systems(FixedUpdate, fly);
 //! }
@@ -191,6 +190,38 @@ impl Plugin for MultiplayerPlugin {
 /// run, and the player's own things while playing in someone else's match.
 /// Use it as the filter of queries in systems that move things.
 pub type Simulated = Or<(With<Predicted>, With<Replicate>)>;
+
+/// Register replicated components on an app in the order given.
+///
+/// Use the same list on every copy, including the server. Each type gets
+/// `app.component::<T>().replicate()`. After `=>`, chain Lightyear methods
+/// just as you would on that registration.
+///
+/// ```
+/// use soapbox::prelude::*;
+/// use serde::{Deserialize, Serialize};
+///
+/// #[derive(Component, Serialize, Deserialize, Clone, PartialEq, Debug)]
+/// struct Health(u8);
+/// #[derive(Component, Serialize, Deserialize, Clone, PartialEq, Debug)]
+/// struct Aim(f32);
+///
+/// fn rules(app: &mut App) {
+///     replicate!(app;
+///         Health,
+///         Aim => predict().with_rollback_condition(|a, b| (a.0 - b.0).abs() > 0.01),
+///     );
+/// }
+/// ```
+#[macro_export]
+macro_rules! replicate {
+    ($app:ident; $($ty:ty $(=> $($method:ident($($args:tt)*)).+)?),+ $(,)?) => {{
+        use $crate::multiplayer::lightyear::prelude::{AppComponentExt as _, PredictionBuilderExt as _};
+        $(
+            $app.component::<$ty>().replicate()$($(.$method($($args)*))+)?;
+        )+
+    }};
+}
 
 /// What a game adds for multiplayer.
 pub trait AppMultiplayerExt {

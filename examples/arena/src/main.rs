@@ -16,7 +16,7 @@ fn main() -> AppExit {
     };
     let after = |name: &str| std::env::args().skip_while(|a| a != name).nth(1);
     let game = game.service(&after("--service").unwrap_or_default());
-    let mut app = game.unlocks(UNLOCKS).build();
+    let mut app = game.unlocks(UNLOCKS).settings::<controls::HintSettings>().build();
     // Without Steam, on a service with test_accounts.
     if let Some(name) = after("--account") {
         app.world_mut().commands().sign_in_for_testing(&name);
@@ -33,7 +33,7 @@ fn main() -> AppExit {
     if std::env::args().any(|a| a == "--bot") {
         app.add_plugins(bot::plugin);
     } else {
-        app.add_plugins(controls::plugin);
+        app.add_plugins(controls::plugin).add_settings_rows(Tab::CONTROLS, controls::HintSettings::rows());
     }
     app.run()
 }

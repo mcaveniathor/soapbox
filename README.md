@@ -29,7 +29,7 @@ To add Soapbox to a game you already have:
 
 ```toml
 [dependencies]
-soapbox = { git = "https://github.com/mcaveniathor/soapbox", tag = "v0.2.1" }
+soapbox = { git = "https://github.com/mcaveniathor/soapbox", branch = "main" }
 bevy = { version = "0.20.1", default-features = false }
 ```
 
@@ -42,13 +42,22 @@ and so far it has only been tried on Linux.
 normal Bevy `App`:
 
 ```rust
+use soapbox::prelude::*;
+
+settings! {
+    struct GameplaySettings {
+        auto_aim: bool = false => toggle("Auto aim"),
+        speed: f32 = 1.0 => slider("Aim speed", 0.1..=2.0, 0.1)
+            .help("How fast the view turns."),
+        last_level: u32 = 1,
+    }
+}
+
 Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
     .settings::<GameplaySettings>()   // saved between runs
     .theme(Theme { primary: Color::srgb(0.8, 0.3, 0.1), ..default() })
     .build()                          // an `App`; carry on as usual
-    .add_settings_rows(Tab::new("Gameplay"), [
-        Row::toggle("Auto aim", |s: &mut GameplaySettings| &mut s.auto_aim),
-    ])
+    .add_settings_rows(Tab::new("Gameplay"), GameplaySettings::rows())
     .add_systems(OnEnter(Screen::Playing), start)
     .run()
 ```
@@ -64,6 +73,7 @@ Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
   the `MenuItems` resource to change the ones already there. A `LivePage` works
   out what is on it as the game changes, and can have large cards to choose
   between. `draw_title` replaces the name at the top of the main menu.
+- **Settings.** Use `settings!` for saved defaults and menu rows. Fields without a row are still saved.
 - **Controls.** With the feature `controls`, keys belong to actions from
   [bevy_enhanced_input](https://crates.io/crates/bevy_enhanced_input). Players can
   change the ones that have a name; see [below](#keys-that-players-can-change).
@@ -104,29 +114,38 @@ game's own `Cargo.toml`:
 bevy_enhanced_input = { version = "0.27.2", default-features = false }
 ```
 
-Describe the actions as in
-[its documentation](https://docs.rs/bevy_enhanced_input), and put a `Control` next
-to each key that players may change:
+Use `buttons!` to give each button action a name and default bindings.
+The trigger here fires only when pressed at least halfway.
 
 ```rust
-app.add_controls::<OnFoot>().add_systems(Startup, |mut commands: Commands| {
-    commands.spawn_scene(bsn! {
-        OnFoot
-        Actions<OnFoot> [
-            Action::<Jump>::new()
-            Bindings [
-                Binding(KeyCode::Space) Control("Jump")
-                --
-                Binding(GamepadButton::South) Control("Jump")
-            ]
-        ]
+use bevy_enhanced_input::prelude::{Actions, Down};
+use soapbox::prelude::*;
+
+#[derive(Component, Clone, Default)]
+struct OnFoot;
+
+buttons! {
+    on_foot {
+        Jump("Jump") => [KeyCode::Space, GamepadButton::South],
+        Shoot("Shoot") => [MouseButton::Left, GamepadButton::RightTrigger2 => Down::new(0.5)],
+    }
+}
+
+fn controls(app: &mut App) {
+    app.add_controls::<OnFoot>().add_systems(Startup, |mut commands: Commands| {
+        commands.spawn_scene(bsn! { OnFoot Actions<OnFoot> [{on_foot()}] });
     });
-});
+}
 ```
+
+Read `Action<Jump>` like any other boolean action from
+[bevy_enhanced_input](https://docs.rs/bevy_enhanced_input). For movement
+or other custom actions, put a `Control` next to each rebindable key.
+You can mix them with `{on_foot()}` in the same list.
 
 The settings then have a page that lists them. It says when two of them are on the
 same key, and what players choose is saved. `add_controls` also turns the actions
-off while a menu is open. In your own interface, `Prompt::control("Jump")` is a
+off while a menu is open. In your own interface, `Prompt::control(Jump::LABEL)` is a
 keycap with whatever key the player has for it, or the button while they use a
 gamepad.
 
@@ -168,7 +187,7 @@ tick and as fast as the computer can. It does the same every time:
 
 ```toml
 [dev-dependencies]
-soapbox = { git = "...", tag = "...", default-features = false, features = ["playtest"] }
+soapbox = { git = "...", branch = "main", default-features = false, features = ["playtest"] }
 ```
 
 ```rust
@@ -220,11 +239,14 @@ The rules of the game are written once. They run on one copy of the game, which
 is in charge, and the others send it their input:
 
 ```rust
-app.component::<Place>().replicate().predict();   // sent to everyone
+replicate!(app; Piece, Place => predict());       // sent to everyone
 app.add_player_input::<Steer>();                  // sent to the copy in charge
 app.add_observer(give_piece);                     // on `PlayerEnters`
 app.add_systems(FixedUpdate, walk);               // with the filter `Simulated`
 ```
+
+`replicate!` registers components in order. Every copy needs the same list.
+Here the player’s copy predicts `Place`.
 
 Playing alone, hosting for friends and running on a server all go through those
 same rules. The menus for hosting, finding and joining matches, the lobby,
