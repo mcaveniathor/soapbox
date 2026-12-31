@@ -1,0 +1,23 @@
+[book]
+title = "The Soapbox Book"
+description = "Build, test and ship a Bevy game with Soapbox."
+language = "en"
+src = "docs"
+
+[build]
+build-dir = "target/book"
+create-missing = false
+
+[rust]
+edition = "2024"
+
+[output.html]
+git-repository-url = "https://github.com/mcaveniathor/soapbox"
+site-url = "/soapbox/"
+smart-punctuation = false
+
+[output.html.playground]
+runnable = false
+
+# Give agents the same chapters with code includes expanded.
+[output.markdown]

@@ -10,6 +10,8 @@ Soapbox is a library on top of Bevy: menus, saved settings, graphics, sound, Ste
 | `crates/soapbox-build` | Called from a game's `build.rs`; puts Steam's library next to the program |
 | `examples/arena` | A small online shooter that uses nearly everything. Look here for how a part is meant to be used |
 | `starter/` | The `cargo-generate` template for new games. Not in the workspace |
+| `docs/SUMMARY.md` | The Soapbox Book. [Guide for agents editing games](docs/agents.md) is also published as `llms.txt` |
+| `docs/relay/` | Source files shared by the book's tutorial and its tests |
 | `docs/servers.md` | Running servers, the service and browser builds |
 
 For a release, follow [the release guide](docs/releasing.md). The workspace,
@@ -25,7 +27,8 @@ cargo clippy -p soapbox --all-targets --no-default-features --features <feature>
 cargo test -p soapbox --all-features <name of a test>
 tools/check.sh quick    # everything at once, and all tests
 tools/check.sh          # also each feature on its own; takes much longer
-tools/docs.sh           # the documentation, with a broken link as an error
+tools/docs.sh           # mdBook 0.5.4, rustdoc and local link checks (Python 3)
+tools/relay.sh          # published starter and book examples (cargo-generate, network and local ports)
 ```
 
 - A missing `cfg` only shows in the combination that lacks it. After touching one, lint the feature on its own and also `--no-default-features`.
@@ -45,6 +48,12 @@ SOAPBOX_PRESS=3:pad:South,5:pad:Start SOAPBOX_SHOTS=$PWD/target/shots:2,7 SOAPBO
 ```
 
 That needs a screen. What it can press is at the top of `crates/soapbox/src/dev_tools.rs`.
+
+For book changes, run `mdbook serve` at the root while editing. Keep
+chapters in `docs/SUMMARY.md`. Put Relay code in `docs/relay/` and include
+it from the chapters. Run `tools/docs.sh` before publishing. It assembles
+`target/book/html` with HTML, expanded Markdown, `llms.txt` and both API
+references. Pushes to `main` deploy that directory through the CI workflow.
 
 ## Rules
 

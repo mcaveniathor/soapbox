@@ -10,9 +10,15 @@ Use that tag for the examples below. The default branch may differ.
 Soapbox 0.3 uses Bevy 0.20.1 and requires Rust 1.97.1 or newer. Desktop comes
 first. Browser builds have fewer effects and get less testing.
 
+[The Soapbox Book](https://mcaveniathor.github.io/soapbox/) ·
+[Guide for coding agents](https://mcaveniathor.github.io/soapbox/agents.html) ·
 [API reference](https://docs.rs/soapbox/0.3.0/soapbox/) · [Features](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/README.md#features) ·
 [Arena example](https://github.com/mcaveniathor/soapbox/tree/v0.3.0/examples/arena) ·
 [Server guide](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/docs/servers.md)
+
+The [Relay tutorial](https://mcaveniathor.github.io/soapbox/start.html)
+builds a small multiplayer game from the starter and tests it without a window.
+For plain Markdown, start at [llms.txt](https://mcaveniathor.github.io/soapbox/llms.txt).
 
 ## Start a game
 
@@ -489,6 +495,14 @@ To keep this setting, set `debug = true` in both sections.
 
 Run these commands from a repository checkout. See [the release guide](https://github.com/mcaveniathor/soapbox/blob/main/docs/releasing.md) for packaging and publishing.
 
+- To edit the book, run `cargo install mdbook --version 0.5.4 --locked`,
+  then run `mdbook serve`. Chapters are listed in `docs/SUMMARY.md`.
+  Run `tools/docs.sh` with Python 3 available to build and check the full
+  Pages site, including both API references. Preview it with
+  `python3 -m http.server --bind 127.0.0.1 --directory target/book/html`.
+  `tools/relay.sh` uses cargo-generate, network access and local ports to
+  check the tutorial against the published starter. CI deploys the site
+  from `main` using GitHub Actions as the Pages source.
 - `tools/check.sh` lints every feature on its own and runs the tests. The first
   run takes a while. `tools/check.sh quick` only does everything at once.
   Neither builds for browsers; `tools/check.sh web` does, and needs

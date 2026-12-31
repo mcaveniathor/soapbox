@@ -32,7 +32,7 @@ same tick**. The error tells the game what prevented the operation.
 | Game concept | Representation | Example |
 | --- | --- | --- |
 | Interchangeable units | A `Stockpile<K>` component on the entity that holds them | Fuel in a tank, ammunition in a depot, a team's building materials |
-| A particular object | Soapbox [`Item`](../crates/soapbox/src/items.rs) | A dented fuel can with its own condition and holder |
+| A particular object | Soapbox [`Item`](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/crates/soapbox/src/items.rs) | A dented fuel can with its own condition and holder |
 | A container someone can carry | Both components on the same entity | Hand over the can and its remaining fuel goes with it |
 | Shared rules and definitions | A game-defined Bevy `Resource` | Recipes, machine speeds, difficulty settings |
 | Work in progress | A game component on the machine | Next production tick, power state, priority |
@@ -40,7 +40,7 @@ same tick**. The error tells the game what prevented the operation.
 A game can have many independent stores. Each one belongs to an entity.
 A single counter such as a fighter's health can stay a simple game component.
 
-A carrier needs a [`Carrier`](../crates/soapbox/src/items.rs) with a unique number.
+A carrier needs a [`Carrier`](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/crates/soapbox/src/items.rs) with a unique number.
 Put `Item` and `Stockpile` on the can. Passing the can with `Items::give`
 changes who holds the entity. Pouring with `Stockpile::transfer` changes the
 quantity in each container. Use the first operation when the player hands
@@ -119,12 +119,12 @@ read the crew's priority and try the two operations in that order in one
 system. The generator calls `take(Fuel, 1)`. The workshop calls `convert`.
 Try the second operation even when the first fails. Use the game's tick rate
 for the interval. A blocked workshop retries on its next scheduled cycle.
-Keep lighting effects and sounds in presentation code. Play a [cue](../crates/soapbox/src/cues.rs)
+Keep lighting effects and sounds in presentation code. Play a [cue](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/crates/soapbox/src/cues.rs)
 once when a kit is made.
 
 **Online play.** Run those rules with `.run_if(in_charge)` when multiplayer
 is enabled. A guest can request a delivery or a priority change. Resolve the
-sender through [`FromPlayer`](../crates/soapbox/src/multiplayer/messages.rs),
+sender through [`FromPlayer`](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/crates/soapbox/src/multiplayer/messages.rs),
 verify their access to the station and can, and check quantities on the copy
 in charge. A priority change is a request to set a value, so repeating it
 has the same effect. For transfers, reject repeated order IDs per sender.
@@ -141,7 +141,7 @@ Spawn the station on the copy in charge with
 `Replicate::to_clients(NetworkTarget::All)` to share its contents. Register
 and replicate the priority component too. A late joiner sees the current
 quantities and priority without replaying old cues. See the
-[multiplayer example](../crates/soapbox/src/multiplayer/mod.rs) for setup.
+[multiplayer example](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/crates/soapbox/src/multiplayer/mod.rs) for setup.
 
 **Lifetime.** Stock belongs to its container. A dropped can keeps its fuel.
 Use `commands.spawn_playing(station)` for a station that starts fresh each match.
@@ -151,7 +151,7 @@ owner from a reused player slot.
 
 ## Try the station rules
 
-The [playtests](../crates/soapbox/tests/resources.rs) run the three cases
+The [playtests](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/crates/soapbox/tests/resources.rs) run the three cases
 above. With `items` they also check a handoff and a drop. With `direct-connect`
 a guest requests a transfer and a third player joins after it completes.
 

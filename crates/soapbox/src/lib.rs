@@ -21,9 +21,11 @@
 //! [soapbox-build](https://docs.rs/soapbox-build/) to ship the bundled font
 //! license or Steam runtime alongside the game.
 //!
-//! How to start a game and use each part is in the
-//! [README](https://github.com/mcaveniathor/soapbox/tree/v0.3.0#readme), and how to run
-//! servers in [their guide](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/docs/servers.md).
+//! [The Soapbox Book](https://mcaveniathor.github.io/soapbox/) walks through
+//! a small multiplayer game, from the first menu to testing its rules.
+//! See the [README](https://github.com/mcaveniathor/soapbox/tree/v0.3.0#readme)
+//! for a quick start and the [server guide](https://mcaveniathor.github.io/soapbox/servers.html)
+//! for hosting matches.
 //!
 //! Debug builds of a game from the starter keep only line numbers for
 //! backtraces, because full debug information takes gigabytes of memory and

@@ -69,5 +69,10 @@ No Cargo token belongs in repository secrets.
    workflow run and push just that tag. In a fresh directory run the README's
    `cargo generate` command, enter the generated project and run `cargo check`.
    Verify that its lockfile resolves both crates from the registry.
-5. Check both READMEs on crates.io and each version's build on docs.rs.
+5. After pushing the tag, update the book's release links, dependency examples,
+   agent guide and the starter tag in `tools/relay.sh` together. The tutorial
+   uses a published tag and crates, so check it with `tools/relay.sh` and
+   the full site with `tools/docs.sh`. After deployment check the book,
+   `llms.txt` and both API links on [Pages](https://mcaveniathor.github.io/soapbox/).
+6. Check both READMEs on crates.io and each version's build on docs.rs.
    Corrections to a published README ship in the next version.

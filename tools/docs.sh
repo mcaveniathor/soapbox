@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
-# Makes the documentation in target/doc, the way it is on
-# https://mcaveniathor.github.io/soapbox/. Fails if a link in it is broken.
+# Build the Pages site. mdBook owns its output directory, so keep rustdoc's
+# incremental build separate and assemble the site after both have finished.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+target="${CARGO_TARGET_DIR:-target}"
 
+mdbook build --dest-dir "$target/book"
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features -p soapbox -p soapbox-build
 
-# Rustdoc has no page for the top.
-cat > "${CARGO_TARGET_DIR:-target}/doc/index.html" <<'HTML'
-<!DOCTYPE html>
-<html lang="en">
-<meta charset="utf-8">
-<title>Soapbox</title>
-<meta http-equiv="refresh" content="0; url=soapbox/index.html">
-<a href="soapbox/index.html">Soapbox's documentation</a>
-</html>
-HTML
+site="$target/book/html"
+# Preserve the existing /soapbox/ and /soapbox_build/ API paths. Older local
+# builds may have a redirect at doc/index.html that would replace the book.
+for file in "$target"/doc/*; do
+    if [[ ${file##*/} != index.html ]]; then
+        cp -R "$file" "$site/"
+    fi
+done
+cp "$target"/book/markdown/*.md "$site/"
+cp "$site/agents.md" "$site/llms.txt"
+python3 tools/check_book.py "$site"
