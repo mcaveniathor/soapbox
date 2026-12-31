@@ -34,28 +34,16 @@ fn main() -> AppExit {
     game.settings::<GameplaySettings>()
         .build()
         .add_plugins({% if online %}(rules::plugin, scene::plugin, controls::plugin){% else %}scene::plugin{% endif %})
-        .add_settings_rows(
-            Tab::new("Gameplay"),
-            [
-                Row::slider("Turn speed", 0.0..=3.0, 0.1, |s: &mut GameplaySettings| &mut s.turn_speed)
-                    .help("How fast the placeholder turns."),
-                Row::toggle("Turn backwards", |s: &mut GameplaySettings| &mut s.turn_backwards),
-            ],
-        )
+        .add_settings_rows(Tab::new("Gameplay"), GameplaySettings::rows())
         .run()
 }
 
-/// The game's own saved settings.
-#[derive(Resource, SettingsGroup, Reflect, Clone, PartialEq)]
-#[reflect(Resource, SettingsGroup, Default)]
-struct GameplaySettings {
-    turn_speed: f32,
-    turn_backwards: bool,
-}
-
-impl Default for GameplaySettings {
-    fn default() -> Self {
-        Self { turn_speed: 1.0, turn_backwards: false }
+settings! {
+    /// The game's own saved settings.
+    struct GameplaySettings {
+        turn_speed: f32 = 1.0 => slider("Turn speed", 0.0..=3.0, 0.1)
+            .help("How fast the placeholder turns."),
+        turn_backwards: bool = false => toggle("Turn backwards"),
     }
 }
 

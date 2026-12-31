@@ -23,7 +23,7 @@ struct Chat(String);
 struct Heard(Vec<String>);
 
 fn rules(app: &mut App) {
-    app.component::<Ship>().replicate().predict();
+    replicate!(app; Ship => predict());
     app.add_player_input::<Steer>().add_player_message::<Chat>().add_server_message::<Chat>();
     app.init_resource::<Heard>();
     app.add_observer(|joined: On<Add<Player>>, players: Query<&Player>, s: Res<Session>, mut commands: Commands| {
@@ -59,6 +59,29 @@ const WITHIN: f32 = 20.0;
 
 fn game() -> Game {
     Game::new("test", "Test", "1").max_players(4)
+}
+
+#[test]
+fn replication_keeps_the_declared_order_and_rollback_condition() {
+    use lightyear::prelude::{ComponentRegistry, PredictionRegistry};
+
+    #[derive(Component, Serialize, Deserialize, Clone, PartialEq, Debug)]
+    struct Hull(u8);
+
+    let play = Playtest::new(game(), |app| {
+        replicate!(app;
+            Hull,
+            Ship => predict().with_rollback_condition(|a, b| (a.0 - b.0).abs() > 0.5),
+        );
+    });
+    let world = play.world();
+    let components = world.resource::<ComponentRegistry>();
+    assert!(components.is_registered::<Hull>() && components.is_registered::<Ship>());
+    assert!(world.component_id::<Hull>().unwrap() < world.component_id::<Ship>().unwrap());
+    let prediction = world.resource::<PredictionRegistry>();
+    let rollback = |x| prediction.should_rollback_check(Some(&Ship(0.0)), Some(&Ship(x)), Entity::PLACEHOLDER);
+    assert!(!rollback(0.5));
+    assert!(rollback(0.51));
 }
 
 fn copy(name: &str) -> Playtest {

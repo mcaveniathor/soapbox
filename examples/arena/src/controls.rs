@@ -1,11 +1,21 @@
 //! Lets a person play. The keys belong to actions, which players can change,
 //! and the actions fill in `Steer`, which is all that the rules know about.
 
-use bevy_enhanced_input::prelude::{Action, Actions, Binding, Bindings, Down, InputAction, InputContextAppExt, preset};
+use bevy_enhanced_input::prelude::{Action, Actions, Bindings, Down, InputAction, InputContextAppExt, preset};
 use soapbox::client::{Menu, Prompt, hint};
 use soapbox::prelude::*;
 
 use crate::rules::Steer;
+
+settings! {
+    /// What help to show during a match.
+    pub struct HintSettings {
+        show: bool = true => toggle("Show control hints"),
+    }
+}
+
+#[derive(Component)]
+struct Hints;
 
 pub fn plugin(app: &mut App) {
     app.add_controls::<Fighting>()
@@ -14,7 +24,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(Startup, choose_keys)
         .add_systems(OnEnter(Screen::Playing), draw_hints)
         .add_input_systems(steer)
-        .add_systems(Update, push_to_talk);
+        .add_systems(Update, (push_to_talk, show_hints));
 }
 
 #[derive(Component, Default, Clone)]
@@ -29,12 +39,23 @@ struct Go;
 #[derive(InputAction)]
 #[action_output(Vec2)]
 struct Aim;
-#[derive(InputAction)]
-#[action_output(bool)]
-struct Shoot;
-#[derive(InputAction)]
-#[action_output(bool)]
-struct Talk;
+
+buttons! {
+    fighting_buttons {
+        Shoot("Shoot") => [
+            MouseButton::Left,
+            KeyCode::Space,
+            GamepadButton::RightTrigger2 => Down::new(0.5),
+            GamepadButton::South,
+        ],
+    }
+}
+
+buttons! {
+    talking_buttons {
+        Talk("Talk") => [KeyCode::KeyV, GamepadButton::LeftTrigger],
+    }
+}
 
 /// What the keys are until the player changes them. What has no `Control`
 /// can't be changed.
@@ -66,30 +87,10 @@ fn choose_keys(mut commands: Commands) {
                 {preset::axial::right_stick()}
             ]
             --
-            Action::<Shoot>::new()
-            Bindings [
-                Binding(MouseButton::Left) Control("Shoot")
-                --
-                Binding(KeyCode::Space) Control("Shoot")
-                --
-                // Not at the slightest touch.
-                Binding(GamepadButton::RightTrigger2) Control("Shoot") ~Down::new(0.5)
-                --
-                Binding(GamepadButton::South) Control("Shoot")
-            ]
+            {fighting_buttons()}
         ]
     });
-    commands.spawn_scene(bsn! {
-        Talking
-        Actions<Talking> [
-            Action::<Talk>::new()
-            Bindings [
-                Binding(KeyCode::KeyV) Control("Talk")
-                --
-                Binding(GamepadButton::LeftTrigger) Control("Talk")
-            ]
-        ]
-    });
+    commands.spawn_scene(bsn! { Talking Actions<Talking> [{talking_buttons()}] });
 }
 
 fn push_to_talk(talk: Single<&Action<Talk>>, mut voice: ResMut<Voice>) {
@@ -125,8 +126,12 @@ fn steer(
 /// Whichever keys the player has for these right now.
 fn draw_hints(ui: Res<Ui>, mut commands: Commands) {
     let place = Node { position_type: PositionType::Absolute, bottom: px(16), left: px(20), ..default() };
-    commands.spawn_playing(place).with_children(|hints| {
-        hint(hints, &ui, &[Prompt::control("Shoot")], "Shoot");
-        hint(hints, &ui, &[Prompt::control("Talk")], "Talk");
+    commands.spawn_playing((Hints, place)).with_children(|hints| {
+        hint(hints, &ui, &[Prompt::control(Shoot::LABEL)], Shoot::LABEL);
+        hint(hints, &ui, &[Prompt::control(Talk::LABEL)], Talk::LABEL);
     });
+}
+
+fn show_hints(settings: Res<HintSettings>, mut hints: Single<&mut Visibility, With<Hints>>) {
+    hints.set_if_neq(if settings.show { Visibility::Inherited } else { Visibility::Hidden });
 }

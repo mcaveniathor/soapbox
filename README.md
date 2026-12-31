@@ -76,13 +76,22 @@ build script and its dependency.
 normal Bevy `App`:
 
 ```rust
+use soapbox::prelude::*;
+
+settings! {
+    struct GameplaySettings {
+        auto_aim: bool = false => toggle("Auto aim"),
+        speed: f32 = 1.0 => slider("Aim speed", 0.1..=2.0, 0.1)
+            .help("How fast the view turns."),
+        last_level: u32 = 1,
+    }
+}
+
 Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
     .settings::<GameplaySettings>()   // saved between runs
     .theme(Theme { primary: Color::srgb(0.8, 0.3, 0.1), ..default() })
     .build()                          // an `App`; carry on as usual
-    .add_settings_rows(Tab::new("Gameplay"), [
-        Row::toggle("Auto aim", |s: &mut GameplaySettings| &mut s.auto_aim),
-    ])
+    .add_settings_rows(Tab::new("Gameplay"), GameplaySettings::rows())
     .add_systems(OnEnter(Screen::Playing), start)
     .run()
 ```
@@ -104,9 +113,11 @@ Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
   `commands.show_notice("Saved", "You can quit now.")` or `commands.open_settings()`.
   `commands.menu_back()` goes back one page. `commands.close_pause_menu()`
   closes the whole pause menu and resumes play.
-- **Settings.** Register each group with `Game::settings` before `build` so
-  it is loaded from disk. Afterward, `add_settings_rows` accepts an array,
-  vector or iterator of rows for that group, in display order.
+- **Settings.** `settings!` declares a resource, its defaults and its rows.
+  Use `toggle`, `slider` or `choice`, or leave the row out to save a field
+  like `last_level` without showing it. Register the group with `Game::settings`
+  before `build` so it loads from disk. Afterward, `add_settings_rows` takes
+  the generated rows or your own array, vector or iterator of `Row` values.
 - **Controls.** With the feature `controls`, keys belong to actions from
   [bevy_enhanced_input](https://crates.io/crates/bevy_enhanced_input). Players can
   change the ones that have a name; see [below](#keys-that-players-can-change).
@@ -159,29 +170,38 @@ game's own `Cargo.toml`:
 bevy_enhanced_input = { version = "0.27.2", default-features = false }
 ```
 
-Describe the actions as in
-[its documentation](https://docs.rs/bevy_enhanced_input), and put a `Control` next
-to each key that players may change:
+Use `buttons!` to give each button action a name and default bindings.
+The trigger here fires only when pressed at least halfway.
 
 ```rust
-app.add_controls::<OnFoot>().add_systems(Startup, |mut commands: Commands| {
-    commands.spawn_scene(bsn! {
-        OnFoot
-        Actions<OnFoot> [
-            Action::<Jump>::new()
-            Bindings [
-                Binding(KeyCode::Space) Control("Jump")
-                --
-                Binding(GamepadButton::South) Control("Jump")
-            ]
-        ]
+use bevy_enhanced_input::prelude::{Actions, Down};
+use soapbox::prelude::*;
+
+#[derive(Component, Clone, Default)]
+struct OnFoot;
+
+buttons! {
+    on_foot {
+        Jump("Jump") => [KeyCode::Space, GamepadButton::South],
+        Shoot("Shoot") => [MouseButton::Left, GamepadButton::RightTrigger2 => Down::new(0.5)],
+    }
+}
+
+fn controls(app: &mut App) {
+    app.add_controls::<OnFoot>().add_systems(Startup, |mut commands: Commands| {
+        commands.spawn_scene(bsn! { OnFoot Actions<OnFoot> [{on_foot()}] });
     });
-});
+}
 ```
+
+Read `Action<Jump>` like any other boolean action from
+[bevy_enhanced_input](https://docs.rs/bevy_enhanced_input). For movement
+or other custom actions, put a `Control` next to each rebindable key.
+You can mix them with `{on_foot()}` in the same list.
 
 The settings then have a page that lists them. It says when two of them are on the
 same key, and what players choose is saved. `add_controls` also turns the actions
-off while a menu is open. In your own interface, `Prompt::control("Jump")` is a
+off while a menu is open. In your own interface, `Prompt::control(Jump::LABEL)` is a
 keycap with whatever key the player has for it, or the button while they use a
 gamepad. For a text, `KeyNames` says what the key is called.
 
@@ -318,16 +338,21 @@ is in charge, and the others send it their input:
 struct Steer(Vec2);
 
 fn rules(app: &mut App) {
-    app.component::<Place>().replicate().predict();
+    replicate!(app; Piece, Place => predict());
     app.add_player_input::<Steer>()
         .add_observer(give_piece)
         .add_systems(FixedUpdate, walk); // with the filter `Simulated`
 }
 
 fn give_piece(enters: On<PlayerEnters>, mut commands: Commands) {
-    commands.spawn_for_player(&enters.player, Place::default());
+    commands.spawn_for_player(&enters.player, (Piece { slot: enters.player.slot }, Place::default()));
 }
 ```
+
+`replicate!` registers components in order. Every copy needs the same list.
+Here each copy receives `Piece` and `Place`, and the player's own copy predicts
+`Place`. After `=>` you can chain Lightyear methods just as you would after
+`app.component::<Place>().replicate()`.
 
 Derive `MapEntities` on the input even if it has no entity references. Mark
 fields that contain them with `#[entities]` so they map to each copy's world.

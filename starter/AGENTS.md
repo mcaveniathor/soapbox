@@ -44,14 +44,14 @@ SOAPBOX_PRESS=3:pad:South SOAPBOX_SHOTS=$PWD/target/shots:2,5 SOAPBOX_EXIT=6 \
 - There must always be a camera, also at the menu, which is drawn on it. Put `MainCamera` on it{% if dimensions == "3D" %} and `KeyLight` on the sun{% endif %}, so that the graphics settings apply.
 {%- if online %}
 - Pausing stops `Time`. The actions in `src/controls.rs` are off while a menu is open; other systems that read input need `.run_if(menu_closed)`.
-- New keys and buttons are actions in `src/controls.rs`, for keyboard and gamepad, with a `Control` so that players can change them. Show them with `Prompt::control`.
+- Add button actions to `buttons!` in `src/controls.rs`, with keyboard and gamepad defaults. Show the player's binding with `Prompt::control(Slow::LABEL)`. Give custom bindings a `Control` so players can change them too.
 {%- else %}
 - Pausing stops `Time`. Systems that read input also need `.run_if(menu_closed)`.
 - Read both the keyboard and `Gamepad`s. For keys that players can change, turn on `soapbox/controls`; Soapbox's README shows how.
 {%- endif %}
 - Give sounds a `Mix`, or play them with `sound(...)`, so that they follow the volume settings.
 - Use `Rng` with a seed for anything random that has to come out the same again.
-- A new settings group goes in `Game::settings` before `build`, and gets its rows with `add_settings_rows`.
+- Declare defaults and rows together with `settings!`. Register the group with `Game::settings` before `build`, then pass its `rows()` to `add_settings_rows`.
 {%- if online %}
 
 ## Playing online
@@ -62,7 +62,7 @@ One copy of the game is in charge, and the others send it their input. The rules
 - Movement uses the filter `Simulated`, so that a player's own piece reacts at once. Those systems can run again for the same tick: no sounds, effects or messages in them.
 - Damage, scores and spawning get `.run_if(in_charge)`.
 - Give each player something to move in an observer of `PlayerEnters` with `commands.spawn_for_player(&enters.player, bundle)`.
-- Register everything that is sent in `rules::plugin`. Every copy needs the same, in the same order.
+- Register shared components with `replicate!` in `rules::plugin`. Every copy needs the same list in the same order.
 - Input comes from someone else's computer. Check that numbers are finite and in range.
 - Derive `MapEntities` for input and mark entity references with `#[entities]`. Use `app.add_input_systems(steer)` to write `ActionState`. Rules never read keys.
 - Test every rule in `tests/rules.rs` with `Playtest`. `cargo test --no-default-features --test rules` runs only those.

@@ -95,11 +95,7 @@ pub struct RoundOver {
 }
 
 pub fn plugin(app: &mut App) {
-    app.component::<Fighter>().replicate();
-    app.component::<Health>().replicate();
-    app.component::<Points>().replicate();
-    app.component::<Round>().replicate();
-    app.component::<Gun>().replicate().predict();
+    replicate!(app; Fighter, Health, Points, Round, Gun => predict());
     app.add_cue::<Shot>().add_cue::<Struck>();
     app.add_player_input::<Steer>()
         .add_server_message::<Down>()

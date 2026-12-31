@@ -36,8 +36,9 @@ impl Plugin for ControlsPlugin {
     }
 }
 
-/// Lets the player change a key. Put it next to a [`Binding`], with the name
-/// that the page for it shows:
+/// Lets the player change a key. [`buttons!`](crate::buttons) adds this for
+/// you. For other actions put it next to a [`Binding`], with the name that
+/// the page for it shows:
 ///
 /// ```no_run
 /// use bevy_enhanced_input::prelude::{Press, *};
@@ -77,6 +78,77 @@ impl Plugin for ControlsPlugin {
 /// starts. Sticks and mouse movement can't be changed; leave the name out there.
 #[derive(Component, Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct Control(pub &'static str);
+
+/// Declare button actions and their default bindings, in settings page order.
+///
+/// Each action is a boolean [`InputAction`]. Its `LABEL` is the name used for
+/// rebinding, saved keys and [prompts](crate::client::Prompt::control).
+/// Keep it stable across releases. A binding can have a condition after `=>`.
+///
+/// The list is a function you can use alongside other actions in `bsn!`.
+/// Add `bevy_enhanced_input` to the game's dependencies and register the
+/// context with [`add_controls`](crate::client::AppClientExt::add_controls).
+///
+/// ```
+/// use soapbox::prelude::*;
+/// use bevy_enhanced_input::prelude::{Actions, Down};
+///
+/// #[derive(Component, Clone, Default)]
+/// struct OnFoot;
+///
+/// buttons! {
+///     on_foot {
+///         Jump("Jump") => [KeyCode::Space, GamepadButton::South],
+///         Shoot("Shoot") => [MouseButton::Left, GamepadButton::RightTrigger2 => Down::new(0.5)],
+///     }
+/// }
+///
+/// fn choose_keys(mut commands: Commands) {
+///     commands.spawn_scene(bsn! { OnFoot Actions<OnFoot> [{on_foot()}] });
+/// }
+/// # assert_eq!(Jump::LABEL, "Jump");
+/// ```
+#[macro_export]
+macro_rules! buttons {
+    ($vis:vis $list:ident {
+        $(
+            $(#[$attr:meta])*
+            $action:ident($label:expr) => [$($key:expr $(=> $condition:expr)?),+ $(,)?]
+        ),+ $(,)?
+    }) => {
+        $(
+            $(#[$attr])*
+            #[doc = "A button action in the game's controls."]
+            #[derive(::bevy_enhanced_input::prelude::InputAction)]
+            #[action_output(bool)]
+            $vis struct $action;
+
+            impl $action {
+                /// The name used for rebinding and prompts.
+                $vis const LABEL: &'static str = $label;
+            }
+        )+
+
+        /// The button actions and their default bindings.
+        $vis fn $list() -> impl $crate::prelude::SceneList {
+            use ::bevy_enhanced_input::prelude::{Action, Binding, Bindings};
+            use $crate::client::Control;
+            use $crate::prelude::bsn;
+
+            // Nest pairs so a game can have more actions than fit in one Bevy tuple.
+            let actions = ();
+            $(
+                let bindings = ($(
+                    bsn! { Binding($key) Control($action::LABEL) $(~{$condition})? },
+                )+);
+                let actions = (actions, bsn! {
+                    Action::<$action>::new() Bindings [{bindings}]
+                });
+            )+
+            actions
+        }
+    };
+}
 
 /// Saved to the `[controls]` section of the settings file: what the player
 /// changed, and nothing else, so that a new version of the game can change
@@ -368,9 +440,11 @@ mod tests {
     #[action_output(Vec2)]
     struct Walk;
 
-    #[derive(InputAction)]
-    #[action_output(bool)]
-    struct Jump;
+    buttons! {
+        on_foot {
+            Jump("Jump") => [KeyCode::Space, GamepadButton::South, Binding::None],
+        }
+    }
 
     fn app(settings: ControlSettings) -> App {
         let mut app = App::new();
@@ -404,14 +478,7 @@ mod tests {
                     Binding(GamepadAxis::LeftStickX) Control("Up")
                 ]
                 --
-                Action::<Jump>::new()
-                Bindings [
-                    Binding(KeyCode::Space) Control("Jump")
-                    --
-                    Binding(GamepadButton::South) Control("Jump")
-                    --
-                    Binding(Binding::None) Control("Jump")
-                ]
+                {on_foot()}
             ]
         };
         world.spawn_scene(scene).unwrap().id()
@@ -465,6 +532,29 @@ mod tests {
         let mut app = app(chosen(&[("Jump", "KeyF"), ("Jump (2)", "KeyG"), ("Up", "Banana"), ("Gone", "KeyX")]));
         assert!(!jumps(&mut app, KeyCode::Space) && jumps(&mut app, KeyCode::KeyF) && jumps(&mut app, KeyCode::KeyG));
         assert_eq!(keys(&app, "Up"), [KeyCode::KeyW.into()], "nonsense in the file changes nothing");
+    }
+
+    #[test]
+    fn buttons_keep_their_order_and_only_the_trigger_gets_a_threshold() {
+        buttons! {
+            tools {
+                Use("Use or hold") => [KeyCode::KeyE, GamepadButton::West],
+                Fire("Fire") => [
+                    MouseButton::Left,
+                    KeyCode::KeyF,
+                    GamepadButton::RightTrigger2 => Down::new(0.6),
+                ],
+            }
+        }
+        let mut app = app(chosen(&[("Fire (2)", "KeyG")]));
+        app.world_mut().spawn_scene(bsn! { OnFoot Actions<OnFoot> [{tools()}] }).unwrap();
+        app.update();
+        let names = app.world().resource::<Controls>().names();
+        assert!(names.ends_with(&[Use::LABEL, Fire::LABEL]));
+        assert_eq!(keys(&app, "Fire"), [MouseButton::Left.into(), KeyCode::KeyG.into()]);
+        let world = app.world_mut();
+        let (binding, down) = world.query::<(&Binding, &Down)>().single(world).unwrap();
+        assert_eq!((*binding, down.actuation), (GamepadButton::RightTrigger2.into(), 0.6));
     }
 
     #[test]

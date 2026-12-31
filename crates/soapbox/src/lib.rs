@@ -104,10 +104,16 @@ pub use screen::{PlayCommands, Screen};
 
 /// Everything a game usually needs, including Bevy's own prelude.
 pub mod prelude {
+    #[cfg(feature = "controls")]
+    pub use crate::buttons;
     pub use crate::cues::{AppCueExt, Cue, CueCommands};
+    #[cfg(feature = "multiplayer")]
+    pub use crate::replicate;
     #[cfg(feature = "resources")]
     pub use crate::resources::{StockError, Stockpile};
     pub use crate::rng::{Rng, Seed};
+    #[cfg(feature = "client")]
+    pub use crate::settings;
     pub use crate::{Game, GameInfo, PlayCommands, Screen};
     #[doc(no_inline)]
     pub use bevy::prelude::*;
