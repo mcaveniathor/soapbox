@@ -34,6 +34,7 @@
 //! | `feel` | Shake, rumble, flashes, particles and sounds for cues, and settings for them ([`feel`]) |
 //! | `steam` | Steam, its overlay and controller pictures ([`steam`]) |
 //! | `multiplayer` | Hosting, joining, players, shared state, prediction, a lobby ([`multiplayer`]) |
+//! | `resources` | Store, transfer, convert and trade supplies ([`resources`]) |
 //! | `direct-connect` | Join by address, without Steam |
 //! | `voice-chat` | Players talk to each other. Talking needs `steam`, hearing needs `audio` ([`multiplayer::Voice`]) |
 //! | `physics-2d`, `physics-3d` | Avian physics that also works online, fair shots and projectiles ([`physics`]) |
@@ -64,6 +65,8 @@ pub mod multiplayer;
 pub mod physics;
 #[cfg(feature = "playtest")]
 pub mod playtest;
+#[cfg(feature = "resources")]
+pub mod resources;
 pub mod rng;
 #[cfg(any(feature = "2d", feature = "3d"))]
 pub mod scene;
@@ -85,6 +88,8 @@ pub mod prelude {
     pub use crate::cues::{AppCueExt, Cue, CueCommands};
     #[cfg(feature = "multiplayer")]
     pub use crate::replicate;
+    #[cfg(feature = "resources")]
+    pub use crate::resources::{ExchangeError, StockError, Stockpile};
     pub use crate::rng::{Rng, Seed};
     #[cfg(feature = "client")]
     pub use crate::settings;
