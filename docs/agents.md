@@ -4,6 +4,11 @@
 > (Bevy 0.20.1). For changes to the library, read the checkout's root
 > AGENTS.md. A generated game's AGENTS.md describes its chosen features.
 
+The [Symposium recipes](symposium.md) include standalone programs for
+settings, match cleanup, cues, networking, physics, inventory and trades.
+If the Soapbox skill is installed, check its release and feature list
+before adapting a recipe.
+
 ## Establish the target before editing
 
 1. Find the workspace root, game package, binaries and their

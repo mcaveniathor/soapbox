@@ -19,6 +19,9 @@ first. Browser builds have fewer effects and get less testing.
 The [Relay tutorial](https://mcaveniathor.github.io/soapbox/start.html)
 builds a small multiplayer game from the starter and tests it without a window.
 For plain Markdown, start at [llms.txt](https://mcaveniathor.github.io/soapbox/llms.txt).
+The [Symposium guide](https://mcaveniathor.github.io/soapbox/symposium.html)
+includes nine standalone recipes and instructions for building a coding
+agent skill with Symposiast.
 
 ## Start a game
 
