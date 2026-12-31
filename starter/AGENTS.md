@@ -66,6 +66,7 @@ One copy of the game is in charge, and the others send it their input. The rules
 ## Common mistakes
 
 - `Cargo.toml` turns off Bevy's default features. If something of Bevy's seems to be missing, its feature probably has to be added there.
+- Debug builds only have line numbers for backtraces. For a debugger, build with `CARGO_PROFILE_DEV_DEBUG=full`, or write `debug = true` under `[profile.dev]` in `Cargo.toml`.
 - Keep Bevy at the version that Soapbox is made for.
 - Bevy changes a lot between versions. Look at the source or docs of the version in `Cargo.lock`, not at what you remember.
 - The first argument of `Game::new` names the folder of the player's settings. Don't change it after a release.
