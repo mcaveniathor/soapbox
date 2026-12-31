@@ -41,13 +41,14 @@
 //! - Register shared components in the same order with [`replicate!`] (`multiplayer`).
 //! - Use [`items::Items`] for distinct objects and [`resources::Stockpile`] for
 //!   quantities. Put `Item` and `Stockpile` on a container to carry its contents.
+//! - Implement [`gameplay`] traits for movement, targeting, combat, timers, scores and victory conditions.
 //! - Exercise rules without a window using [`playtest::Playtest`] (`playtest`).
 //!
 //! ## Features
 //!
 //! | Feature | Adds |
 //! | --- | --- |
-//! | (none) | [`Game::build_dedicated`], [`Screen`], [`rng`], [`cues`]: runs with no window |
+//! | (none) | [`Game::build_dedicated`], [`Screen`], [`rng`], [`cues`], [`gameplay`]: runs with no window |
 //! | `client` (default) | A window, saved settings, menus, pause and gamepad support ([`client`]) |
 //! | `controls` | Keys that players can change, and prompts that show them ([`client::Control`]) |
 //! | `graphics` (default) | Quality and effects settings, presets, FPS counter ([`graphics`]) |
@@ -59,6 +60,8 @@
 //! | `feel` | Shake, rumble, flashes, particles and sounds for cues, and settings for them ([`feel`]) |
 //! | `steam` | Steam, its overlay and controller pictures ([`steam`]) |
 //! | `multiplayer` | Hosting, joining, players, shared state, prediction, a lobby ([`multiplayer`]) |
+//! | `save-games` | Save, autosave and load versioned checkpoints ([`save_games`]) |
+//! | `interactions` | Choose a nearby action and explain blocked ones ([`interactions`]) |
 //! | `items` | Things that people pick up, carry, hand over and put down ([`items`]) |
 //! | `resources` | Store, transfer, convert and trade supplies ([`resources`]) |
 //! | `direct-connect` | Join by address, without Steam |
@@ -85,8 +88,11 @@ pub mod dev_tools;
 #[cfg(feature = "feel")]
 pub mod feel;
 mod game;
+pub mod gameplay;
 #[cfg(feature = "graphics")]
 pub mod graphics;
+#[cfg(feature = "interactions")]
+pub mod interactions;
 #[cfg(feature = "items")]
 pub mod items;
 #[cfg(feature = "multiplayer")]
@@ -98,6 +104,8 @@ pub mod playtest;
 #[cfg(feature = "resources")]
 pub mod resources;
 pub mod rng;
+#[cfg(feature = "save-games")]
+pub mod save_games;
 #[cfg(any(feature = "2d", feature = "3d"))]
 pub mod scene;
 mod screen;
@@ -118,10 +126,23 @@ pub mod prelude {
     #[cfg(feature = "controls")]
     pub use crate::buttons;
     pub use crate::cues::{AppCueExt, Cue, CueCommands};
+    pub use crate::gameplay::{
+        AllObjectivesComplete, DamageOutcome, Damageable, Equipment, Equippable, FirstToScore, HasCharges, HasCooldown,
+        HasHealth, HasLifetime, HasProgress, LootEntry, LootTable, Modifier, MovementInput, MovingTarget, Objective,
+        PickupMode, PickupRule, PlayerOwned, Regenerating, Requirement, RoundPhase, RoundRules, Scored, SpawnPoint,
+        Stacking, StatModifier, StatusEffect, SteeringAgent, Targetable, TeamMember, TimedAction, TriggerZone,
+        WinCondition, ZoneEvent, ZoneOccupants, action_progress, active_objectives, advance_round, all_of, any_of,
+        apply_effect, arrive, can_damage, can_pick_up, cancel_action, damage, despawn_expired, evade, first_failure,
+        flee, intercept_direction, intercept_time, last_team_standing, lowest_health_ally, modified_stat,
+        nearest_enemy, nearest_spawn, nearest_target, objective_progress, orbit, pickup_winner, predicted_position,
+        pursue, random_spawn, regenerate, roll_loot, safest_spawn, scoreboard, seek, standings, start_action,
+        steer_towards, targets_in_range, team_score, team_spawn, tick_action, tick_cooldowns, tick_cooldowns_filtered,
+        tick_effects, tick_lifetimes, unmet_requirements, winning_player,
+    };
     #[cfg(feature = "multiplayer")]
     pub use crate::replicate;
     #[cfg(feature = "resources")]
-    pub use crate::resources::{ExchangeError, StockError, Stockpile};
+    pub use crate::resources::{ExchangeError, Recipe, StockError, Stockpile, TradeOffer, TradeShortages};
     pub use crate::rng::{Rng, Seed};
     #[cfg(feature = "client")]
     pub use crate::settings;
@@ -150,6 +171,10 @@ pub mod prelude {
     pub use crate::feel::{Feel, FeelSettings};
     #[cfg(feature = "graphics")]
     pub use crate::graphics::GraphicsSettings;
+    #[cfg(all(feature = "interactions", feature = "controls"))]
+    pub use crate::interactions::InteractionHint;
+    #[cfg(feature = "interactions")]
+    pub use crate::interactions::{Interactable, InteractionChoice, Interactions, Interactor, within_reach};
     #[cfg(feature = "items")]
     pub use crate::items::{Carrier, HANDS, Held, Item, Items};
     #[cfg(all(feature = "multiplayer", feature = "client"))]
@@ -162,11 +187,11 @@ pub mod prelude {
     };
     #[cfg(feature = "multiplayer")]
     pub use crate::multiplayer::{
-        AppMessageExt, AppMultiplayerExt, FromPlayer, FromServer, HostOn, JoinTo, MessageCommands, Player,
-        PlayerEnters, Session, SessionCommands, Simulated, To, WriteInput, in_charge,
+        AppMessageExt, AppMultiplayerExt, FromPlayer, FromServer, HostOn, JoinTo, MessageCommands, OwnedEntities,
+        Player, PlayerEnters, Session, SessionCommands, Simulated, To, WriteInput, find_owned, in_charge,
     };
     #[cfg(feature = "voice-chat")]
-    pub use crate::multiplayer::{Speaking, Voice, VoiceGroup};
+    pub use crate::multiplayer::{Speaking, Voice, VoiceGroup, sync_team_voice};
     #[cfg(all(feature = "physics-2d", not(feature = "physics-3d"), feature = "multiplayer"))]
     pub use crate::physics::d2::AppPhysicsExt;
     #[cfg(all(feature = "physics-2d", not(feature = "physics-3d")))]
@@ -180,6 +205,11 @@ pub mod prelude {
     pub use crate::physics::d3::{
         FlyingProjectile, Hit, Projectile, ProjectileEnd, ProjectileHit, Projectiles, Shootable, Shots,
         avian::prelude::*,
+    };
+    #[cfg(feature = "save-games")]
+    pub use crate::save_games::{
+        AppAutosaveExt, AutosaveFailed, AutosaveRequested, AutosaveSettings, AutosaveTrigger, SaveError, SaveGame,
+        SaveGames,
     };
     #[cfg(any(feature = "2d", feature = "3d"))]
     pub use crate::scene::*;

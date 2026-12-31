@@ -447,10 +447,16 @@ mod tests {
     }
 
     fn app(settings: ControlSettings) -> App {
+        start(|app| {
+            app.insert_resource(settings);
+        })
+    }
+
+    fn start(load: impl FnOnce(&mut App)) -> App {
         let mut app = App::new();
-        app.add_plugins((MinimalPlugins, bevy::input::InputPlugin, AssetPlugin::default(), bevy::scene::ScenePlugin))
-            .insert_resource(settings)
-            .init_resource::<Menu>()
+        app.add_plugins((MinimalPlugins, bevy::input::InputPlugin, AssetPlugin::default(), bevy::scene::ScenePlugin));
+        load(&mut app);
+        app.init_resource::<Menu>()
             .init_resource::<super::super::SettingsPage>()
             .init_resource::<super::super::ActiveDevice>()
             .add_plugins(ControlsPlugin)
@@ -501,6 +507,33 @@ mod tests {
         jumps
     }
 
+    #[cfg(feature = "interactions")]
+    #[test]
+    fn interaction_hints_follow_rebinding_and_clear_when_the_target_leaves() {
+        use crate::interactions::{InteractionHint, Interactions};
+        let mut app = app(default());
+        app.init_resource::<super::super::ButtonArt>();
+        crate::interactions::plugin(&mut app);
+        let mut search = Interactions::new(Vec2::ZERO, 1.);
+        search.offer(Vec2::X, 0, (), "Vault");
+        let mut hint = InteractionHint::new("Jump");
+        hint.show(search.finish().as_ref());
+        let id = app.world_mut().spawn(hint).id();
+        app.update();
+        assert_eq!(app.world().get::<Text>(id).unwrap().0, "[SPACE]  Vault");
+        app.insert_resource(chosen(&[("Jump", "KeyF")]));
+        app.update();
+        assert_eq!(app.world().get::<Text>(id).unwrap().0, "[F]  Vault");
+        let mut blocked = Interactions::<_, _, ()>::new(Vec2::ZERO, 1.);
+        blocked.blocked(Vec2::X, 0, "Too high");
+        app.world_mut().get_mut::<InteractionHint>(id).unwrap().show(blocked.finish().as_ref());
+        app.update();
+        assert_eq!(app.world().get::<Text>(id).unwrap().0, "Too high");
+        app.world_mut().get_mut::<InteractionHint>(id).unwrap().show::<()>(None);
+        app.update();
+        assert!(app.world().get::<Text>(id).unwrap().0.is_empty());
+    }
+
     #[test]
     fn a_text_can_say_what_a_key_is_called() {
         use super::super::{ActiveDevice, ButtonArt, KeyNames, PadStyle};
@@ -525,6 +558,36 @@ mod tests {
         assert_eq!(controls.places("Up", true).count(), 0);
         let places: Vec<String> = controls.places("Jump", false).map(|(place, _)| place.name()).collect();
         assert_eq!(places, ["Jump", "Jump (2)"]);
+    }
+
+    #[test]
+    fn quitting_immediately_after_rebinding_saves_the_new_action_and_preferences() {
+        use crate::client::{SettingsSetup, WindowSettings};
+
+        let dir = std::env::temp_dir().join(format!("soapbox-controls-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let mut setup = SettingsSetup::default();
+        setup.add::<ControlSettings>();
+        setup.add::<WindowSettings>();
+        let launch = || start(|app| setup.load(app, dir.to_str().unwrap()));
+        let mut first = launch();
+        assert!(jumps(&mut first, KeyCode::Space));
+        let world = first.world_mut();
+        world.resource_mut::<WindowSettings>().ui_scale = 1.25;
+        world.resource_scope(|world, mut settings: Mut<ControlSettings>| {
+            let controls = world.resource::<Controls>();
+            let place = controls.places("Jump", false).next().unwrap().0;
+            controls.choose(&mut settings, place, KeyCode::KeyF.into());
+        });
+        world.write_message(AppExit::Success);
+        first.update();
+        drop(first);
+
+        let mut second = launch();
+        assert_eq!(second.world().resource::<WindowSettings>().ui_scale, 1.25);
+        assert!(jumps(&mut second, KeyCode::KeyF));
+        assert!(!jumps(&mut second, KeyCode::Space));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

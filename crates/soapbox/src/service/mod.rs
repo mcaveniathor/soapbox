@@ -82,6 +82,14 @@ pub struct RankedPlayer {
     pub team: usize,
 }
 
+impl crate::gameplay::TeamMember for RankedPlayer {
+    type Team = usize;
+
+    fn team(&self) -> usize {
+        self.team
+    }
+}
+
 impl RankedMatch {
     /// How many teams there are.
     pub fn teams(&self) -> usize {

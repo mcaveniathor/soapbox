@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use super::messages::Ordered;
 use super::session::{Match, MultiplayerSettings, Session};
 use crate::GameInfo;
+use crate::gameplay::PlayerOwned;
 
 /// Someone in the match, on every copy of the game. The entity stays for as
 /// long as they are connected. Your own also has [`Controlled`].
@@ -44,6 +45,36 @@ pub struct Player {
     /// Their connection, on the copy in charge.
     #[serde(skip)]
     pub(crate) link: Option<Entity>,
+}
+
+impl PlayerOwned for Player {
+    fn player_slot(&self) -> usize {
+        self.slot
+    }
+}
+
+/// Find the first object belonging to this player. Supply a filtered query
+/// if a player can own more than one object of this kind.
+pub fn find_owned<'a, T: PlayerOwned + 'a>(
+    player: &Player,
+    objects: impl IntoIterator<Item = (Entity, &'a T)>,
+) -> Option<(Entity, &'a T)> {
+    objects.into_iter().find(|(_, object)| object.belongs_to(player))
+}
+
+/// Look up a character by the sender of a [`FromPlayer`](super::FromPlayer) message.
+/// Use this when each player has one character of type `T`.
+#[derive(bevy::ecs::system::SystemParam)]
+pub struct OwnedEntities<'w, 's, T: Component + PlayerOwned> {
+    players: Query<'w, 's, &'static Player>,
+    objects: Query<'w, 's, (Entity, &'static T)>,
+}
+
+impl<T: Component + PlayerOwned> OwnedEntities<'_, '_, T> {
+    /// The first matching object, or `None` if the player or object is gone.
+    pub fn for_player(&self, player: Entity) -> Option<(Entity, &T)> {
+        find_owned(self.players.get(player).ok()?, self.objects)
+    }
 }
 
 impl Player {

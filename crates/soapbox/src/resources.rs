@@ -39,6 +39,40 @@ use bevy::prelude::Component;
 #[cfg(feature = "multiplayer")]
 use serde::{Deserialize, Serialize};
 
+/// A conversion a game can preview and perform with the same quantities.
+/// Repeated entries add up. Products cannot supply their own ingredients.
+pub trait Recipe {
+    /// The kind of supply in the stockpile.
+    type Kind;
+
+    /// What making one batch consumes.
+    fn ingredients(&self) -> &[(Self::Kind, u64)];
+
+    /// What making one batch produces.
+    fn products(&self) -> &[(Self::Kind, u64)];
+}
+
+/// One offer from the perspective of the stockpile accepting it.
+pub trait TradeOffer {
+    /// The supply type shared by both sides.
+    type Kind;
+    /// What the caller pays.
+    fn give(&self) -> &[(Self::Kind, u64)];
+    /// What the caller gets from the other side.
+    fn receive(&self) -> &[(Self::Kind, u64)];
+}
+
+/// Additional units each side needs before trading, ordered by kind.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TradeShortages<K> {
+    /// What the caller still needs to pay.
+    pub caller: Vec<(K, u64)>,
+    /// What the other side still needs to supply.
+    pub other: Vec<(K, u64)>,
+}
+
+type Changes<'a, K> = BTreeMap<&'a K, Change>;
+
 /// What one container holds, with a separate limit for each kind `K`.
 ///
 /// Changes happen immediately. Each operation either succeeds in full or
@@ -190,6 +224,46 @@ impl<K: Ord> Stockpile<K> {
         Ok(())
     }
 
+    /// Whether one batch can be made now, including space for all products.
+    pub fn can_craft(&self, recipe: &impl Recipe<Kind = K>) -> bool
+    where
+        K: Clone,
+    {
+        self.prepare(recipe.ingredients(), recipe.products()).is_ok()
+    }
+
+    /// Missing ingredient quantities for one batch, ordered by kind. An
+    /// unlisted ingredient or an overflowing total is an error. This ignores
+    /// products, so check [`Self::can_craft`] for enough storage as well.
+    pub fn missing(&self, recipe: &impl Recipe<Kind = K>) -> Result<Vec<(K, u64)>, StockError<K>>
+    where
+        K: Clone,
+    {
+        self.shortages(recipe.ingredients())
+    }
+
+    fn shortages(&self, inputs: &[(K, u64)]) -> Result<Vec<(K, u64)>, StockError<K>>
+    where
+        K: Clone,
+    {
+        let mut missing = Vec::new();
+        for (kind, change) in Self::totals(inputs, &[])? {
+            let bin = self.bins.get(kind).ok_or_else(|| StockError::Unsupported(kind.clone()))?;
+            if change.take > bin.amount {
+                missing.push((kind.clone(), change.take - bin.amount));
+            }
+        }
+        Ok(missing)
+    }
+
+    /// Make one batch, checking the current stock again. Failure changes nothing.
+    pub fn craft(&mut self, recipe: &impl Recipe<Kind = K>) -> Result<(), StockError<K>>
+    where
+        K: Clone,
+    {
+        self.convert(recipe.ingredients(), recipe.products())
+    }
+
     /// Turn inputs into outputs in this container. Repeated entries add up.
     /// All inputs must be present before any output is made. Space freed
     /// by the inputs can hold outputs of the same kind.
@@ -200,6 +274,38 @@ impl<K: Ord> Stockpile<K> {
         let changes = self.prepare(inputs, outputs)?;
         self.apply(changes);
         Ok(())
+    }
+
+    /// Check both sides, including storage limits, without moving any supplies.
+    pub fn can_trade(&self, other: &Self, offer: &impl TradeOffer<Kind = K>) -> bool
+    where
+        K: Clone,
+    {
+        self.prepare_exchange(other, offer.give(), offer.receive()).is_ok()
+    }
+
+    /// List shortages on both sides, combining repeated entries. This checks
+    /// payments only. Use [`Self::can_trade`] to check receiving space too.
+    pub fn missing_for_trade(
+        &self,
+        other: &Self,
+        offer: &impl TradeOffer<Kind = K>,
+    ) -> Result<TradeShortages<K>, ExchangeError<K>>
+    where
+        K: Clone,
+    {
+        Ok(TradeShortages {
+            caller: self.shortages(offer.give()).map_err(ExchangeError::Caller)?,
+            other: other.shortages(offer.receive()).map_err(ExchangeError::Other)?,
+        })
+    }
+
+    /// Recheck the offer and exchange supplies atomically.
+    pub fn trade(&mut self, other: &mut Self, offer: &impl TradeOffer<Kind = K>) -> Result<(), ExchangeError<K>>
+    where
+        K: Clone,
+    {
+        self.exchange(other, offer.give(), offer.receive())
     }
 
     /// Trade the supplies in `give` for those in `receive` with another stockpile.
@@ -229,19 +335,28 @@ impl<K: Ord> Stockpile<K> {
     where
         K: Clone,
     {
-        let mine = self.prepare(give, receive).map_err(ExchangeError::Caller)?;
-        let theirs = other.prepare(receive, give).map_err(ExchangeError::Other)?;
+        let (mine, theirs) = self.prepare_exchange(other, give, receive)?;
         self.apply(mine);
         other.apply(theirs);
         Ok(())
     }
 
-    // Borrow the recipe's keys so a trade only needs space for the kinds involved.
-    fn prepare<'a>(
+    fn prepare_exchange<'a>(
         &self,
-        inputs: &'a [(K, u64)],
-        outputs: &'a [(K, u64)],
-    ) -> Result<BTreeMap<&'a K, Change>, StockError<K>>
+        other: &Self,
+        give: &'a [(K, u64)],
+        receive: &'a [(K, u64)],
+    ) -> Result<(Changes<'a, K>, Changes<'a, K>), ExchangeError<K>>
+    where
+        K: Clone,
+    {
+        let mine = self.prepare(give, receive).map_err(ExchangeError::Caller)?;
+        let theirs = other.prepare(receive, give).map_err(ExchangeError::Other)?;
+        Ok((mine, theirs))
+    }
+
+    // Borrow the recipe's keys so a trade only needs space for the kinds involved.
+    fn totals<'a>(inputs: &'a [(K, u64)], outputs: &'a [(K, u64)]) -> Result<Changes<'a, K>, StockError<K>>
     where
         K: Clone,
     {
@@ -254,7 +369,14 @@ impl<K: Ord> Stockpile<K> {
             let add = &mut changes.entry(kind).or_default().add;
             *add = add.checked_add(*units).ok_or_else(|| StockError::Overflow(kind.clone()))?;
         }
+        Ok(changes)
+    }
 
+    fn prepare<'a>(&self, inputs: &'a [(K, u64)], outputs: &'a [(K, u64)]) -> Result<Changes<'a, K>, StockError<K>>
+    where
+        K: Clone,
+    {
+        let mut changes = Self::totals(inputs, outputs)?;
         for (&kind, change) in &mut changes {
             let bin = self.bins.get(kind).ok_or_else(|| StockError::Unsupported(kind.clone()))?;
             change.result = bin.after(kind.clone(), change.take, change.add)?;
@@ -286,6 +408,79 @@ impl Bin {
 mod tests {
     use super::*;
     use StockError::*;
+
+    struct Offer;
+    impl TradeOffer for Offer {
+        type Kind = &'static str;
+        fn give(&self) -> &[(Self::Kind, u64)] {
+            &[("ore", 1), ("ore", 2)]
+        }
+        fn receive(&self) -> &[(Self::Kind, u64)] {
+            &[("kit", 1)]
+        }
+    }
+
+    #[test]
+    fn preview_counts_both_shortages_and_a_stale_trade_never_takes_payment() {
+        let mut buyer = Stockpile::new([("ore", 3), ("kit", 1)]).unwrap();
+        let mut shop = buyer.clone();
+        buyer.add("ore", 1).unwrap();
+        assert_eq!(
+            buyer.missing_for_trade(&shop, &Offer),
+            Ok(TradeShortages { caller: vec![("ore", 2)], other: vec![("kit", 1)] })
+        );
+        assert!(!buyer.can_trade(&shop, &Offer));
+        buyer.add("ore", 2).unwrap();
+        shop.add("kit", 1).unwrap();
+        assert!(buyer.can_trade(&shop, &Offer));
+        shop.add("ore", 1).unwrap();
+        assert!(!buyer.can_trade(&shop, &Offer));
+        let before = (buyer.clone(), shop.clone());
+        assert_eq!(
+            buyer.trade(&mut shop, &Offer),
+            Err(ExchangeError::Other(NoRoom { kind: "ore", needed: 3, room: 2 }))
+        );
+        assert_eq!((&buyer, &shop), (&before.0, &before.1));
+        shop.take("ore", 1).unwrap();
+        buyer.trade(&mut shop, &Offer).unwrap();
+        assert_eq!((buyer.amount("ore"), buyer.amount("kit")), (0, 1));
+        assert_eq!((shop.amount("ore"), shop.amount("kit")), (3, 0));
+    }
+
+    struct Kit;
+
+    impl Recipe for Kit {
+        type Kind = &'static str;
+
+        fn ingredients(&self) -> &[(Self::Kind, u64)] {
+            &[("ore", 1), ("fuel", 2), ("ore", 2)]
+        }
+
+        fn products(&self) -> &[(Self::Kind, u64)] {
+            &[("kit", 1)]
+        }
+    }
+
+    #[test]
+    fn a_recipe_totals_shortages_and_checks_product_space_again_when_crafting() {
+        let mut stock = Stockpile::new([("ore", 3), ("fuel", 2), ("kit", 1)]).unwrap();
+        stock.add("ore", 1).unwrap();
+        assert_eq!(stock.missing(&Kit), Ok(vec![("fuel", 2), ("ore", 2)]));
+        assert!(!stock.can_craft(&Kit));
+        stock.add("ore", 2).unwrap();
+        stock.add("fuel", 2).unwrap();
+        assert!(stock.can_craft(&Kit));
+        stock.add("kit", 1).unwrap();
+        let before = stock.clone();
+        assert_eq!(stock.missing(&Kit), Ok(vec![]));
+        assert!(!stock.can_craft(&Kit));
+        assert_eq!(stock.craft(&Kit), Err(NoRoom { kind: "kit", needed: 1, room: 0 }));
+        assert_eq!(stock, before);
+        stock.take("kit", 1).unwrap();
+        stock.craft(&Kit).unwrap();
+        assert_eq!((stock.amount("ore"), stock.amount("fuel"), stock.amount("kit")), (0, 0, 1));
+        assert_eq!(tank(2).missing(&Kit), Err(Unsupported("ore")));
+    }
 
     #[test]
     fn unlisted_kinds_and_zero_limits_are_distinct() {

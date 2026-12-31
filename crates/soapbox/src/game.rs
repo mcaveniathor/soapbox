@@ -301,6 +301,10 @@ impl Game {
             unlocks: self.unlocks,
             menus: true,
         });
+        #[cfg(all(feature = "interactions", feature = "controls"))]
+        app.add_plugins(crate::interactions::plugin);
+        #[cfg(feature = "save-games")]
+        app.add_plugins(crate::save_games::plugin);
         #[cfg(feature = "items")]
         app.add_plugins(crate::items::plugin);
         add_physics(&mut app, true);
@@ -394,6 +398,8 @@ impl Game {
             menus: false,
         });
         let _ = (dedicated, ctrl_c);
+        #[cfg(feature = "save-games")]
+        app.add_plugins(crate::save_games::plugin);
         #[cfg(feature = "items")]
         app.add_plugins(crate::items::plugin);
         add_physics(&mut app, !dedicated);

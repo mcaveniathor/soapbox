@@ -47,6 +47,10 @@ steam = ["dep:steamworks", "dep:libc", "lightyear?/steam"]
 # Players, shared game state, messages, hosting and joining, and prediction of
 # the player's own movement.
 multiplayer = ["dep:lightyear", "dep:serde", "bevy/serialize", "bevy/bevy_curve"]
+# Choose nearby actions and show what a player can do.
+interactions = []
+# Versioned game checkpoints and optional automatic saves in local files.
+save-games = ["dep:serde", "dep:serde_json", "serde_json/raw_value", "dep:tempfile", "dep:thiserror"]
 # Things that people pick up, carry, hand over and put down.
 items = ["multiplayer"]
 # Supplies that games store, move, use up and turn into other supplies.
@@ -129,6 +133,8 @@ bevy_enhanced_input = { version = "0.27.2", optional = true, default-features = 
 bevy_framegen = { version = "0.2", optional = true, default-features = false, features = ["fsr"] }
 ehttp = { version = "0.8", optional = true }
 ed25519-dalek = { version = "3", optional = true }
+tempfile = { version = "3", optional = true }
+thiserror = { version = "2", optional = true }
 serde_json = { version = "1", optional = true }
 serde = { version = "1", optional = true, features = ["derive"] }
 steamworks = { version = "0.13.1", optional = true, features = ["raw-bindings"] }

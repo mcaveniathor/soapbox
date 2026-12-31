@@ -99,6 +99,13 @@ pub(super) fn open(world: &mut World, on: HostOn) -> Result<Entity, Refusal> {
         }
         #[cfg(udp)]
         HostOn::Port(port) => {
+            // Returning to the menu can take fewer frames than closing the old
+            // socket. It has already sent its goodbye in PostUpdate.
+            use lightyear::prelude::server::ServerUdpIo;
+            let mut closing = world.query_filtered::<(Entity, &LocalAddr), (With<Closing>, With<ServerUdpIo>)>();
+            if let Some((old, _)) = closing.iter(world).find(|(_, addr)| addr.0.port() == port) {
+                world.despawn(old);
+            }
             // Find out now whether it's free. Lightyear only logs it.
             let address = SocketAddr::new(Ipv4Addr::UNSPECIFIED.into(), port);
             if let Err(e) = std::net::UdpSocket::bind(address) {
@@ -106,7 +113,7 @@ pub(super) fn open(world: &mut World, on: HostOn) -> Result<Entity, Refusal> {
                 return Err(Refusal::Other(format!("Can't use port {port}: {e}.")));
             }
             let netcode = netcode_server(world);
-            world.entity_mut(server).insert((netcode, LocalAddr(address), lightyear::prelude::server::ServerUdpIo));
+            world.entity_mut(server).insert((netcode, LocalAddr(address), ServerUdpIo));
         }
         #[cfg(all(feature = "web", feature = "dedicated-server"))]
         HostOn::Web(port) => {

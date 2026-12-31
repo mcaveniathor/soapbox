@@ -123,6 +123,32 @@ pub struct Speaking;
 #[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
 pub struct VoiceGroup(pub u32);
 
+/// Keep every [`Player`]'s [`VoiceGroup`] in sync with their team component.
+/// Players without a team return to the ungrouped channel. This system owns
+/// all player voice groups. Map each team to a distinct `u32`.
+///
+/// Run on the copy in charge after assigning teams, before voice is forwarded
+/// in `Update`, for example in `FixedUpdate` with `.run_if(in_charge)`.
+pub fn sync_team_voice<T>(
+    players: Query<(Entity, Option<&T>, Option<&VoiceGroup>), With<Player>>,
+    mut commands: Commands,
+) where
+    T: Component + crate::gameplay::TeamMember,
+    T::Team: Into<u32>,
+{
+    for (entity, member, current) in &players {
+        let group = member.map(|member| VoiceGroup(member.team().into()));
+        if group == current.copied() {
+            continue;
+        }
+        if let Some(group) = group {
+            commands.entity(entity).insert(group);
+        } else {
+            commands.entity(entity).remove::<VoiceGroup>();
+        }
+    }
+}
+
 /// The players someone talks with, on the copy in charge.
 #[derive(Component, Message, Serialize, Deserialize, Clone, Default, PartialEq, Eq, Debug)]
 struct Agreed {

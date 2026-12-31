@@ -43,7 +43,7 @@ use bevy::prelude::*;
 use lightyear::prelude::AppComponentExt;
 use serde::{Deserialize, Serialize};
 
-use crate::multiplayer::in_charge;
+use crate::multiplayer::{Session, in_charge};
 
 /// The place for what someone has in their hands.
 pub const HANDS: usize = 0;
@@ -113,6 +113,30 @@ impl Items<'_, '_> {
             let held = item.held.filter(|held| held.by == by)?;
             Some((held.place, entity))
         })
+    }
+
+    /// Put an unheld item directly into a compatible, empty carrier place.
+    /// Pass the game's equipment description for this entity. Bulky items
+    /// still require [`HANDS`]. This never moves another item out of the way.
+    pub fn equip(
+        &mut self,
+        by: usize,
+        place: usize,
+        item: Entity,
+        gear: &impl crate::gameplay::Equippable<Slot = usize>,
+    ) -> bool {
+        if !gear.compatible_with(&place)
+            || !self.carrier(by).is_some_and(|carrier| place < carrier.places)
+            || self.at(by, place).is_some()
+        {
+            return false;
+        }
+        let Ok((_, mut object)) = self.items.get_mut(item) else { return false };
+        if object.held.is_some() || (object.bulky && place != HANDS) {
+            return false;
+        }
+        object.held = Some(Held { by, place });
+        true
     }
 
     /// Takes something that nobody has. What is in their hands goes to a free
@@ -193,7 +217,17 @@ impl Items<'_, '_> {
 
 pub(crate) fn plugin(app: &mut App) {
     app.component::<Item>().replicate();
+    app.add_observer(release_on_removal);
     app.add_systems(FixedPreUpdate, let_go.run_if(in_charge));
+}
+
+// Another player can take the same slot before the next fixed tick.
+fn release_on_removal(gone: On<Remove<Carrier>>, session: Res<Session>, mut items: Items) {
+    if session.in_charge()
+        && let Ok(carrier) = items.carriers.get(gone.entity)
+    {
+        items.drop_all(carrier.number);
+    }
 }
 
 /// Whoever is gone holds nothing, also not what was only just made for them.
