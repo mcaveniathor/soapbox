@@ -220,6 +220,32 @@ others see it when it happens on their screen. `Feel` also has `flash`, and
 flashes and the rumbling down in the settings. The looks in
 `examples/arena/src/look.rs` have more.
 
+## Supplies
+
+Enable `resources` to give a tank, a station or a team a `Stockpile`. Each
+kind of supply has its own limit. A workshop can turn scrap and fuel into a
+repair kit in one step. If the shelf is full, the generator can still burn
+the fuel on the same tick.
+
+```rust
+use soapbox::prelude::*;
+use Supply::*;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Supply { Scrap, Fuel, Kit }
+
+let mut station = Stockpile::new([(Scrap, 12), (Fuel, 4), (Kit, 2)]).unwrap();
+station.add(Scrap, 3).unwrap();
+station.add(Fuel, 1).unwrap();
+station.convert(&[(Scrap, 3), (Fuel, 1)], &[(Kit, 1)]).unwrap();
+assert_eq!(station.amount(Kit), 1);
+```
+
+Use `transfer` to move supplies between containers. With `items`, put a
+stockpile on a fuel can so its contents go with it when it changes hands.
+See [resource management](docs/resources.md) for handling shortages, shared
+stock and online play.
+
 ## Test the rules
 
 With the feature `playtest`, a test plays the game without a window, tick by
@@ -362,6 +388,7 @@ everything that can do is still available.
 | `steam` | | Steam, its overlay and controller pictures |
 | `multiplayer` | | Hosting, joining, players, shared state, prediction, a lobby |
 | `items` | | Things that people pick up, carry, hand over and put down |
+| `resources` | | Store, transfer and convert supplies |
 | `direct-connect` | | Join by address, without Steam |
 | `voice-chat` | | Players talk to each other. Talking needs `steam` |
 | `physics-2d`, `physics-3d` | | Avian physics that also works online, fair shots and projectiles |

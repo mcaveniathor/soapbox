@@ -49,6 +49,7 @@
 //! | `steam` | Steam, its overlay and controller pictures ([`steam`]) |
 //! | `multiplayer` | Hosting, joining, players, shared state, prediction, a lobby ([`multiplayer`]) |
 //! | `items` | Things that people pick up, carry, hand over and put down ([`items`]) |
+//! | `resources` | Store, transfer and convert supplies ([`resources`]) |
 //! | `direct-connect` | Join by address, without Steam |
 //! | `voice-chat` | Players talk to each other. Talking needs `steam`, hearing needs `audio` ([`multiplayer::Voice`]) |
 //! | `physics-2d`, `physics-3d` | Avian physics that also works online, fair shots and projectiles ([`physics`]) |
@@ -83,6 +84,8 @@ pub mod multiplayer;
 pub mod physics;
 #[cfg(feature = "playtest")]
 pub mod playtest;
+#[cfg(feature = "resources")]
+pub mod resources;
 pub mod rng;
 #[cfg(any(feature = "2d", feature = "3d"))]
 pub mod scene;
@@ -102,6 +105,8 @@ pub use screen::{PlayCommands, Screen};
 /// Everything a game usually needs, including Bevy's own prelude.
 pub mod prelude {
     pub use crate::cues::{AppCueExt, Cue, CueCommands};
+    #[cfg(feature = "resources")]
+    pub use crate::resources::{StockError, Stockpile};
     pub use crate::rng::{Rng, Seed};
     pub use crate::{Game, GameInfo, PlayCommands, Screen};
     #[doc(no_inline)]

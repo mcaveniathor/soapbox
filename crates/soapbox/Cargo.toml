@@ -49,6 +49,8 @@ steam = ["dep:steamworks", "dep:libc", "lightyear?/steam"]
 multiplayer = ["dep:lightyear", "dep:serde", "bevy/serialize", "bevy/bevy_curve"]
 # Things that people pick up, carry, hand over and put down.
 items = ["multiplayer"]
+# Supplies that games store, move, use up and turn into other supplies.
+resources = []
 # Avian physics, also predicted and judged fairly online.
 physics-2d = ["dep:avian2d", "lightyear?/avian2d"]
 physics-3d = ["dep:avian3d", "lightyear?/avian3d"]

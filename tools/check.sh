@@ -31,7 +31,7 @@ if [[ "${1:-}" != quick ]]; then
     lint -p soapbox --no-default-features
     for features in \
         client controls graphics 2d 3d ray-tracing upscaling audio feel steam default-font dev-tools playtest \
-        multiplayer items direct-connect server-list voice-chat physics-2d physics-3d \
+        multiplayer items resources direct-connect server-list voice-chat physics-2d physics-3d \
         dedicated-server service service-host \
         feel,2d feel,3d,audio client,steam client,multiplayer client,steam,multiplayer \
         client,service,direct-connect client,audio,steam,voice-chat \
@@ -54,6 +54,10 @@ cargo test -p soapbox --no-default-features --features direct-connect,physics-3d
 cargo test -p soapbox --no-default-features --features playtest --test playtest
 cargo test -p soapbox --no-default-features --features playtest,multiplayer,physics-2d --test playtest
 cargo test -p soapbox --no-default-features --features playtest,items --test items
+cargo test -p soapbox --no-default-features --features resources --lib resources
+cargo test -p soapbox --no-default-features --features playtest,resources --test resources
+cargo test -p soapbox --no-default-features --features playtest,resources,items --test resources
+cargo test -p soapbox --no-default-features --features playtest,resources,items,direct-connect --test resources
 # These tests need physics in two dimensions only.
 cargo test -p soapbox --no-default-features --features playtest,direct-connect,physics-2d --test nearby --test shots --test projectiles
 # Projectiles also work without multiplayer.
