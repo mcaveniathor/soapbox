@@ -10,7 +10,7 @@ use bevy::prelude::*;
 use bevy::render::view::{ColorGrading, ColorGradingGlobal, Msaa};
 
 #[cfg(feature = "3d")]
-pub(super) use three_d::{follow_focus, lights};
+pub(super) use three_d::{follow_focus, lamps, lights};
 
 use super::{AntiAliasing, BloomLevel, GraphicsSettings, MainCamera};
 #[cfg(feature = "3d")]
@@ -94,8 +94,8 @@ mod three_d {
     use bevy::anti_alias::taa::TemporalAntiAliasing;
     use bevy::core_pipeline::prepass::{DepthPrepass, MotionVectorPrepass, NormalPrepass};
     use bevy::light::{
-        CascadeShadowConfigBuilder, DirectionalLightShadowMap, FogVolume, ShadowFilteringMethod, VolumetricFog,
-        VolumetricLight,
+        CascadeShadowConfigBuilder, DirectionalLightShadowMap, FogVolume, PointLightShadowMap, ShadowFilteringMethod,
+        VolumetricFog, VolumetricLight,
     };
     use bevy::pbr::{ContactShadows, ScreenSpaceAmbientOcclusion, ScreenSpaceAmbientOcclusionQualityLevel as Ssao};
     use bevy::post_process::dof::{DepthOfField, DepthOfFieldMode};
@@ -104,7 +104,7 @@ mod three_d {
     use bevy::render::camera::{MipBias, TemporalJitter};
 
     use super::super::{AntiAliasing, DofMode, GraphicsSettings, Level};
-    use crate::scene::{FocusDistance, KeyLight, SceneLook};
+    use crate::scene::{FocusDistance, KeyLight, Lamp, MainCamera, SceneLook};
 
     pub fn camera(e: &mut EntityCommands, s: &GraphicsSettings, look: &SceneLook, focus: Option<&FocusDistance>) {
         let taa = s.anti_aliasing_active(true) == AntiAliasing::Taa;
@@ -283,6 +283,89 @@ mod three_d {
         }
     }
 
+    /// How many lamps cast shadows at once, and the size of a point light's shadow maps.
+    /// One without a shadow shines through walls, so `High` has enough for what is
+    /// around someone in the middle of a ship with its doors open.
+    fn lamp_shadows(level: Level) -> (usize, usize) {
+        match level {
+            Level::Off => (0, 256),
+            Level::Low => (2, 256),
+            Level::Medium => (4, 512),
+            Level::High => (12, 1024),
+            Level::Ultra => (16, 2048),
+        }
+    }
+
+    /// One that casts shadows already counts as this much closer, or two that
+    /// are as far away would take turns.
+    const KEEP: f32 = 0.85;
+
+    /// Shadows and light shafts of the closest lamps.
+    pub fn lamps(
+        settings: Res<GraphicsSettings>,
+        cameras: Query<&GlobalTransform, With<MainCamera>>,
+        mut lamps: Query<
+            (
+                Entity,
+                &GlobalTransform,
+                Option<&mut PointLight>,
+                Option<&mut SpotLight>,
+                Has<VolumetricLight>,
+                &InheritedVisibility,
+            ),
+            With<Lamp>,
+        >,
+        mut shadow_map: ResMut<PointLightShadowMap>,
+        mut order: Local<Vec<(f32, Entity)>>,
+        mut commands: Commands,
+    ) {
+        let s = &*settings;
+        let (most, size) = lamp_shadows(s.shadows);
+        let most = if s.shadow_maps_active() { most } else { 0 };
+        if shadow_map.size != size {
+            shadow_map.size = size;
+        }
+        order.clear();
+        for (entity, at, point, spot, _, visible) in &lamps {
+            let (intensity, range, casts) = match (point, spot) {
+                (Some(l), _) => (l.intensity, l.range, l.shadow_maps_enabled),
+                (_, Some(l)) => (l.intensity, l.range, l.shadow_maps_enabled),
+                _ => continue,
+            };
+            // What is off needs no shadows.
+            if intensity <= 0.0 || range <= 0.0 || !visible.get() {
+                continue;
+            }
+            let distance = |camera: &GlobalTransform| camera.translation().distance(at.translation());
+            let distance = cameras.iter().map(distance).fold(f32::INFINITY, f32::min) / range;
+            order.push((if casts { distance * KEEP } else { distance }, entity));
+        }
+        order.sort_by(|a, b| a.0.total_cmp(&b.0));
+        order.truncate(most);
+        for (entity, _, point, spot, shafts, _) in &mut lamps {
+            let casts = order.iter().any(|(_, e)| *e == entity);
+            let contact = casts && s.contact_shadows_active();
+            if let Some(mut light) = point
+                && (light.shadow_maps_enabled, light.contact_shadows_enabled) != (casts, contact)
+            {
+                (light.shadow_maps_enabled, light.contact_shadows_enabled) = (casts, contact);
+            }
+            if let Some(mut light) = spot
+                && (light.shadow_maps_enabled, light.contact_shadows_enabled) != (casts, contact)
+            {
+                (light.shadow_maps_enabled, light.contact_shadows_enabled) = (casts, contact);
+            }
+            // Without shadows there is nothing to make shafts of.
+            if shafts != (casts && s.light_shafts) {
+                if shafts {
+                    commands.entity(entity).remove::<VolumetricLight>();
+                } else {
+                    commands.entity(entity).insert(VolumetricLight);
+                }
+            }
+        }
+    }
+
     pub fn follow_focus(mut cameras: Query<(&FocusDistance, &mut DepthOfField)>) {
         for (focus, mut blur) in &mut cameras {
             if (blur.focal_distance - focus.0).abs() > 0.01 {
@@ -374,5 +457,43 @@ mod tests {
         let camera = app.world_mut().spawn((MainCamera, Camera2d)).id();
         app.update();
         assert!(app.world().entity(camera).contains::<Smaa>());
+    }
+
+    #[cfg(feature = "3d")]
+    #[test]
+    fn only_the_closest_lamps_cast_shadows() {
+        use super::super::Level;
+        use crate::scene::Lamp;
+        use bevy::light::{PointLightShadowMap, VolumetricLight};
+
+        let mut app = App::new();
+        app.insert_resource(GraphicsSettings { shadows: Level::Low, light_shafts: true, ..default() })
+            .init_resource::<PointLightShadowMap>()
+            .add_systems(PostUpdate, three_d::lamps);
+        let at = |x: f32| (Transform::from_xyz(x, 0.0, 0.0), GlobalTransform::from_xyz(x, 0.0, 0.0));
+        let camera = app.world_mut().spawn((MainCamera, at(0.0))).id();
+        let lamps = [1.0, 2.0, 3.0, 4.0].map(|x| {
+            let light = PointLight { range: 10.0, ..default() };
+            app.world_mut().spawn((Lamp, light, at(x), InheritedVisibility::VISIBLE)).id()
+        });
+        // Off, so it doesn't count although it is closest.
+        let off = PointLight { intensity: 0.0, ..default() };
+        app.world_mut().spawn((Lamp, off, at(0.0), InheritedVisibility::VISIBLE));
+        let casting = |app: &App| {
+            lamps.map(|lamp| {
+                let lamp = app.world().entity(lamp);
+                let casts = lamp.get::<PointLight>().unwrap().shadow_maps_enabled;
+                assert_eq!(casts, lamp.contains::<VolumetricLight>());
+                casts
+            })
+        };
+        app.update();
+        assert_eq!(casting(&app), [true, true, false, false]);
+        app.world_mut().entity_mut(camera).insert(GlobalTransform::from_xyz(5.0, 0.0, 0.0));
+        app.update();
+        assert_eq!(casting(&app), [false, false, true, true]);
+        app.world_mut().resource_mut::<GraphicsSettings>().shadows = Level::Off;
+        app.update();
+        assert_eq!(casting(&app), [false; 4]);
     }
 }

@@ -39,7 +39,7 @@ fn four_bots_fight() {
     let mut agreed = [false; 4];
     for _ in 0..10 {
         online.run(0.1);
-        let all: Vec<_> = online.copies().iter_mut().map(state).collect();
+        let all: Vec<_> = online.iter_mut().map(state).collect();
         for (i, agreed) in agreed.iter_mut().enumerate() {
             *agreed |= all.iter().all(|seen| seen[i].1.distance(all[0][i].1) < 60.0);
         }

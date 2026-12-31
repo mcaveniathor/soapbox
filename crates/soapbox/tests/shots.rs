@@ -3,9 +3,8 @@
 
 use std::time::Duration;
 
-use bevy::ecs::entity::MapEntities;
 use serde::{Deserialize, Serialize};
-use soapbox::multiplayer::{BadNetwork, MultiplayerSettings, WriteInput};
+use soapbox::multiplayer::{BadNetwork, MultiplayerSettings};
 use soapbox::playtest::{OnlinePlaytest, Playtest};
 use soapbox::prelude::*;
 
@@ -17,12 +16,8 @@ struct Runner;
 struct Gun;
 
 /// Fire at this height, or not at all.
-#[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default)]
+#[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default, MapEntities)]
 struct Aim(Option<f32>);
-
-impl MapEntities for Aim {
-    fn map_entities<M: EntityMapper>(&mut self, _: &mut M) {}
-}
 
 /// What each copy thinks the shots did, and what the copy in charge would
 /// have thought without making up for the delay.
@@ -94,7 +89,7 @@ fn copy(shoots: bool) -> Playtest {
     let mut copy = Playtest::new(Game::new("shots", "Shots", "1"), |app| {
         rules(app);
         if shoots {
-            app.add_systems(FixedPreUpdate, aim.in_set(WriteInput));
+            app.add_input_systems(aim);
         }
     });
     copy.world_mut().resource_mut::<MultiplayerSettings>().bad_network =

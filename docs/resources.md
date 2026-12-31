@@ -48,8 +48,8 @@ over the whole can and the second when they keep it.
 
 ## Using a stockpile
 
-Enable `resources` on the `soapbox` dependency. It works without a window or
-networking. The component has no systems to install.
+Enable `resources` on the `soapbox` dependency. It works without a window,
+networking or `items`. The component has no systems to install.
 
 The game supplies a key type that implements `Ord`. Recipes and trades also need `Clone`.
 A small enum works for a fixed list of supplies. A game that loads
@@ -144,7 +144,7 @@ quantities and priority without replaying old cues. See the
 [multiplayer example](../crates/soapbox/src/multiplayer/mod.rs) for setup.
 
 **Lifetime.** Stock belongs to its container. A dropped can keeps its fuel.
-Use `commands.spawn((station, DespawnOnExit(Screen::Playing)))` for a station that starts fresh each match.
+Use `commands.spawn_playing(station)` for a station that starts fresh each match.
 If supplies should survive a player's departure, store them on the team or
 move them before removing the player. The library should never infer an
 owner from a reused player slot.
@@ -152,7 +152,7 @@ owner from a reused player slot.
 ## Try the station rules
 
 The [playtests](../crates/soapbox/tests/resources.rs) run the three cases
-above. With `items` they also check a handoff and a drop. With `direct-connect`,
+above. With `items` they also check a handoff and a drop. With `direct-connect`
 a guest requests a transfer and a third player joins after it completes.
 
 ```sh

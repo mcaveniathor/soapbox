@@ -10,7 +10,7 @@ struct Ball(f32);
 /// A ball that falls 2 metres a second, from a random height.
 fn falling(app: &mut App) {
     app.add_systems(OnEnter(Screen::Playing), |seed: Res<Seed>, mut commands: Commands| {
-        commands.spawn(Ball(Rng::new(seed.0).range_f32(5.0, 10.0)));
+        commands.spawn_playing(Ball(Rng::new(seed.0).range_f32(5.0, 10.0)));
     });
     app.add_systems(FixedUpdate, |time: Res<Time>, mut balls: Query<&mut Ball>| {
         for mut ball in &mut balls {
@@ -116,22 +116,17 @@ mod physics {
 
     #[cfg(feature = "multiplayer")]
     mod online {
-        use bevy::ecs::entity::MapEntities;
         use serde::{Deserialize, Serialize};
 
         use super::*;
 
-        #[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default)]
+        #[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default, MapEntities)]
         pub struct Steer(pub f32);
-
-        impl MapEntities for Steer {
-            fn map_entities<M: EntityMapper>(&mut self, _: &mut M) {}
-        }
 
         pub fn rules(app: &mut App) {
             app.add_player_input::<Steer>();
             app.add_observer(|enters: On<PlayerEnters>, mut commands: Commands| {
-                commands.spawn((Pusher, RigidBody::Dynamic, ball(), Position(at(0.0, 0.0)), enters.player.owns()));
+                commands.spawn_for_player(&enters.player, (Pusher, RigidBody::Dynamic, ball(), Position(at(0.0, 0.0))));
             });
             app.add_systems(
                 FixedUpdate,

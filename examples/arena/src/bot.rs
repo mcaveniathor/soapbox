@@ -7,7 +7,7 @@ use crate::rules::{Fighter, SHOT_SPEED, Steer};
 
 /// Let the computer play for this copy's player.
 pub fn plugin(app: &mut App) {
-    app.add_systems(FixedPreUpdate, play.in_set(WriteInput));
+    app.add_input_systems(play);
 }
 
 fn play(

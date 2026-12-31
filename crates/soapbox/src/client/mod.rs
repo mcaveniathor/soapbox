@@ -25,7 +25,9 @@ use bevy::prelude::*;
 pub use controls::{Control, ControlSettings, Controls};
 pub use input::{ActiveDevice, PadNav, PadStyle, on_steam_deck};
 pub use live::{Line, LivePage};
-pub use menu::{Menu, MenuAction, MenuItem, MenuItems, PauseMode, UiSound, menu_closed, paused};
+pub use menu::{Menu, MenuAction, MenuCommands, MenuItem, MenuItems, PauseMode, UiSound, menu_closed, paused};
+#[cfg(feature = "controls")]
+pub use prompts::KeyNames;
 pub use prompts::{ButtonArt, Prompt, hint, keycap};
 pub use settings::{Row, Settings, SettingsPage, Tab};
 pub use theme::{
@@ -39,7 +41,8 @@ pub(crate) use window::primary_window;
 /// What a game adds to the library's menus.
 pub trait AppClientExt {
     /// Add rows to a tab of the settings page. Tabs appear in the order they
-    /// are first used, after the library's own.
+    /// are first used, after the library's own. Rows can be an array, a vector
+    /// or an iterator and appear in the order given.
     ///
     /// ```no_run
     /// use soapbox::prelude::*;

@@ -21,11 +21,8 @@
 //! struct Ship;
 //! #[derive(Component, Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
 //! struct Place(Vec2);
-//! #[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default)]
+//! #[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default, MapEntities)]
 //! struct Steer(Vec2);
-//! # impl bevy::ecs::entity::MapEntities for Steer {
-//! #     fn map_entities<M: EntityMapper>(&mut self, _: &mut M) {}
-//! # }
 //!
 //! fn rules(app: &mut App) {
 //!     // What is sent, which has to be the same in every copy of the game.
@@ -36,7 +33,7 @@
 //!
 //! // Only happens on the copy in charge, which sends the ship to the others.
 //! fn give_ship(enters: On<PlayerEnters>, mut commands: Commands) {
-//!     commands.spawn((Ship, Place::default(), enters.player.owns(), DespawnOnExit(Screen::Playing)));
+//!     commands.spawn_for_player(&enters.player, (Ship, Place::default()));
 //! }
 //!
 //! // Runs where the rules run, and early for your own ship.
@@ -71,6 +68,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use bevy::ecs::error::{BevyError, ErrorContext};
+use bevy::ecs::system::ScheduleSystem;
 use bevy::prelude::*;
 
 /// The networking library this is built on.
@@ -83,7 +81,7 @@ use lightyear::prelude::*;
 
 pub use listing::{FindMatches, Listing, Listings, RunBy};
 #[cfg(feature = "client")]
-pub use menus::OnlineSettings;
+pub use menus::{AppLobbyExt, OnlineSettings};
 pub use messages::{AppMessageExt, FromPlayer, FromServer, MessageCommands, To};
 #[cfg(feature = "playtest")]
 pub(crate) use players::Entered;
@@ -102,6 +100,10 @@ pub use steam::InviteCommands;
 pub use transport::BadNetwork;
 #[cfg(all(feature = "service", feature = "dedicated-server"))]
 pub(crate) use transport::random_key;
+#[cfg(all(feature = "voice-chat", feature = "audio", feature = "3d"))]
+pub use voice::VoiceFrom;
+#[cfg(all(feature = "voice-chat", feature = "audio"))]
+pub(crate) use voice::play_voices;
 #[cfg(feature = "voice-chat")]
 pub use voice::{Speaking, TalkWith, Voice, VoiceGroup, VoiceSettings};
 #[cfg(feature = "service-host")]
@@ -229,15 +231,20 @@ pub trait AppMultiplayerExt {
     ///
     /// Everything a player [owns](Player::owns) gets an [`ActionState`] with
     /// their input. On the player's own copy it also has an [`InputMarker`]:
-    /// write the input there, in [`WriteInput`] of `FixedPreUpdate`.
+    /// write the input there with [`add_input_systems`](Self::add_input_systems).
     fn add_player_input<I: PlayerInput>(&mut self) -> &mut Self;
+
+    /// Write local input in [`WriteInput`] of `FixedPreUpdate`, before it is sent.
+    /// Register the input type on every copy, but add these systems only on
+    /// copies that supply input. Run conditions and chains work as in [`App::add_systems`].
+    fn add_input_systems<M>(&mut self, systems: impl IntoScheduleConfigs<ScheduleSystem, M>) -> &mut Self;
 }
 
 /// Where systems write the player's input, in `FixedPreUpdate`.
 pub use InputSystems::WriteClientInputs as WriteInput;
 
-/// What a type needs to be sent as input. `MapEntities` can be left empty
-/// unless the input holds an [`Entity`].
+/// What a type needs to be sent as input. Derive [`MapEntities`](derive@bevy::ecs::entity::MapEntities)
+/// and mark any fields that hold entity references with `#[entities]`.
 pub trait PlayerInput:
     serde::Serialize
     + serde::de::DeserializeOwned
@@ -277,6 +284,10 @@ impl<T> PlayerInput for T where
 }
 
 impl AppMultiplayerExt for App {
+    fn add_input_systems<M>(&mut self, systems: impl IntoScheduleConfigs<ScheduleSystem, M>) -> &mut Self {
+        self.add_systems(FixedPreUpdate, systems.in_set(WriteInput))
+    }
+
     fn add_player_input<I: PlayerInput>(&mut self) -> &mut Self {
         // The copy in charge needs to know how far behind each player sees the others, to judge their shots.
         let config = input::InputConfig::<I> { lag_compensation: true, ..default() };
@@ -310,5 +321,28 @@ fn handle_error(error: BevyError, context: ErrorContext) {
         bevy::ecs::error::panic(error, context);
     } else {
         bevy::ecs::error::error(error, context);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn input_systems_run_in_order_before_input_is_sent() {
+        #[derive(Resource, Default)]
+        struct Input(String);
+
+        let mut app = App::new();
+        app.init_resource::<Input>()
+            .add_systems(FixedPreUpdate, (|mut input: ResMut<Input>| input.0.push('a')).before(WriteInput))
+            .add_input_systems(
+                (|mut input: ResMut<Input>| input.0.push('b'), |mut input: ResMut<Input>| input.0.push('c'))
+                    .chain()
+                    .run_if(resource_exists::<Input>),
+            )
+            .add_systems(FixedPreUpdate, (|mut input: ResMut<Input>| input.0.push('d')).after(WriteInput));
+        app.world_mut().run_schedule(FixedPreUpdate);
+        assert_eq!(app.world().resource::<Input>().0, "abcd");
     }
 }

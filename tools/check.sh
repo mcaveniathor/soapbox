@@ -48,15 +48,16 @@ lint -p soapbox --all-features
 cargo test -p soapbox --no-default-features
 cargo test -p soapbox --all-features
 cargo test -p soapbox --no-default-features --features physics-3d --test no_window
+# With physics in three dimensions only, as games have it.
+cargo test -p soapbox --no-default-features --features direct-connect,physics-3d --test jumps
 # Playing a game in a test, with as little as possible and with physics in two dimensions.
 cargo test -p soapbox --no-default-features --features playtest --test playtest
 cargo test -p soapbox --no-default-features --features playtest,multiplayer,physics-2d --test playtest
 cargo test -p soapbox --no-default-features --features playtest,items --test items
-# Stockpiles and trades, locally and with guests.
 cargo test -p soapbox --no-default-features --features resources --lib resources
 cargo test -p soapbox --no-default-features --features playtest,resources --test resources
 cargo test -p soapbox --no-default-features --features playtest,resources,items --test resources
-cargo test -p soapbox --no-default-features --features playtest,resources,direct-connect --test resources
+cargo test -p soapbox --no-default-features --features playtest,resources,items,direct-connect --test resources
 # These tests need physics in two dimensions only.
 cargo test -p soapbox --no-default-features --features playtest,direct-connect,physics-2d --test nearby --test shots --test projectiles
 # Projectiles also work without multiplayer.

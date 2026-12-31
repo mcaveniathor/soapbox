@@ -172,7 +172,7 @@ impl MenuItem {
     }
 
     /// A button that runs the game's own code. The menu stays open; change
-    /// the [`Screen`] or queue [`Menu::close`] to close it.
+    /// the [`Screen`] or call [`MenuCommands::close_pause_menu`] to close it.
     ///
     /// ```no_run
     /// # use soapbox::prelude::*;
@@ -180,7 +180,7 @@ impl MenuItem {
     /// # let mut app = App::new();
     /// app.add_pause_item(MenuItem::run("Restart", |commands| {
     ///     commands.run_system_cached(restart_level);
-    ///     commands.queue(soapbox::client::Menu::close);
+    ///     commands.close_pause_menu();
     /// }));
     /// ```
     pub fn run(label: &str, action: impl Fn(&mut Commands) + Send + Sync + 'static) -> Self {
@@ -310,6 +310,48 @@ impl Default for Menu {
     }
 }
 
+/// Open and close menus from systems and button actions.
+/// Use [`Menu`] directly when you have the world.
+pub trait MenuCommands {
+    /// Open a page on top of the current one. Pass a shared page to open it again later.
+    fn show_page(&mut self, page: impl Into<Arc<LivePage>>);
+    /// Show a message with a back button.
+    fn show_notice(&mut self, title: &str, text: impl Into<String>);
+    /// Go back one page as if the player pressed Back.
+    fn menu_back(&mut self);
+    /// Close the pause menu and its pages. Resume time if the menu stopped it.
+    fn close_pause_menu(&mut self);
+    /// Open the settings page at its first tab.
+    fn open_settings(&mut self);
+}
+
+impl MenuCommands for Commands<'_, '_> {
+    fn show_page(&mut self, page: impl Into<Arc<LivePage>>) {
+        let page = page.into();
+        self.queue(move |world: &mut World| Menu::show(world, page));
+    }
+
+    fn show_notice(&mut self, title: &str, text: impl Into<String>) {
+        self.show_page(notice(title, text.into()));
+    }
+
+    fn menu_back(&mut self) {
+        self.queue(Menu::back);
+    }
+
+    fn close_pause_menu(&mut self) {
+        self.queue(Menu::close);
+    }
+
+    fn open_settings(&mut self) {
+        self.queue(Menu::settings);
+    }
+}
+
+fn notice(title: &str, text: String) -> LivePage {
+    LivePage::new(title, move |_| vec![Line::text(&text)])
+}
+
 impl Menu {
     /// Whether any menu is showing.
     pub fn is_open(&self) -> bool {
@@ -321,22 +363,21 @@ impl Menu {
         matches!(self.stack.first(), Some((Open::Pause(..), _)))
     }
 
-    /// Close the pause menu and let time run. Queue it as a command.
+    /// Close the pause menu and let time run.
     pub fn close(world: &mut World) {
         if world.resource::<Menu>().is_paused() {
             close_all(world);
         }
     }
 
-    /// Open a page on top of whatever is open. Queue it as a command.
+    /// Open a page on top of whatever is open.
     pub fn show(world: &mut World, page: Arc<LivePage>) {
         world.resource_mut::<Menu>().open(Open::Live(page));
     }
 
-    /// Open a page that only says something. Queue it as a command.
+    /// Open a page that only says something.
     pub fn notice(world: &mut World, title: &str, text: impl Into<String>) {
-        let text = text.into();
-        Self::show(world, Arc::new(LivePage::new(title, move |_| vec![Line::text(&text)])));
+        Self::show(world, Arc::new(notice(title, text.into())));
     }
 
     /// Close this page and everything opened from it, if it is open.
@@ -350,12 +391,12 @@ impl Menu {
         }
     }
 
-    /// Close the page on top, as if the player had. Queue it as a command.
+    /// Close the page on top, as if the player had.
     pub fn back(world: &mut World) {
         back(world);
     }
 
-    /// Open the settings page. Queue it as a command.
+    /// Open the settings page.
     pub fn settings(world: &mut World) {
         run_action(world, MenuAction::Settings);
     }
@@ -919,6 +960,34 @@ mod tests {
         app.update();
         assert_eq!(screen(&app), Screen::Menu);
         assert!(app.world().resource::<Menu>().is_open() && !frozen(&app));
+    }
+
+    #[test]
+    fn menu_commands_keep_page_order_and_resume_play() {
+        let mut app = app();
+        start_playing(&mut app);
+        pad(&mut app, |p| p.start = true);
+        let world = app.world_mut();
+        let page = Arc::new(LivePage::new("Help", |_| vec![]));
+        let mut commands = world.commands();
+        commands.open_settings();
+        commands.show_page(page.clone());
+        commands.show_notice("Saved", "Changes applied");
+        world.flush();
+        let Some(Open::Live(notice)) = world.resource::<Menu>().page() else { panic!("missing notice") };
+        assert_eq!((notice.title)(world), "Saved");
+        assert_eq!((notice.lines)(world)[0].label, "Changes applied");
+        world.commands().menu_back();
+        world.flush();
+        assert!(matches!(world.resource::<Menu>().page(), Some(Open::Live(p)) if Arc::ptr_eq(p, &page)));
+        world.commands().menu_back();
+        world.flush();
+        assert!(matches!(world.resource::<Menu>().page(), Some(Open::Settings)));
+        assert!(world.resource::<Time<Virtual>>().is_paused());
+        world.commands().close_pause_menu();
+        world.flush();
+        assert!(!world.resource::<Menu>().is_open());
+        assert!(!frozen(&app));
     }
 
     #[test]

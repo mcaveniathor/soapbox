@@ -8,7 +8,7 @@ use {{crate_name}}::rules::Steer;
 pub fn plugin(app: &mut App) {
     app.add_controls::<InMatch>()
         .add_systems(Startup, choose_keys)
-        .add_systems(FixedPreUpdate, steer.in_set(WriteInput));
+        .add_input_systems(steer);
 }
 
 /// What the player can do in a match. Off while a menu is open.

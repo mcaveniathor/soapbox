@@ -62,7 +62,8 @@ impl Player {
 
 /// Triggered on the copy in charge for everyone who is in the match when it
 /// starts, and for whoever joins it later: give them something to play with.
-/// Whatever that is should also have `DespawnOnExit(Screen::Playing)`.
+/// [`spawn_for_player`](crate::PlayCommands::spawn_for_player) takes care of ownership
+/// and removes it when the match ends.
 #[derive(Event, Clone, Debug)]
 pub struct PlayerEnters {
     /// The entity with [`Player`].

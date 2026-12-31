@@ -126,7 +126,6 @@ fn what_is_in_the_air_goes_with_its_shooter() {
 mod online {
     use std::time::Duration;
 
-    use bevy::ecs::entity::MapEntities;
     use serde::{Deserialize, Serialize};
     use soapbox::multiplayer::{BadNetwork, MultiplayerSettings};
     use soapbox::playtest::OnlinePlaytest;
@@ -138,12 +137,8 @@ mod online {
     struct Runner;
 
     /// Fire at this height, or not at all.
-    #[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default)]
+    #[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default, MapEntities)]
     struct Aim(Option<f32>);
-
-    impl MapEntities for Aim {
-        fn map_entities<M: EntityMapper>(&mut self, _: &mut M) {}
-    }
 
     /// Shots this copy launched, also those that are played again after a correction.
     #[derive(Resource, Default)]
@@ -233,12 +228,43 @@ mod online {
             rules(app);
             watch(app);
             if shoots {
-                app.add_systems(FixedPreUpdate, aim.in_set(WriteInput));
+                app.add_input_systems(aim);
             }
         });
         copy.world_mut().resource_mut::<MultiplayerSettings>().bad_network =
             Some(BadNetwork { delay: Duration::from_millis(50), jitter: Duration::from_millis(3), loss: 0.01 });
         copy
+    }
+
+    /// The copy in charge says so when it is long past there on the screen.
+    #[test]
+    fn a_shooter_sees_the_end_that_only_the_host_knew_of() {
+        let mut copies = [copy(false), copy(false)];
+        for copy in &mut copies {
+            copy.world_mut().resource_mut::<MultiplayerSettings>().bad_network =
+                Some(BadNetwork { delay: Duration::from_millis(100), jitter: Duration::ZERO, loss: 0.0 });
+        }
+        let mut online = OnlinePlaytest::of(copies);
+        online.host();
+        online.join(1);
+        online.start();
+        online[0].world_mut().spawn((RigidBody::Static, Collider::rectangle(1.0, 200.0), Position::from_xy(5.5, 0.0)));
+        // Nothing else stops them on the shooter's copy.
+        let theirs = online[1].world_mut();
+        let mut bodies = theirs.query::<(Entity, &RigidBody)>();
+        let walls: Vec<_> =
+            bodies.iter(theirs).filter(|(_, b)| **b == RigidBody::Static).map(|(wall, _)| wall).collect();
+        for wall in walls {
+            theirs.despawn(wall);
+        }
+        online.run(2.0);
+        online[1].input(Aim(Some(0.0)));
+        online.run(0.1);
+        online[1].input(Aim(None));
+        online.run(1.5);
+        let seen = online[1].world().resource::<Seen>();
+        assert!(seen.drawn > 0 && seen.ends.len() == seen.drawn, "{} of {} end", seen.ends.len(), seen.drawn);
+        assert!(seen.ends.iter().all(|end| end.at.x < 5.1), "{:?}", seen.ends);
     }
 
     #[test]
@@ -270,7 +296,7 @@ mod online {
         assert!(on.len() >= 8, "only {} hits", on.len());
         assert!(off.len() <= 1, "{} hit and {} missed", on.len(), off.len());
         let launches = online[1].world().resource::<Launches>().0.len();
-        for (i, copy) in online.copies().iter_mut().enumerate() {
+        for (i, copy) in online.iter_mut().enumerate() {
             let seen = copy.world().resource::<Seen>();
             let met = seen.ends.iter().filter(|end| end.at.x < FAR + 1.0).count();
             println!("copy {i} drew {} of {launches}, saw {} end, {met} at the runner", seen.drawn, seen.ends.len());

@@ -10,7 +10,7 @@
 //!
 //! fn rules(app: &mut App) {
 //!     app.add_systems(OnEnter(Screen::Playing), |mut commands: Commands| {
-//!         commands.spawn(Ball(10.0));
+//!         commands.spawn_playing(Ball(10.0));
 //!     });
 //!     app.add_systems(FixedUpdate, |time: Res<Time>, mut balls: Query<&mut Ball>| {
 //!         for mut ball in &mut balls {
@@ -173,7 +173,7 @@ impl Playtest {
     #[cfg(feature = "multiplayer")]
     #[track_caller]
     pub fn input<I: crate::multiplayer::PlayerInput>(&mut self, input: I) {
-        use crate::multiplayer::WriteInput;
+        use crate::multiplayer::AppMultiplayerExt;
         use lightyear::prelude::input::native::{ActionState, InputMarker, InputPlugin};
 
         /// What the player keeps doing.
@@ -192,7 +192,7 @@ impl Playtest {
         let sent = self.app.is_plugin_added::<InputPlugin<I>>();
         assert!(sent, "the rules need `add_player_input::<{}>()`", type_name::<I>());
         if !self.world().contains_resource::<Held<I>>() {
-            self.app.add_systems(FixedPreUpdate, write::<I>.in_set(WriteInput));
+            self.app.add_input_systems(write::<I>);
         }
         self.world_mut().insert_resource(Held(input));
     }

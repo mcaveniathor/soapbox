@@ -5,7 +5,7 @@ use std::sync::{Arc, LazyLock};
 use bevy::prelude::*;
 
 use super::{Account, AccountCommands, RankedSearch, Service, Unlocks};
-use crate::client::{Line, LivePage, Menu};
+use crate::client::{Line, LivePage, Menu, MenuCommands};
 
 type Shared = LazyLock<Arc<LivePage>>;
 
@@ -72,7 +72,7 @@ static DELETE: Shared = LazyLock::new(|| {
             Line::text("This deletes your rank, unlocks and match history for good."),
             Line::button("Delete", |commands| {
                 commands.delete_account();
-                commands.queue(|world: &mut World| Menu::back(world));
+                commands.menu_back();
             })
             .at_bottom(),
         ]

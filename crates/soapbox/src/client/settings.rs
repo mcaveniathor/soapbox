@@ -564,6 +564,18 @@ mod tests {
     }
 
     #[test]
+    fn generated_rows_keep_their_order() {
+        use crate::client::AppClientExt;
+
+        let mut app = App::new();
+        let rows = ["First", "Second"].into_iter().map(|label| Row::toggle(label, |s: &mut Sample| &mut s.on));
+        app.init_resource::<Sample>().add_settings_rows(Tab::DISPLAY, rows);
+        let page = app.world().resource::<SettingsPage>();
+        let labels: Vec<_> = page.tabs[0].1.iter().map(|row| row.label()).collect();
+        assert_eq!(labels, ["First", "Second"]);
+    }
+
+    #[test]
     fn declared_rows_edit_only_their_own_fields_and_reset_to_the_declared_defaults() {
         settings! {
             #[settings_group(group = "game")]

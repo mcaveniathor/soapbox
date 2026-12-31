@@ -20,8 +20,8 @@ It is made with [Bevy](https://bevy.org) and [Soapbox](https://github.com/mcaven
 
 ## Dependencies
 
-Keep `soapbox` and `soapbox-build` on the same source and version.
-Check `Cargo.toml` for the selected Git branch or registry version. The helper writes a file list for the packaging scripts.
+This game uses the published `soapbox` library and `soapbox-build` helper. Keep
+their versions together. The helper writes a file list for the packaging scripts.
 {% if online %}The [server guide](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/docs/servers.md) covers hosting, service keys and ranked matches.
 {% endif %}
 ## Check a change
@@ -42,11 +42,11 @@ SOAPBOX_PRESS=3:pad:South SOAPBOX_SHOTS=$PWD/target/shots:2,5 SOAPBOX_EXIT=6 \
     cargo run --features dev-tools
 ```
 
-`3:pad:South` presses that gamepad button after 3 seconds, which picks "Play" in the menu. Keys (`4:Escape`), typing (`5:type:hello`) and clicks (`6:click:640:360`) work too, with commas between them. It needs a screen. With the published 0.3.0 crates, use `4:hold:W:1.5` to hold W for 1.5 seconds and `6:move:200:-50` to move the mouse right and up. The simulated gamepad supports button presses.
+`3:pad:South` presses that gamepad button after 3 seconds, which picks "Play" in the menu. Keys (`4:Escape`), typing (`5:type:hello`) and clicks (`6:click:640:360`) work too, with commas between them. It needs a screen. Use `4:hold:W:1.5` to hold W for 1.5 seconds and `6:move:200:-50` to move the mouse right and up. The simulated gamepad supports button presses.
 
 ## Rules
 
-- `Screen` is `Menu`, `Lobby` or `Playing`. Start the game in `OnEnter(Screen::Playing)`, and give what it spawns `DespawnOnExit(Screen::Playing)`. Add steps inside `Playing` with Bevy's `SubStates`.
+- `Screen` is `Menu`, `Lobby` or `Playing`. Start the game in `OnEnter(Screen::Playing)`. Use `commands.spawn_playing(bundle)` for things that go away when play ends. Add steps inside `Playing` with Bevy's `SubStates`.
 - There must always be a camera, also at the menu, which is drawn on it. Put `MainCamera` on it{% if dimensions == "3D" %} and `KeyLight` on the sun{% endif %}, so that the graphics settings apply.
 {%- if online %}
 - Pausing stops `Time`. The actions in `src/controls.rs` are off while a menu is open; other systems that read input need `.run_if(menu_closed)`.
@@ -67,10 +67,10 @@ One copy of the game is in charge, and the others send it their input. The rules
 - Rules go in `src/rules.rs`, in `FixedUpdate`, and know nothing about windows, meshes or sounds. The server is built without those.
 - Movement uses the filter `Simulated`, so that a player's own piece reacts at once. Those systems can run again for the same tick: no sounds, effects or messages in them.
 - Damage, scores and spawning get `.run_if(in_charge)`.
-- Give each player something to move in an observer of `PlayerEnters`, with `enters.player.owns()`.
+- Give each player something to move in an observer of `PlayerEnters` with `commands.spawn_for_player(&enters.player, bundle)`.
 - Register shared components with `replicate!` in `rules::plugin`. Every copy needs the same list in the same order.
 - Input comes from someone else's computer. Check that numbers are finite and in range.
-- Write input into `ActionState` in `FixedPreUpdate`, in the set `WriteInput`. Rules never read keys.
+- Derive `MapEntities` for input and mark entity references with `#[entities]`. Use `app.add_input_systems(steer)` to write `ActionState`. Rules never read keys.
 - Test every rule in `tests/rules.rs` with `Playtest`. `cargo test --no-default-features --test rules` runs only those.
 - Types that are sent belong in the library part (`src/lib.rs` and its modules), not in a program.
 {%- endif %}

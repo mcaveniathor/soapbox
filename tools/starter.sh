@@ -20,7 +20,8 @@ cd "$out/starter_test"
 # Git Bash on Windows says /d/folder, which Cargo doesn't find.
 lib="$root"
 if command -v cygpath >/dev/null; then lib="$(cygpath -m "$root")"; fi
-sed -i.bak "s|^\(soapbox[a-z-]*\) = { git = \"[^\"]*\", branch = \"[^\"]*\"|\1 = { path = \"$lib/crates/\1\"|" Cargo.toml
+# Keep the version requirement so Cargo also checks it against the local crates.
+sed -i.bak "s|^\(soapbox[a-z-]*\) = { version|\1 = { path = \"$lib/crates/\1\", version|" Cargo.toml
 rm Cargo.toml.bak
 
 # Same place for build output, so the library's dependencies are built once.

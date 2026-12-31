@@ -279,9 +279,9 @@ mod online {
 
     fn setup(mut commands: Commands) {
         let public = || Replicate::to_clients(NetworkTarget::All);
-        commands.spawn((DespawnOnExit(Screen::Playing), station(0), Priority::Repairs, public()));
+        commands.spawn_playing((station(0), Priority::Repairs, public()));
         for owner in 0..2 {
-            commands.spawn((DespawnOnExit(Screen::Playing), Can { owner, last_order: 0 }, can(3), public()));
+            commands.spawn_playing((Can { owner, last_order: 0 }, can(3), public()));
         }
     }
 
@@ -310,7 +310,8 @@ mod online {
     }
 
     fn rules(app: &mut App) {
-        replicate!(app; Stock, Priority);
+        app.component::<Stock>().replicate();
+        app.component::<Priority>().replicate();
         app.add_player_message::<Pour>()
             .init_resource::<Accepted>()
             .add_systems(OnEnter(Screen::Playing), setup.run_if(in_charge))
@@ -351,7 +352,7 @@ mod online {
                 stock.len() == 3 && stock.contains(&&expected) && stock.contains(&&can(2)) && stock.contains(&&can(3))
             })
         });
-        for copy in online.copies() {
+        for copy in &mut online {
             assert_eq!(*copy.one::<Priority>(), Priority::Repairs);
         }
     }
@@ -389,7 +390,8 @@ mod online {
     }
 
     fn shop_rules(app: &mut App) {
-        replicate!(app; Stock, KitOffer);
+        app.component::<Stock>().replicate();
+        app.component::<KitOffer>().replicate();
         app.add_player_message::<Buy>()
             .init_resource::<Accepted>()
             .add_observer(|enters: On<PlayerEnters>, mut commands: Commands| {
@@ -398,8 +400,7 @@ mod online {
             .add_systems(
                 OnEnter(Screen::Playing),
                 (|mut commands: Commands| {
-                    commands.spawn((
-                        DespawnOnExit(Screen::Playing),
+                    commands.spawn_playing((
                         KitOffer { revision: 2 },
                         supplies(20, 0, 2),
                         Replicate::to_clients(NetworkTarget::All),

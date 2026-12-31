@@ -10,7 +10,7 @@
 //! # #[derive(Clone)]
 //! # struct Blast { at: Vec3 }
 //! # #[derive(Resource)]
-//! # struct Sounds { blast: Handle<AudioSource> }
+//! # struct Sounds { blast: Handle<AudioSample> }
 //! fn blast(blast: On<Cue<Blast>>, sounds: Res<Sounds>, mut feel: Feel) {
 //!     let at = blast.what.at;
 //!     let near = feel.nearness(at, 800.0);
@@ -197,20 +197,15 @@ impl Feel<'_, '_> {
     /// different each time, so that many of the same don't sound like a machine.
     /// For anything else, spawn a [`sound`](crate::audio::sound) yourself.
     #[cfg(feature = "audio")]
-    pub fn sound<S: Asset + bevy::audio::Decodable>(&mut self, sound: Handle<S>, level: f32) -> &mut Self {
-        use bevy::audio::PlaybackMode;
+    pub fn sound(&mut self, sound: Handle<crate::audio::AudioSample>, level: f32) -> &mut Self {
+        use crate::audio::{Bus, PlaybackSettings};
 
         let level = share(level);
         if level > 0.0 {
             // Any number that is never twice the same will do.
-            let turn = (self.time.elapsed_secs_f64() * 997.0).fract() as f32;
-            let playback =
-                PlaybackSettings { mode: PlaybackMode::Despawn, speed: 0.94 + 0.12 * turn, ..PlaybackSettings::ONCE };
-            self.sounds.spawn((
-                AudioPlayer(sound),
-                playback,
-                crate::audio::Mix::new(crate::audio::Bus::Effects, level),
-            ));
+            let turn = (self.time.elapsed_secs_f64() * 997.0).fract();
+            let speed = PlaybackSettings::default().with_speed(0.94 + 0.12 * turn);
+            self.sounds.spawn((crate::audio::sound(sound, Bus::Effects, level), speed));
         }
         self
     }
@@ -300,5 +295,38 @@ mod tests {
     #[test]
     fn a_broken_settings_file_is_no_problem() {
         assert_eq!([f32::NAN, -3.0, 0.5, 40.0].map(share), [0.0, 0.0, 0.5, 1.0]);
+    }
+
+    #[cfg(all(feature = "audio", feature = "3d"))]
+    #[test]
+    fn a_sound_is_heard_once_and_as_loud_as_asked() {
+        use crate::audio::tests::rendered::{FRAME, Heard, RATE, loudness};
+        use crate::audio::{AudioSample, samples};
+        use bevy::ecs::system::RunSystemOnce;
+
+        let mut heard = Heard::new();
+        let app = &mut heard.app;
+        app.init_asset::<Mesh>().init_asset::<StandardMaterial>().add_message::<GamepadRumbleRequest>();
+        app.init_resource::<FeelSettings>().init_resource::<ActiveDevice>().init_resource::<Flash>();
+        shake::plugin(app);
+        burst::plugin(app);
+
+        // Ten frames long.
+        let tone = (0..FRAME * 10).map(|i| (i as f32 / RATE as f32 * 440.0 * std::f32::consts::TAU).sin() * 0.3);
+        let tone = samples(tone.collect::<Vec<_>>(), RATE);
+        let tone = app.world_mut().resource_mut::<Assets<AudioSample>>().add(tone);
+        let mut play = |level: f32| {
+            let tone = tone.clone();
+            let world = heard.app.world_mut();
+            world.run_system_once(move |mut feel: Feel| _ = feel.sound(tone.clone(), level)).unwrap();
+            let [during, after] = [30, 10].map(|frames| loudness(&heard.play(frames)[0]));
+            assert!(after < during.max(0.001) * 0.01, "it still plays: {after}");
+            during
+        };
+        let (full, half, none) = (play(1.0), play(0.5), play(0.0));
+        assert!(full > 0.02, "nothing to hear: {full}");
+        // As with every volume here, half of it is a quarter of the wave, which sounds like half.
+        assert!((half / full - 0.25).abs() < 0.03, "half as loud: {half} and {full}");
+        assert_eq!(none, 0.0);
     }
 }

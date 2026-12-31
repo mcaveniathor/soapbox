@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use arena::rules::Fighter;
 use arena::{ID, VERSION, bot, rules};
-use soapbox::multiplayer::{FindMatches, Join, JoinTo, LeftMatch, Listings, MultiplayerSettings, Refusal, RunBy};
+use soapbox::multiplayer::{FindMatches, LeftMatch, Listings, MultiplayerSettings, Refusal, RunBy};
 use soapbox::prelude::*;
 
 /// Whether the server is one for browsers.
@@ -157,7 +157,7 @@ fn players_find_and_join_a_server() {
     assert_eq!((list[0].name.as_str(), list[0].players, list[0].run_by), ("Europe 1", 0, RunBy::Official));
 
     for app in &mut apps {
-        app.world_mut().commands().join_match(Join { to: list[0].to, password: String::new() });
+        app.world_mut().commands().join_match(list[0].to);
     }
     run_until(&mut apps, "both playing", |apps| apps.iter_mut().all(|app| fighters(app) == ["Ada", "Ben"]));
 
@@ -174,7 +174,7 @@ fn players_find_and_join_a_server() {
     drop(server);
     let mut c = apps.pop().unwrap();
     run_until(&mut apps, "both out", |apps| apps.iter().all(|a| *a.world().resource::<Session>() == Session::None));
-    c.world_mut().commands().join_match(Join { to: JoinTo::Listed(1), password: String::new() });
+    c.world_mut().commands().join_match(JoinTo::Listed(1));
     let mut why = Vec::new();
     run_until(std::slice::from_mut(&mut c), "an answer", |apps| {
         why.extend(apps[0].world_mut().resource_mut::<Messages<LeftMatch>>().drain());

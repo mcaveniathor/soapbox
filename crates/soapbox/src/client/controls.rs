@@ -502,6 +502,22 @@ mod tests {
     }
 
     #[test]
+    fn a_text_can_say_what_a_key_is_called() {
+        use super::super::{ActiveDevice, ButtonArt, KeyNames, PadStyle};
+        use bevy::ecs::system::RunSystemOnce;
+
+        let called = |app: &mut App, control: &'static str| {
+            app.world_mut().run_system_once(move |keys: KeyNames| keys.name(control)).unwrap()
+        };
+        let mut app = app(chosen(&[("Up", "KeyI")]));
+        app.init_resource::<ButtonArt>();
+        assert_eq!(["Jump", "Up", "Fly"].map(|control| called(&mut app, control)), ["SPACE", "I", "–"]);
+        let mut device = app.world_mut().resource_mut::<ActiveDevice>();
+        (device.gamepad, device.style) = (true, PadStyle::PlayStation);
+        assert_eq!(called(&mut app, "Jump"), "CROSS");
+    }
+
+    #[test]
     fn the_page_starts_with_up_and_leaves_out_sticks() {
         let app = app(default());
         let controls = app.world().resource::<Controls>();

@@ -12,7 +12,7 @@ use crate::multiplayer::{Session, Simulated};
 /// Ticks for which one that has ended is still listed, so that copies which
 /// see the shooter in the past still see where it went.
 const KEEP: u32 = 32;
-/// Copies that first hear of one this many ticks after its end don't show the end.
+/// Copies that never drew one don't show its end either, this many ticks after it.
 const NEWS: f32 = 16.0;
 
 /// What a shooter launches with [`Projectiles::launch`].
@@ -75,7 +75,6 @@ impl Projectile {
 /// ```no_run
 /// # #[cfg(feature = "multiplayer")] {
 /// # use soapbox::prelude::*;
-/// # use bevy::ecs::entity::MapEntities;
 /// # #[cfg(feature = "physics-3d")]
 /// # use soapbox::physics::d3::{Projectile, Projectiles, avian::prelude::Position};
 /// # #[cfg(feature = "physics-3d")]
@@ -412,7 +411,8 @@ fn show(
                 if let Some(entity) = entity {
                     commands.entity(entity).try_despawn();
                 }
-                if news {
+                // One that was in the air here always shows how it ended.
+                if news || entity.is_some() {
                     commands.trigger(ProjectileEnd { shooter, at, normal, projectile });
                 }
                 drawn.insert(key, Drawn { entity: None, at });

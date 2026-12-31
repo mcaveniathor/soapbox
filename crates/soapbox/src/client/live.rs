@@ -7,7 +7,7 @@ use bevy::input::ButtonState;
 use bevy::input::keyboard::{Key, KeyboardInput};
 use bevy::prelude::*;
 
-use super::menu::{Focus, Menu, Open};
+use super::menu::{Focus, Menu, MenuCommands, Open};
 #[cfg(feature = "controls")]
 use super::prompts::Cap;
 use super::prompts::Prompt;
@@ -152,10 +152,7 @@ impl Line {
 
     /// A button that opens another page.
     pub fn page(label: impl Into<String>, page: Arc<LivePage>) -> Self {
-        Self::button(label, move |commands| {
-            let page = page.clone();
-            commands.queue(move |world: &mut World| Menu::show(world, page));
-        })
+        Self::button(label, move |commands| commands.show_page(page.clone()))
     }
 
     /// Something the player types. `set` gets the whole text after every

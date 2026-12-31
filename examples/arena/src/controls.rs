@@ -23,7 +23,7 @@ pub fn plugin(app: &mut App) {
         .add_input_context::<Talking>()
         .add_systems(Startup, choose_keys)
         .add_systems(OnEnter(Screen::Playing), draw_hints)
-        .add_systems(FixedPreUpdate, steer.in_set(WriteInput))
+        .add_input_systems(steer)
         .add_systems(Update, (push_to_talk, show_hints));
 }
 
@@ -126,7 +126,7 @@ fn steer(
 /// Whichever keys the player has for these right now.
 fn draw_hints(ui: Res<Ui>, mut commands: Commands) {
     let place = Node { position_type: PositionType::Absolute, bottom: px(16), left: px(20), ..default() };
-    commands.spawn((Hints, place, DespawnOnExit(Screen::Playing))).with_children(|hints| {
+    commands.spawn_playing((Hints, place)).with_children(|hints| {
         hint(hints, &ui, &[Prompt::control(Shoot::LABEL)], Shoot::LABEL);
         hint(hints, &ui, &[Prompt::control(Talk::LABEL)], Talk::LABEL);
     });

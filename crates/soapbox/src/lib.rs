@@ -71,6 +71,8 @@
 //! | `dev-tools` | Scripted input and screenshots ([`dev_tools`]) |
 //! | `playtest` | Tests that play the game without a window ([`playtest`]) |
 
+#[cfg(feature = "3d")]
+pub mod areas;
 #[cfg(feature = "audio")]
 pub mod audio;
 #[cfg(feature = "client")]
@@ -103,17 +105,17 @@ pub mod server;
 pub mod service;
 #[cfg(feature = "steam")]
 pub mod steam;
+#[cfg(feature = "audio")]
+pub mod synth;
 
 pub use game::{Game, GameInfo};
-pub use screen::Screen;
+pub use screen::{PlayCommands, Screen};
 
 /// Everything a game usually needs, including Bevy's own prelude.
 pub mod prelude {
     #[cfg(feature = "controls")]
     pub use crate::buttons;
     pub use crate::cues::{AppCueExt, Cue, CueCommands};
-    #[cfg(feature = "items")]
-    pub use crate::items::{Carrier, HANDS, Held, Item, Items};
     #[cfg(feature = "multiplayer")]
     pub use crate::replicate;
     #[cfg(feature = "resources")]
@@ -121,15 +123,22 @@ pub mod prelude {
     pub use crate::rng::{Rng, Seed};
     #[cfg(feature = "client")]
     pub use crate::settings;
-    pub use crate::{Game, GameInfo, Screen};
+    pub use crate::{Game, GameInfo, PlayCommands, Screen};
     #[doc(no_inline)]
     pub use bevy::prelude::*;
 
+    #[cfg(feature = "3d")]
+    pub use crate::areas::{Area, Areas, Heard, Opening};
     #[cfg(feature = "audio")]
-    pub use crate::audio::{AudioSettings, Bus, Loop, Mix, sound};
+    pub use crate::audio::{
+        AudioSample, AudioSettings, Bus, Loop, Mix, OnComplete, PlaybackSettings, SamplePlayer, samples, sound,
+    };
+    #[cfg(all(feature = "audio", feature = "3d"))]
+    pub use crate::audio::{Ears, Emitter, Hum};
     #[cfg(feature = "client")]
     pub use crate::client::{
-        AppClientExt, Line, LivePage, MenuItem, PauseMode, Row, Tab, Theme, Ui, UiSound, menu_closed, paused,
+        AppClientExt, Line, LivePage, MenuCommands, MenuItem, PauseMode, Row, Tab, Theme, Ui, UiSound, menu_closed,
+        paused,
     };
     #[cfg(feature = "controls")]
     pub use crate::client::{Control, Controls};
@@ -139,6 +148,10 @@ pub mod prelude {
     pub use crate::feel::{Feel, FeelSettings};
     #[cfg(feature = "graphics")]
     pub use crate::graphics::GraphicsSettings;
+    #[cfg(feature = "items")]
+    pub use crate::items::{Carrier, HANDS, Held, Item, Items};
+    #[cfg(all(feature = "multiplayer", feature = "client"))]
+    pub use crate::multiplayer::AppLobbyExt;
     #[cfg(feature = "multiplayer")]
     pub use crate::multiplayer::lightyear::prelude::{
         AppComponentExt as _, AppInterpolationExt as _, Controlled, Interpolated, InterpolationRegistrationExt as _,
@@ -147,16 +160,20 @@ pub mod prelude {
     };
     #[cfg(feature = "multiplayer")]
     pub use crate::multiplayer::{
-        AppMessageExt, AppMultiplayerExt, FromPlayer, FromServer, MessageCommands, Player, PlayerEnters, Session,
-        SessionCommands, Simulated, To, WriteInput, in_charge,
+        AppMessageExt, AppMultiplayerExt, FromPlayer, FromServer, HostOn, JoinTo, MessageCommands, Player,
+        PlayerEnters, Session, SessionCommands, Simulated, To, WriteInput, in_charge,
     };
     #[cfg(feature = "voice-chat")]
     pub use crate::multiplayer::{Speaking, Voice, VoiceGroup};
+    #[cfg(all(feature = "physics-2d", not(feature = "physics-3d"), feature = "multiplayer"))]
+    pub use crate::physics::d2::AppPhysicsExt;
     #[cfg(all(feature = "physics-2d", not(feature = "physics-3d")))]
     pub use crate::physics::d2::{
         FlyingProjectile, Hit, Projectile, ProjectileEnd, ProjectileHit, Projectiles, Shootable, Shots,
         avian::prelude::*,
     };
+    #[cfg(all(feature = "physics-3d", not(feature = "physics-2d"), feature = "multiplayer"))]
+    pub use crate::physics::d3::AppPhysicsExt;
     #[cfg(all(feature = "physics-3d", not(feature = "physics-2d")))]
     pub use crate::physics::d3::{
         FlyingProjectile, Hit, Projectile, ProjectileEnd, ProjectileHit, Projectiles, Shootable, Shots,
@@ -170,7 +187,11 @@ pub mod prelude {
     };
     #[cfg(feature = "steam")]
     pub use crate::steam::Steam;
+    #[cfg(feature = "multiplayer")]
+    pub use bevy::ecs::entity::MapEntities;
     #[cfg(feature = "client")]
     #[doc(no_inline)]
     pub use bevy::settings::{ReflectSettingsGroup, SettingsGroup};
+    #[cfg(feature = "3d")]
+    pub use bevy::shape::Aabb3d;
 }

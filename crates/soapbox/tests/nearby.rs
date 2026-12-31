@@ -28,7 +28,7 @@ fn rules(app: &mut App) {
     app.add_observer(|enters: On<PlayerEnters>, mut commands: Commands| {
         let slot = enters.player.slot;
         let at = Position(Vec2::new(slot as f32 * 1000.0, 0.0));
-        commands.spawn((Body(slot), at, OnlyNearby(100.0), enters.player.owns()));
+        commands.spawn_for_player(&enters.player, (Body(slot), at, OnlyNearby(100.0)));
     });
     app.add_observer(|added: On<Add<Body>>, mut commands: Commands| {
         commands.entity(added.entity).insert(RigidBody::Kinematic);

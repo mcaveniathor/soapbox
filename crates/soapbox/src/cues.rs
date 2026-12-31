@@ -213,17 +213,12 @@ mod online {
 
     /// What is sent. A type of its own, so that a game can also send the same
     /// type as a message.
-    #[derive(Serialize, Deserialize, Clone)]
+    #[derive(Serialize, Deserialize, Clone, MapEntities)]
     struct Told<C> {
         what: C,
+        #[entities]
         by: Option<Entity>,
         tick: u32,
-    }
-
-    impl<C> MapEntities for Told<C> {
-        fn map_entities<M: EntityMapper>(&mut self, mapper: &mut M) {
-            self.by.map_entities(mapper);
-        }
     }
 
     /// How many ticks apart a player's copy and the copy in charge can be about

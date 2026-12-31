@@ -31,8 +31,8 @@ tools/docs.sh           # the documentation, with a broken link as an error
 - A missing `cfg` only shows in the combination that lacks it. After touching one, lint the feature on its own and also `--no-default-features`.
 - `tests/shots.rs`, `tests/projectiles.rs` and `tests/nearby.rs` need physics in two dimensions only, so `--all-features` skips them: `cargo test -p soapbox --no-default-features --features playtest,direct-connect,physics-2d --test nearby --test shots --test projectiles`.
 - Test rules with `Playtest` (`src/playtest.rs`): no window, no waiting, and the same every time. `examples/arena/tests/rules.rs` shows how, and `cargo test -p arena --no-default-features --test rules` runs it.
-- Test online play with `Playtest::online` (`src/playtest/online.rs`), which hosts on a free port and lets the others join. These tests run in real time and take seconds each, so use them only for what needs a second player.
 - Who carries what is in `src/items.rs`, and `cargo test -p soapbox --no-default-features --features playtest,items --test items` checks it.
+- Test online play with `Playtest::online` (`src/playtest/online.rs`), which hosts on a free port and lets the others join. These tests run in real time and take seconds each, so use them only for what needs a second player.
 - Check stocks and trades with `cargo test -p soapbox --no-default-features --features playtest,resources,items,direct-connect --test resources`. The online cases need local ports.
 - After touching `starter/`: `tools/starter.sh clippy -- -D warnings`, also with `DIMENSIONS=2D`, `STEAM=false` or `ONLINE=true` in front. It needs `cargo-generate`.
 

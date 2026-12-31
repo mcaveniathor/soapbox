@@ -1,6 +1,6 @@
 //! Everything there is to see: fighters, walls, shots and the score.
 
-use soapbox::audio::Samples;
+use soapbox::audio::samples;
 use soapbox::prelude::*;
 
 use crate::rules::{ARENA, Down, Fighter, Health, Points, RADIUS, Round, Shot, Struck, Wall};
@@ -128,12 +128,12 @@ fn follow_me(mut camera: Single<&mut Camera2dRig>, me: Query<Entity, (With<Fight
 /// Made by the program, so that there are no files to ship.
 #[derive(Resource)]
 struct Sounds {
-    shot: Handle<Samples>,
-    hit: Handle<Samples>,
-    down: Handle<Samples>,
+    shot: Handle<AudioSample>,
+    hit: Handle<AudioSample>,
+    down: Handle<AudioSample>,
 }
 
-fn make_sounds(mut samples: ResMut<Assets<Samples>>, mut commands: Commands) {
+fn make_sounds(mut sounds: ResMut<Assets<AudioSample>>, mut commands: Commands) {
     // A tone that falls while it fades, with some noise in it.
     let mut rng = Rng::new(1);
     let mut fall = |from: f32, to: f32, seconds: f32, noise: f32| {
@@ -147,7 +147,7 @@ fn make_sounds(mut samples: ResMut<Assets<Samples>>, mut commands: Commands) {
             let loud = (1.0 - part).powi(3) * (i as f32 / 60.0).min(1.0);
             tone.lerp(rng.range_f32(-1.0, 1.0), noise) * loud * 0.6
         });
-        samples.add(Samples::new(sound.collect::<Vec<_>>(), 44_100))
+        sounds.add(samples(sound.collect::<Vec<_>>(), 44_100))
     };
     commands.insert_resource(Sounds {
         shot: fall(900.0, 180.0, 0.12, 0.25),
@@ -224,17 +224,9 @@ fn draw_score(ui: Res<Ui>, mut feed: ResMut<Feed>, mut commands: Commands) {
     let at =
         |left: Val, right: Val| Node { position_type: PositionType::Absolute, top: px(16), left, right, ..default() };
     let color = TextColor(ui.theme.text);
-    commands.spawn((Score, Text::new(""), ui.bold(20.0), color, at(px(20), auto()), DespawnOnExit(Screen::Playing)));
+    commands.spawn_playing((Score, Text::new(""), ui.bold(20.0), color, at(px(20), auto())));
     let right = TextLayout::justify(Justify::Right);
-    commands.spawn((
-        News,
-        Text::new(""),
-        ui.bold(17.0),
-        color,
-        right,
-        at(auto(), px(20)),
-        DespawnOnExit(Screen::Playing),
-    ));
+    commands.spawn_playing((News, Text::new(""), ui.bold(17.0), color, right, at(auto(), px(20))));
 }
 
 fn read_news(mut downs: MessageReader<FromServer<Down>>, mut feed: ResMut<Feed>, time: Res<Time>) {

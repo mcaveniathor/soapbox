@@ -18,28 +18,40 @@
 //! wouldn't hear. The copy in charge passes voice along only between two
 //! players who both agree, and doesn't listen in.
 //!
+//! Voices sound like a radio. In 3D, `VoiceFrom` on a player's own entity lets
+//! theirs come from the head of their figure, through doors and walls.
+//!
 //! The microphone is Steam's, so without Steam a player hears the others but
 //! can't talk. Browsers can't do either: only Steam can read its own format.
 
+#[cfg_attr(not(feature = "audio"), allow(dead_code))]
 mod buffer;
 #[cfg(all(feature = "client", feature = "audio"))]
 mod play;
 #[cfg(feature = "steam")]
 mod steam;
 
+#[cfg(all(feature = "audio", feature = "3d"))]
+pub use play::VoiceFrom;
+#[cfg(feature = "audio")]
+pub(crate) use play::play_voices;
+
 use std::sync::{Arc, Mutex};
 
+use bevy::platform::cell::SyncCell;
 use bevy::platform::collections::HashSet;
 use bevy::prelude::*;
 #[cfg(feature = "client")]
 use bevy::settings::{ReflectSettingsGroup, SettingsGroup};
 use lightyear::prelude::{AppChannelExt, ChannelMode, ChannelSettings, Controlled, NetworkDirection, PeerId};
+use ringbuf::traits::{Producer, Split};
+use ringbuf::{HeapCons, HeapProd, HeapRb};
 use serde::{Deserialize, Serialize};
 
 use super::messages::{self, FromPlayer, FromServer, To};
 use super::session::{Session, in_charge};
 use super::{AppMessageExt, Player};
-use buffer::{Buffer, Newer};
+use buffer::Newer;
 
 /// Whom the player talks with, saved to the `[voice]` section of the settings file.
 #[derive(Resource, Reflect, Clone, Default, PartialEq, Debug)]
@@ -149,9 +161,38 @@ struct Live;
 /// On a [`Player`] whose voice came in.
 #[derive(Component)]
 struct Mouth {
-    buffer: Arc<Mutex<Buffer>>,
+    /// Into a queue that the sound thread empties without waiting for anything.
+    said: SyncCell<HeapProd<f32>>,
+    /// The other end of it, until the sound thread takes it.
+    #[cfg_attr(not(all(feature = "client", feature = "audio")), allow(dead_code))]
+    heard: Arc<Mutex<Option<HeapCons<f32>>>>,
+    #[cfg_attr(not(all(feature = "client", feature = "audio")), allow(dead_code))]
+    rate: u32,
     codec: Codec,
     newer: Newer,
+}
+
+impl Mouth {
+    fn new(rate: u32, codec: Codec) -> Self {
+        // Half a second, which is more than is ever played late.
+        let (said, heard) = HeapRb::new(rate as usize / 2).split();
+        Self {
+            said: SyncCell::new(said),
+            heard: Arc::new(Mutex::new(Some(heard))),
+            rate,
+            codec,
+            newer: Newer::default(),
+        }
+    }
+
+    /// What doesn't fit is lost, such as while there is no sound device.
+    fn say(&mut self, said: &Said, samples: &[f32]) -> bool {
+        let new = self.newer.accept(said.number);
+        if new {
+            self.said.get().push_slice(samples);
+        }
+        new
+    }
 }
 
 /// When a [`Player`] last said something.
@@ -183,8 +224,6 @@ pub(super) fn plugin(app: &mut App) {
         .add_systems(Update, (tell, talk, listen, show_speaking).chain());
     #[cfg(feature = "steam")]
     app.add_systems(Startup, steam::start);
-    #[cfg(all(feature = "client", feature = "audio"))]
-    app.add_plugins(play::plugin);
 }
 
 // ------------------------------------------------------------ in charge
@@ -378,16 +417,13 @@ fn listen(
         };
         let Some(mut mouth) = mouth.filter(|m| m.codec == said.codec) else {
             // Two pieces in one frame make two of these, and the last one stays.
-            let mut made = Buffer::new(rate);
-            made.push(&samples);
-            let mut newer = Newer::default();
-            newer.accept(said.number);
-            commands.entity(player).try_insert(Mouth { buffer: Arc::new(Mutex::new(made)), codec: said.codec, newer });
+            let mut made = Mouth::new(rate, said.codec);
+            made.say(said, &samples);
+            commands.entity(player).try_insert(made);
             note(&mut commands, player, last, time.elapsed_secs());
             continue;
         };
-        if mouth.newer.accept(said.number) {
-            mouth.buffer.lock().unwrap_or_else(|e| e.into_inner()).push(&samples);
+        if mouth.say(said, &samples) {
             note(&mut commands, player, last, time.elapsed_secs());
         }
     }
