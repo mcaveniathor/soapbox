@@ -2,11 +2,10 @@
 //! to the program, so it also runs when started outside of Cargo, and lists
 //! them for the packaging scripts.
 //!
+//! Call this inside `fn main()` in your game's `build.rs`.
+//!
 //! ```no_run
-//! // build.rs
-//! fn main() {
-//!     soapbox_build::Files::new().copy();
-//! }
+//! soapbox_build::Files::new().copy();
 //! ```
 //!
 //! Add `soapbox-build` under `[build-dependencies]`. Use [`Files::with`] for
