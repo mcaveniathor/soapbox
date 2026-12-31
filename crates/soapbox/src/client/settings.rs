@@ -11,10 +11,75 @@ use bevy::settings::{SaveSettingsDeferred, SaveSettingsSync, SettingsGroup, Sett
 use super::live::LivePage;
 
 /// What a settings group must be to be saved and edited here. Implemented for
-/// every type that fits: derive `Resource, SettingsGroup, Reflect, Clone,
-/// PartialEq` and add `#[reflect(Resource, SettingsGroup, Default)]`.
+/// every type that fits. Use [`settings!`](crate::settings) or derive
+/// `Resource, SettingsGroup, Reflect, Clone, PartialEq` and add
+/// `#[reflect(Resource, SettingsGroup, Default)]`.
 pub trait Settings: SettingsGroup + Resource<Mutability = Mutable> + GetTypeRegistration + Clone + PartialEq {}
 impl<G: SettingsGroup + Resource<Mutability = Mutable> + GetTypeRegistration + Clone + PartialEq> Settings for G {}
+
+/// Declare a saved settings group, its defaults and its menu rows together.
+///
+/// Import `soapbox::prelude::*` for Bevy's reflection types. After `=>`, use
+/// [`toggle`](Row::toggle), [`slider`](Row::slider) or [`choice`](Row::choice)
+/// without the field closure. Fields without a row are saved too. The game
+/// still needs to check values from a hand-edited file when it uses them.
+///
+/// ```no_run
+/// use soapbox::prelude::*;
+///
+/// settings! {
+///     pub struct Gameplay {
+///         pub auto_aim: bool = false => toggle("Auto aim"),
+///         pub speed: f32 = 1.0 => slider("Aim speed", 0.1..=2.0, 0.1)
+///             .help("How fast the view turns.")
+///             .inactive_when(|s| s.auto_aim.then_some("Auto aim on")),
+///         pub last_level: u32 = 1,
+///     }
+/// }
+///
+/// Game::new("my_game", "My Game", "1.0")
+///     .settings::<Gameplay>()
+///     .build()
+///     .add_settings_rows(Tab::new("Gameplay"), Gameplay::rows());
+/// ```
+#[macro_export]
+macro_rules! settings {
+    (
+        $(#[$group:meta])*
+        $vis:vis struct $name:ident {
+            $(
+                $(#[$attr:meta])*
+                $field_vis:vis $field:ident: $ty:ty = $default:expr
+                $(=> $kind:ident($($arg:expr),+ $(,)?) $(.$edit:ident($value:expr))*)?
+            ),+ $(,)?
+        }
+    ) => {
+        #[derive($crate::prelude::Resource, $crate::prelude::SettingsGroup, $crate::prelude::Reflect, Clone, PartialEq)]
+        #[reflect(Resource, SettingsGroup, Default)]
+        $(#[$group])*
+        $vis struct $name {
+            $($(#[$attr])* $field_vis $field: $ty,)+
+        }
+
+        impl ::core::default::Default for $name {
+            fn default() -> Self {
+                Self { $($field: $default,)+ }
+            }
+        }
+
+        impl $name {
+            /// The menu rows in field order.
+            $vis fn rows() -> impl IntoIterator<Item = $crate::client::Row<Self>> {
+                [
+                    $($(
+                        $crate::client::Row::$kind($($arg),+, |s: &mut Self| &mut s.$field)
+                            $(.$edit($value))*,
+                    )?)+
+                ]
+            }
+        }
+    };
+}
 
 /// The settings groups to load, collected before the app exists.
 #[derive(Default)]
@@ -496,6 +561,39 @@ mod tests {
         assert!(!w.is_resource_changed::<Sample>());
         row.step(&mut w, -1);
         assert!(w.is_resource_changed::<Sample>());
+    }
+
+    #[test]
+    fn declared_rows_edit_only_their_own_fields_and_reset_to_the_declared_defaults() {
+        settings! {
+            #[settings_group(group = "game")]
+            struct Gameplay {
+                enabled: bool = true => toggle("Enabled"),
+                last_level: u32 = 7,
+                speed: f32 = 1.5 => slider("Speed", 0.0..=3.0, 0.5)
+                    .help("Movement speed")
+                    .shown_as(|v| format!("{v}x"))
+                    .inactive_when(|s| (!s.enabled).then_some("Disabled")),
+                size: u32 = 2 => choice("Size", [(1, "Small"), (2, "Big")]),
+            }
+        }
+        assert_eq!(Gameplay::settings_group_name(), "game");
+        let mut world = World::new();
+        world.insert_resource(Gameplay { last_level: 9, ..default() });
+        let mut rows = Gameplay::rows().into_iter();
+        let enabled = rows.next().unwrap();
+        let speed = rows.next().unwrap();
+        let size = rows.next().unwrap();
+        assert!(rows.next().is_none());
+        assert_eq!(AnyRow::help(&speed), "Movement speed");
+        assert_eq!(speed.view(&world).value, "1.5x");
+        enabled.step(&mut world, 1);
+        assert_eq!(speed.view(&world).inactive, Some("Disabled"));
+        speed.set_slider(&mut world, 2.5);
+        size.step(&mut world, 1);
+        speed.reset(&mut world);
+        let game = world.resource::<Gameplay>();
+        assert_eq!((game.enabled, game.speed, game.size, game.last_level), (false, 1.5, 1, 9));
     }
 
     #[test]
