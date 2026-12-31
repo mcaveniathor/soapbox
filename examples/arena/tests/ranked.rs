@@ -9,7 +9,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use arena::rules::{Fighter, Points};
-use arena::{ID, UNLOCKS, VERSION, bot, rules};
+use arena::{UNLOCKS, bot, rules};
 use soapbox::multiplayer::{FindMatches, LeftMatch, Listings, MultiplayerSettings, Refusal};
 use soapbox::prelude::*;
 
@@ -25,6 +25,8 @@ impl Drop for Running {
 
 fn start(folder: &Path, args: &[&str]) -> Running {
     let mut command = Command::new(env!("CARGO_BIN_EXE_server"));
+    // The test waits for both failed and successful delivery messages in the server log.
+    command.env("RUST_LOG", "warn,soapbox::service::ranked=info");
     let child = command.current_dir(folder).args(args).stdin(Stdio::null()).stdout(Stdio::null()).spawn();
     Running(child.unwrap())
 }
@@ -39,7 +41,7 @@ fn wait_for_service(port: u16) {
 }
 
 fn copy(name: &str, service: &str) -> App {
-    let mut app = Game::new(ID, "Arena", VERSION).service(service).build_headless();
+    let mut app = arena::game().service(service).build_headless();
     app.add_plugins((rules::plugin, bot::plugin));
     app.world_mut().resource_mut::<MultiplayerSettings>().name = name.into();
     app.world_mut().commands().sign_in_for_testing(name);

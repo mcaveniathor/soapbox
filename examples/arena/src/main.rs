@@ -1,11 +1,11 @@
 // Release builds on Windows have no console window next to the game.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use arena::{ID, UNLOCKS, VERSION, bot, controls, look, rules};
+use arena::{UNLOCKS, bot, controls, look, rules};
 use soapbox::prelude::*;
 
 fn main() -> AppExit {
-    let game = Game::new(ID, "Arena", VERSION).max_players(16);
+    let game = arena::game();
     #[cfg(feature = "steam")]
     let game = game.steam(480);
     // A real game has the address of its own list here.

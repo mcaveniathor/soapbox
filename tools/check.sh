@@ -31,7 +31,7 @@ if [[ "${1:-}" != quick ]]; then
     lint -p soapbox --no-default-features
     for features in \
         client controls graphics 2d 3d ray-tracing upscaling audio feel steam default-font dev-tools playtest \
-        multiplayer items resources direct-connect server-list voice-chat physics-2d physics-3d \
+        multiplayer save-games client,save-games playtest,save-games interactions interactions,controls items resources direct-connect server-list voice-chat physics-2d physics-3d \
         dedicated-server service service-host \
         feel,2d feel,3d,audio client,steam client,multiplayer client,steam,multiplayer \
         client,service,direct-connect client,audio,steam,voice-chat \
@@ -44,6 +44,15 @@ if [[ "${1:-}" != quick ]]; then
     lint -p arena --no-default-features --features server
     lint -p arena --features steam,dev-tools
 fi
+lint -p salvage --all-features
+lint -p town --all-features
+cargo test -p town --bin town
+cargo test -p arena --lib
+cargo test -p town --no-default-features --test rules
+cargo test -p soapbox --no-default-features --features save-games --lib save_games
+cargo test -p soapbox --no-default-features --features playtest,save-games --test autosave
+cargo test -p soapbox --no-default-features --features interactions --lib interactions
+cargo test -p salvage --no-default-features --test rules
 lint -p soapbox --all-features
 cargo test -p soapbox --no-default-features
 cargo test -p soapbox --all-features
@@ -57,7 +66,7 @@ cargo test -p soapbox --no-default-features --features playtest,items --test ite
 cargo test -p soapbox --no-default-features --features resources --lib resources
 cargo test -p soapbox --no-default-features --features playtest,resources --test resources
 cargo test -p soapbox --no-default-features --features playtest,resources,items --test resources
-cargo test -p soapbox --no-default-features --features playtest,resources,items,direct-connect --test resources
+cargo test -p soapbox --no-default-features --features playtest,resources,items,direct-connect --test resources --test items
 # These tests need physics in two dimensions only.
 cargo test -p soapbox --no-default-features --features playtest,direct-connect,physics-2d --test nearby --test shots --test projectiles
 # Projectiles also work without multiplayer.

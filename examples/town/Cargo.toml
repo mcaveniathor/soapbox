@@ -1,0 +1,33 @@
+[package]
+name = "town"
+description = "Alder Bay, a small single-player city builder for Soapbox."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+default = ["client"]
+client = ["soapbox/2d", "soapbox/default-font"]
+dev-tools = ["soapbox/dev-tools"]
+
+[dependencies]
+soapbox = { path = "../../crates/soapbox", default-features = false, features = ["save-games"] }
+bevy = { version = "0.20.1", default-features = false }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+soapbox = { path = "../../crates/soapbox", default-features = false, features = ["playtest"] }
+tempfile = "3"
+
+[build-dependencies]
+soapbox-build = { path = "../../crates/soapbox-build" }
+
+[[bin]]
+name = "town"
+required-features = ["client"]
+
+[lints.clippy]
+too_many_arguments = "allow"
+type_complexity = "allow"

@@ -8,7 +8,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use arena::rules::Fighter;
-use arena::{ID, VERSION, bot, rules};
+use arena::{bot, rules};
 use soapbox::multiplayer::{FindMatches, LeftMatch, Listings, MultiplayerSettings, Refusal, RunBy};
 use soapbox::prelude::*;
 
@@ -41,7 +41,7 @@ fn wait_for_service(port: u16) {
 }
 
 fn copy(name: &str, service: &str) -> App {
-    let mut app = Game::new(ID, "Arena", VERSION).service(service).build_headless();
+    let mut app = arena::game().service(service).build_headless();
     app.add_plugins((rules::plugin, bot::plugin));
     app.world_mut().resource_mut::<MultiplayerSettings>().name = name.into();
     app.finish();

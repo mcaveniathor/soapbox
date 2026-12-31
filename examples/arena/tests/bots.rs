@@ -3,7 +3,7 @@
 #![cfg(feature = "direct-connect")]
 
 use arena::rules::{Fighter, Points};
-use arena::{ID, VERSION, bot, rules};
+use arena::{bot, rules};
 use soapbox::playtest::Playtest;
 use soapbox::prelude::*;
 
@@ -17,8 +17,7 @@ fn state(app: &mut Playtest) -> Vec<(String, Vec2, u32)> {
 
 #[test]
 fn four_bots_fight() {
-    let game = || Game::new(ID, "Arena", VERSION);
-    let mut online = Playtest::online(4, game, |app| {
+    let mut online = Playtest::online(4, arena::game, |app| {
         app.add_plugins((rules::plugin, bot::plugin));
     });
     online.start();

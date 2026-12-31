@@ -7,7 +7,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use arena::rules::{Fighter, Points};
-use arena::{ID, VERSION, bot, rules};
+use arena::{bot, rules};
 use soapbox::multiplayer::{Join, JoinTo, LeftMatch, MultiplayerSettings, Refusal};
 use soapbox::prelude::*;
 
@@ -21,7 +21,7 @@ impl Drop for Running {
 }
 
 fn copy(name: &str) -> App {
-    let mut app = Game::new(ID, "Arena", VERSION).build_headless();
+    let mut app = arena::game().build_headless();
     app.add_plugins((rules::plugin, bot::plugin));
     app.world_mut().resource_mut::<MultiplayerSettings>().name = name.into();
     app.finish();
