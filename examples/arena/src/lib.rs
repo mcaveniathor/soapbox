@@ -20,3 +20,10 @@ pub const UNLOCKS: [Unlock; 3] = [
 /// The settings folder, and what tells this game's matches from others'.
 pub const ID: &str = "soapbox_arena";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Clients and servers need the same inputs and replicated weapon state.
+pub fn game() -> soapbox::Game {
+    soapbox::Game::new(ID, "Arena", VERSION)
+        .online_version(concat!(env!("CARGO_PKG_VERSION"), "-supplies"))
+        .max_players(16)
+}

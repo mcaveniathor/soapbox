@@ -9,13 +9,15 @@ Soapbox is a library on top of Bevy: menus, saved settings, graphics, sound, Ste
 | `crates/soapbox` | The library. `src/game.rs` puts everything together, `src/lib.rs` has the feature table and the prelude |
 | `crates/soapbox-build` | Called from a game's `build.rs`; puts Steam's library next to the program |
 | `examples/arena` | A small online shooter that uses nearly everything. Look here for how a part is meant to be used |
+| `examples/salvage` | Drift Salvage, a cooperative repair game with shared cargo and tools |
+| `examples/town` | Alder Bay, a single-player city builder with roads, production and saved towns |
 | `starter/` | The `cargo-generate` template for new games. Not in the workspace |
 | `docs/SUMMARY.md` | The Soapbox Book. [Guide for agents editing games](docs/agents.md) is also published as `llms.txt` |
 | `docs/relay/` | Source files shared by the book's tutorial and its tests |
 | `docs/servers.md` | Running servers, the service and browser builds |
 
 For a release, follow [the release guide](docs/releasing.md). The workspace,
-starter, READMEs and versioned links must agree. Arena stays private.
+starter, READMEs and versioned links must agree. Arena, Drift Salvage and Alder Bay stay private.
 
 ## Check a change
 
@@ -34,9 +36,10 @@ tools/relay.sh          # published starter and book examples (cargo-generate, n
 - A missing `cfg` only shows in the combination that lacks it. After touching one, lint the feature on its own and also `--no-default-features`.
 - `tests/shots.rs`, `tests/projectiles.rs` and `tests/nearby.rs` need physics in two dimensions only, so `--all-features` skips them: `cargo test -p soapbox --no-default-features --features playtest,direct-connect,physics-2d --test nearby --test shots --test projectiles`.
 - Test rules with `Playtest` (`src/playtest.rs`): no window, no waiting, and the same every time. `examples/arena/tests/rules.rs` shows how, and `cargo test -p arena --no-default-features --test rules` runs it.
+- Exercise client input without a window with `cargo test -p arena --lib controls::tests` and `cargo test -p town --bin town`. For the other two games' rules, run `cargo test -p town --no-default-features --test rules` and `cargo test -p salvage --no-default-features --test rules`. The guest tests need local ports.
 - Who carries what is in `src/items.rs`, and `cargo test -p soapbox --no-default-features --features playtest,items --test items` checks it.
 - Test online play with `Playtest::online` (`src/playtest/online.rs`), which hosts on a free port and lets the others join. These tests run in real time and take seconds each, so use them only for what needs a second player.
-- Check stocks and trades with `cargo test -p soapbox --no-default-features --features playtest,resources,items,direct-connect --test resources`. The online cases need local ports.
+- Check stocks, trades and online item handoffs with `cargo test -p soapbox --no-default-features --features playtest,resources,items,direct-connect --test resources --test items`. The online cases need local ports.
 - After touching `starter/`: `tools/starter.sh clippy -- -D warnings`, also with `DIMENSIONS=2D`, `STEAM=false` or `ONLINE=true` in front. It needs `cargo-generate`.
 
 To see a change, let a script play and take pictures:

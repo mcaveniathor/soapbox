@@ -8123,6 +8123,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
+name = "salvage"
+version = "0.3.0"
+dependencies = [
+ "bevy",
+ "bevy_enhanced_input",
+ "serde",
+ "soapbox",
+ "soapbox-build",
+ "tempfile",
+]
+
+[[package]]
 name = "same-file"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8496,6 +8508,8 @@ dependencies = [
  "sha2",
  "skillratings",
  "steamworks",
+ "tempfile",
+ "thiserror 2.0.21",
  "tokio",
  "toml",
  "tower-http",
@@ -9235,6 +9249,17 @@ name = "tower-service"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8df9b6e13f2d32c91b9bd719c00d1958837bc7dec474d94952798cc8e69eeec3"
+
+[[package]]
+name = "town"
+version = "0.3.0"
+dependencies = [
+ "bevy",
+ "serde",
+ "soapbox",
+ "soapbox-build",
+ "tempfile",
+]
 
 [[package]]
 name = "tracing"

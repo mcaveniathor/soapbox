@@ -3,7 +3,15 @@
 use soapbox::audio::samples;
 use soapbox::prelude::*;
 
-use crate::rules::{ARENA, Down, Fighter, Health, Points, RADIUS, Round, Shot, Struck, Wall};
+use crate::rules::{
+    ARENA, Boosts, CLINIC, CLINIC_HALF, Down, Fighter, Gun, Health, Pickup, PickupKind, Points, RADIUS, Round, Shield,
+    Shot, Struck, Supplies, Wall, Weapon,
+};
+
+const CYAN: Color = Color::srgb(0.35, 0.95, 0.91);
+const ICE: Color = Color::srgb(0.40, 0.76, 1.);
+const MINT: Color = Color::srgb(0.44, 0.94, 0.66);
+const INK: Color = Color::srgb(0.1, 0.1, 0.13);
 
 pub fn plugin(app: &mut App) {
     app.insert_resource(ClearColor(Color::srgb(0.16, 0.18, 0.24)))
@@ -13,14 +21,22 @@ pub fn plugin(app: &mut App) {
         .add_observer(draw_flight)
         .add_observer(draw_end)
         .add_observer(draw_struck)
+        .add_observer(crates_opened)
         .add_systems(OnEnter(Screen::Playing), draw_score)
         // Once this frame's places are known.
-        .add_systems(PostUpdate, show_health.after(PhysicsSystems::Writeback).before(TransformSystems::Propagate))
+        .add_systems(
+            PostUpdate,
+            (update_health_bars::<Health>, update_progress_bars::<Gun>, update_progress_bars::<Shield>),
+        )
+        .add_systems(PostUpdate, follow_fighters.after(PhysicsSystems::Writeback).before(TransformSystems::Propagate))
         .add_systems(
             Update,
             (
                 draw_walls,
                 draw_fighters,
+                draw_pickups,
+                show_weapons,
+                show_ammo,
                 follow_me,
                 show_talking,
                 (read_news, write_score).chain().run_if(in_state(Screen::Playing)),
@@ -42,6 +58,33 @@ fn setup(mut commands: Commands) {
     ));
     commands
         .spawn((Sprite::from_color(Color::srgb(0.24, 0.27, 0.35), ARENA * 2.0), Transform::from_xyz(0.0, 0.0, -10.0)));
+    commands
+        .spawn((
+            Sprite::from_color(Color::srgb(0.14, 0.32, 0.30), Vec2::splat(2. * CLINIC_HALF)),
+            Transform::from_translation(CLINIC.extend(-8.)),
+        ))
+        .with_children(|zone| {
+            for sign in [-1., 1.] {
+                let edge = sign * (CLINIC_HALF - 1.);
+                zone.spawn((
+                    Sprite::from_color(MINT, Vec2::new(2. * CLINIC_HALF, 2.)),
+                    Transform::from_xyz(0., edge, 1.),
+                ));
+                zone.spawn((
+                    Sprite::from_color(MINT, Vec2::new(2., 2. * CLINIC_HALF)),
+                    Transform::from_xyz(edge, 0., 1.),
+                ));
+            }
+            for size in [Vec2::new(32., 10.), Vec2::new(10., 32.)] {
+                zone.spawn((Sprite::from_color(MINT, size), Transform::from_xyz(0., 0., 1.)));
+            }
+            zone.spawn((
+                Text2d::new("HEAL"),
+                TextFont::from_font_size(13.),
+                TextColor(MINT),
+                Transform::from_xyz(0., -35., 1.),
+            ));
+        });
 }
 
 fn draw_walls(new: Query<(Entity, &Wall), Without<Sprite>>, mut commands: Commands) {
@@ -49,9 +92,6 @@ fn draw_walls(new: Query<(Entity, &Wall), Without<Sprite>>, mut commands: Comman
         commands.entity(entity).insert(Sprite::from_color(Color::srgb(0.5, 0.56, 0.68), wall.0 * 2.0));
     }
 }
-
-#[derive(Component)]
-struct Bar;
 
 fn draw_fighters(
     new: Query<(Entity, &Fighter, Has<Controlled>), (Without<Mesh2d>, With<Position>, With<Rotation>)>,
@@ -61,24 +101,159 @@ fn draw_fighters(
 ) {
     for (entity, fighter, mine) in &new {
         let body = colors.add(color(fighter.slot));
-        let dark = colors.add(Color::srgb(0.1, 0.1, 0.13));
         commands
             .entity(entity)
             .insert((Mesh2d(meshes.add(Circle::new(RADIUS))), MeshMaterial2d(body), Visibility::default()))
             .with_children(|f| {
-                let gun = meshes.add(Rectangle::new(RADIUS * 1.2, 8.0));
-                f.spawn((Mesh2d(gun), MeshMaterial2d(dark), Transform::from_xyz(RADIUS, 0.0, 1.0)));
+                f.spawn((
+                    Barrel(entity),
+                    Sprite::from_color(INK, Vec2::new(RADIUS * 1.2, 8.0)),
+                    Transform::from_xyz(RADIUS, 0.0, 1.0),
+                ));
             });
         // Not a child, or it would turn along.
         let name = if mine { format!("{} (you)", fighter.name) } else { fighter.name.clone() };
-        commands
-            .spawn((Text2d::new(name), TextFont::from_font_size(15.0), Transform::default(), Above(entity)))
-            .with_child((
-                Bar,
-                Sprite::from_color(color(fighter.slot), Vec2::new(40.0, 5.0)),
-                Transform::from_xyz(0.0, -14.0, 0.0),
+        let mut label =
+            commands.spawn((Text2d::new(name), TextFont::from_font_size(15.0), Transform::default(), Above(entity)));
+        label.with_child((
+            HealthBar { target: entity, width: 40.0, height: 5.0 },
+            Sprite::from_color(color(fighter.slot), Vec2::new(40.0, 5.0)),
+            Transform::from_xyz(0.0, -14.0, 0.0),
+        ));
+        let shield = Vec2::new(40., 3.);
+        label.with_child((
+            ProgressBar::<Shield>::new(entity, shield),
+            Sprite::from_color(ICE, shield),
+            Transform::from_xyz(0., -19., 0.),
+        ));
+        if mine {
+            let size = Vec2::new(40., 2.);
+            label.with_child((
+                ProgressBar::<Gun>::new(entity, size),
+                Sprite::from_color(Color::WHITE, size),
+                Transform::from_xyz(0., -24., 0.),
             ));
+        }
     }
+}
+
+/// Show the magazine left in a dropped gun. Pads stay hidden until restocked.
+fn draw_pickups(
+    mut pickups: Query<(Entity, &Pickup, Option<&mut Visibility>), Changed<Pickup>>,
+    mut commands: Commands,
+) {
+    for (entity, pickup, visibility) in &mut pickups {
+        let visible = if pickup.ready() { Visibility::Inherited } else { Visibility::Hidden };
+        if let Some(mut visibility) = visibility {
+            visibility.set_if_neq(visible);
+            continue;
+        }
+        let (label, color) = match pickup.kind {
+            PickupKind::Crate => ("SUPPLY".to_owned(), Color::srgb(1., 0.62, 0.34)),
+            PickupKind::Rack => ("CARBINE".to_owned(), CYAN),
+            PickupKind::Dropped { rounds, .. } => (format!("CARBINE  {rounds}"), CYAN),
+            PickupKind::Speed => ("SPEED".to_owned(), Color::srgb(1., 0.79, 0.24)),
+        };
+        commands
+            .entity(entity)
+            .insert((
+                Transform::from_translation(pickup.at.extend(-4.)),
+                visible,
+                Sprite::from_color(INK, Vec2::new(52., 32.)),
+            ))
+            .with_children(|pad| {
+                for y in [-16., 16.] {
+                    pad.spawn((Sprite::from_color(color, Vec2::new(52., 1.5)), Transform::from_xyz(0., y, 1.)));
+                }
+                if pickup.kind == PickupKind::Crate {
+                    for (x, depth, w, h, tint) in [
+                        (0., 1., 25., 18., color),
+                        (0., 2., 20., 13., INK),
+                        (0., 3., 20., 2., color),
+                        (-6., 3., 3., 18., color),
+                        (6., 3., 3., 18., color),
+                        (0., 4., 4., 5., Color::WHITE),
+                    ] {
+                        pad.spawn((Sprite::from_color(tint, Vec2::new(w, h)), Transform::from_xyz(x, 0., depth)));
+                    }
+                } else if pickup.kind == PickupKind::Speed {
+                    for x in [-10., 0., 10.] {
+                        for sign in [-1., 1.] {
+                            pad.spawn((
+                                Sprite::from_color(color, Vec2::new(12., 4.)),
+                                Transform::from_xyz(x, sign * 3.5, 1.)
+                                    .with_rotation(Quat::from_rotation_z(-sign * 0.75)),
+                            ));
+                        }
+                    }
+                } else {
+                    for (x, y, width, height) in [
+                        (-15., 0., 9., 8.),
+                        (-4., 2., 16., 6.),
+                        (11., 3., 17., 3.),
+                        (-6., -4., 3., 7.),
+                        (2., -4., 5., 9.),
+                        (-1., 7., 6., 2.),
+                    ] {
+                        pad.spawn((Sprite::from_color(color, Vec2::new(width, height)), Transform::from_xyz(x, y, 1.)));
+                    }
+                }
+                pad.spawn((
+                    Text2d::new(label),
+                    TextFont::from_font_size(12.),
+                    TextColor(color),
+                    Transform::from_xyz(0., 27., 1.),
+                ));
+            });
+    }
+}
+
+#[derive(Component)]
+struct Barrel(Entity);
+
+fn show_weapons(guns: Query<&Gun>, mut barrels: Query<(&Barrel, &mut Sprite, &mut Transform)>) {
+    for (barrel, mut sprite, mut transform) in &mut barrels {
+        let Ok(gun) = guns.get(barrel.0) else { continue };
+        let (length, color) = match gun.weapon() {
+            Weapon::Sidearm => (RADIUS * 1.2, INK),
+            Weapon::Carbine { .. } => (RADIUS * 1.8, CYAN),
+        };
+        if sprite.color != color {
+            sprite.color = color;
+            sprite.custom_size = Some(Vec2::new(length, 8.));
+            transform.translation.x = RADIUS * 0.4 + length * 0.5;
+        }
+    }
+}
+
+#[derive(Component)]
+struct Ammo;
+
+fn show_ammo(
+    mine: Query<(&Gun, &Boosts), With<Controlled>>,
+    keys: soapbox::client::KeyNames,
+    mut label: Single<(&mut Text, &mut Visibility), With<Ammo>>,
+) {
+    let mut text = String::new();
+    if let Ok((gun, boosts)) = mine.single() {
+        if let Some(speed) = boosts.0.first() {
+            text = format!("SPEED  {}s    ", speed.ticks_left().div_ceil(64));
+        }
+        if gun.weapon() != Weapon::Sidearm {
+            let action = if gun.reloading() {
+                "RELOADING    ".to_owned()
+            } else if gun.is_empty() {
+                format!("[{}] Reload    ", keys.name(crate::controls::Reload::LABEL))
+            } else {
+                String::new()
+            };
+            text.push_str(&format!("{action}CARBINE    {} / {}", gun.charges(), gun.capacity()));
+        } else if let Some(Weapon::Carbine { rounds, .. }) = gun.spare() {
+            text.push_str(&format!("PISTOL    •    Carbine stored  {rounds}"));
+        }
+    }
+    label.1.set_if_neq(if text.is_empty() { Visibility::Hidden } else { Visibility::Inherited });
+    label.0.set_if_neq(Text(text));
 }
 
 /// The names of those who are talking turn yellow.
@@ -88,8 +263,7 @@ fn show_talking(
     talking: Query<&Player, With<Speaking>>,
 ) {
     for (above, mut color) in &mut labels {
-        let slot = fighters.get(above.0).ok().map(|f| f.slot);
-        let talks = talking.iter().any(|p| Some(p.slot) == slot);
+        let talks = fighters.get(above.0).is_ok_and(|fighter| talking.iter().any(|p| fighter.belongs_to(p)));
         color.set_if_neq(TextColor(if talks { Color::srgb(1.0, 0.85, 0.2) } else { Color::WHITE }));
     }
 }
@@ -98,23 +272,17 @@ fn show_talking(
 #[derive(Component)]
 struct Above(Entity);
 
-fn show_health(
-    mut labels: Query<(Entity, &Above, &mut Transform, &Children)>,
-    mut bars: Query<&mut Sprite, With<Bar>>,
-    fighters: Query<(&Transform, &Health), (With<Fighter>, Without<Above>)>,
+fn follow_fighters(
+    mut labels: Query<(Entity, &Above, &mut Transform)>,
+    fighters: Query<&Transform, (With<Fighter>, With<Health>, Without<Above>)>,
     mut commands: Commands,
 ) {
-    for (label, above, mut place, children) in &mut labels {
-        let Ok((fighter, health)) = fighters.get(above.0) else {
+    for (label, above, mut place) in &mut labels {
+        let Ok(fighter) = fighters.get(above.0) else {
             commands.entity(label).despawn();
             continue;
         };
-        place.translation = fighter.translation + Vec3::new(0.0, RADIUS + 24.0, 5.0);
-        for child in children {
-            if let Ok(mut bar) = bars.get_mut(*child) {
-                bar.custom_size = Some(Vec2::new(10.0 * f32::from(health.0), 5.0));
-            }
-        }
+        place.translation = fighter.translation + Vec3::new(0.0, RADIUS + 47.0, 5.0);
     }
 }
 
@@ -191,7 +359,7 @@ fn draw_end(end: On<ProjectileEnd>, mut feel: Feel) {
 }
 
 fn draw_struck(struck: On<Cue<Struck>>, fighters: Query<&Fighter>, sounds: Res<Sounds>, mut feel: Feel) {
-    let Struck { at, down } = struck.what;
+    let Struck { at, down, absorbed } = struck.what;
     let slot = struck.by.and_then(|by| fighters.get(by).ok()).map_or(0, |f| f.slot);
     let near = feel.nearness(at.extend(0.0), NEAR);
     let at = at.extend(3.0);
@@ -200,13 +368,14 @@ fn draw_struck(struck: On<Cue<Struck>>, fighters: Query<&Fighter>, sounds: Res<S
             .shake(0.4 * near)
             .sound(sounds.down.clone(), 0.8 * near);
     } else {
-        feel.burst(at, Burst::new(color(slot), 12, 240.0, 7.0)).sound(sounds.hit.clone(), 0.6 * near);
+        feel.burst(at, Burst::new(if absorbed { ICE } else { color(slot) }, 12, 240.0, 7.0))
+            .sound(sounds.hit.clone(), 0.6 * near);
     }
     if struck.mine {
         let much = if down { 1.0 } else { 0.5 };
         feel.shake(0.7 * much)
             .rumble(much, 0.5 * much, 0.2 + 0.2 * much)
-            .flash(Color::srgba(0.9, 0.1, 0.1, 0.3 * much), 0.3);
+            .flash(if absorbed { ICE.with_alpha(0.12) } else { Color::srgba(0.9, 0.1, 0.1, 0.3 * much) }, 0.3);
     }
 }
 
@@ -221,12 +390,32 @@ struct News;
 
 fn draw_score(ui: Res<Ui>, mut feed: ResMut<Feed>, mut commands: Commands) {
     feed.0.clear();
+    let bottom = Node {
+        position_type: PositionType::Absolute,
+        right: px(20),
+        bottom: px(14),
+        padding: UiRect::axes(px(12), px(5)),
+        ..default()
+    };
+    commands.spawn_playing((Ammo, Text::default(), ui.bold(19.), TextColor(CYAN), BackgroundColor(INK), bottom));
     let at =
         |left: Val, right: Val| Node { position_type: PositionType::Absolute, top: px(16), left, right, ..default() };
     let color = TextColor(ui.theme.text);
     commands.spawn_playing((Score, Text::new(""), ui.bold(20.0), color, at(px(20), auto())));
     let right = TextLayout::justify(Justify::Right);
     commands.spawn_playing((News, Text::new(""), ui.bold(17.0), color, right, at(auto(), px(20))));
+}
+
+fn crates_opened(event: On<Cue<Supplies>>, mut feed: ResMut<Feed>) {
+    if !event.mine {
+        return;
+    }
+    let Supplies { cells, seconds, rounds } = event.what;
+    let mut text = if rounds > 0 { format!("Carbine • {rounds} rounds") } else { format!("Speed • {seconds}s") };
+    if cells > 0 {
+        text.push_str("   +1 shield");
+    }
+    feed.0.push((text, 2.5));
 }
 
 fn read_news(mut downs: MessageReader<FromServer<Down>>, mut feed: ResMut<Feed>, time: Res<Time>) {
@@ -246,9 +435,8 @@ fn write_score(
     mut score: Single<&mut Text, With<Score>>,
     mut news: Single<&mut Text, (With<News>, Without<Score>)>,
 ) {
-    let mut all: Vec<_> = fighters.iter().collect();
-    all.sort_by_key(|(f, p)| (std::cmp::Reverse(p.0), f.slot));
-    let mut text: String = all.iter().take(8).map(|(f, p)| format!("{}  {}\n", p.0, f.name)).collect();
+    let mut text: String =
+        scoreboard(fighters).into_iter().take(8).map(|(f, p)| format!("{p}  {}\n", f.name)).collect();
     if let Some(winner) = rounds.iter().find_map(|r| r.winner.as_ref()) {
         text = format!("{winner} wins!\n\n{text}");
     }

@@ -197,6 +197,69 @@ fn four_play_and_one_joins_late() {
     assert_eq!(names(&mut all[1]), Vec::<String>::new());
 }
 
+#[test]
+fn a_guest_can_rejoin_and_play_another_round_without_duplicate_characters() {
+    let mut online = Playtest::online(2, game, rules);
+    online.start();
+    online[1].input(Steer(true));
+    online.until("the guest moves on the host", WITHIN, |all| all[0].all::<Ship>().iter().any(|ship| ship.0 > 0.0));
+    online[1].input(Steer(false));
+    do_(&mut online[1], |c| c.leave_match());
+    online.until("the old ship is gone", WITHIN, |all| {
+        screen(&all[1]) == Screen::Menu
+            && all[1].all::<Ship>().is_empty()
+            && names(&mut all[0]) == ["Player 0"]
+            && all[0].all::<Ship>().len() == 1
+    });
+    online.join(1);
+    online.until("the guest has a fresh ship", WITHIN, |all| {
+        all.iter_mut().all(|copy| {
+            screen(copy) == Screen::Playing
+                && names(copy) == ["Player 0", "Player 1"]
+                && copy.all::<Ship>().len() == 2
+                && my_ship(copy) == Some(0.0)
+        })
+    });
+    do_(&mut online[0], |c| c.end_match());
+    online.until("both return to the lobby", WITHIN, |all| all.iter().all(|copy| screen(copy) == Screen::Lobby));
+    online.start();
+    online[1].input(Steer(true));
+    online.until("only the guest moves in round two", WITHIN, |all| {
+        all.iter_mut().enumerate().all(|(index, copy)| {
+            let ships = copy.all::<Ship>();
+            ships.len() == 2
+                && ships.iter().any(|s| s.0 > 0.0)
+                && ships.iter().any(|s| s.0 == 0.0)
+                && my_ship(copy).is_some_and(|distance| (distance > 0.0) == (index == 1))
+        })
+    });
+}
+
+#[test]
+fn after_the_host_leaves_both_can_use_the_same_apps_for_a_new_session() {
+    let mut online = Playtest::online(2, game, rules);
+    online.start();
+    online.until("both players have ships", WITHIN, |all| all.iter_mut().all(|copy| copy.all::<Ship>().len() == 2));
+    do_(&mut online[0], |c| c.leave_match());
+    online.until("both menus are clear of the previous session", WITHIN, |all| {
+        all.iter_mut().all(|copy| {
+            session(copy) == Session::None
+                && screen(copy) == Screen::Menu
+                && copy.all::<Player>().is_empty()
+                && copy.all::<Ship>().is_empty()
+        })
+    });
+    assert!(why_left(&mut online[1]).is_some());
+    online.host();
+    online.join(1);
+    online.start();
+    online.until("each player owns a fresh ship", WITHIN, |all| {
+        all.iter_mut().all(|copy| {
+            names(copy) == ["Player 0", "Player 1"] && copy.all::<Ship>().len() == 2 && my_ship(copy) == Some(0.0)
+        })
+    });
+}
+
 /// Two guests are playing when the host does this. How it ended for them.
 fn host_ends_it(how: impl Fn(&mut App), act: impl Fn(&mut World)) -> Vec<Option<Refusal>> {
     let mut all = Playtest::online(3, game, |app| {

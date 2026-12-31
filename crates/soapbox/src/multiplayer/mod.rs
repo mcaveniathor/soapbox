@@ -89,7 +89,7 @@ pub(crate) use players::Entered;
 pub(crate) use players::OnlyAccounts;
 #[cfg(feature = "dedicated-server")]
 pub(crate) use players::send_away;
-pub use players::{Admins, Ban, Bans, Kicked, Player, PlayerEnters, Refusal, Who};
+pub use players::{Admins, Ban, Bans, Kicked, OwnedEntities, Player, PlayerEnters, Refusal, Who, find_owned};
 #[cfg(feature = "dedicated-server")]
 pub(crate) use session::host_dedicated;
 pub use session::{
@@ -105,7 +105,7 @@ pub use voice::VoiceFrom;
 #[cfg(all(feature = "voice-chat", feature = "audio"))]
 pub(crate) use voice::play_voices;
 #[cfg(feature = "voice-chat")]
-pub use voice::{Speaking, TalkWith, Voice, VoiceGroup, VoiceSettings};
+pub use voice::{Speaking, TalkWith, Voice, VoiceGroup, VoiceSettings, sync_team_voice};
 #[cfg(feature = "service-host")]
 pub(crate) use {players::clean_name, transport::protocol_id};
 #[cfg(all(feature = "web", feature = "dedicated-server"))]

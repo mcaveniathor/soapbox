@@ -5,6 +5,10 @@ uses 2D Avian physics. The shooter should see a muzzle flash immediately.
 The target should lose health only when the projectile gets there. Those
 events can be many ticks apart.
 
+This chapter follows the 0.3.0 game. For magazines, rechargeable shields
+and round resets in the development version, see
+[Gameplay traits in three games](gameplay.md).
+
 ## Follow the trigger
 
 | Where to look | What happens |

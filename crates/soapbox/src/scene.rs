@@ -122,6 +122,73 @@ impl Default for SceneLook {
 #[cfg(feature = "2d")]
 pub use camera_2d::Camera2dRig;
 
+/// Put this on a sprite and run [`update_health_bars`] to show a target's health.
+#[cfg(feature = "2d")]
+#[derive(Component, Clone, Copy, Debug)]
+pub struct HealthBar {
+    /// The entity with the health component.
+    pub target: Entity,
+    /// Width at full health.
+    pub width: f32,
+    /// Height in world units.
+    pub height: f32,
+}
+
+/// Resize each [`HealthBar`] sprite. The game controls placement and lifetime.
+/// A missing target leaves the sprite alone, so other health types can use
+/// their own instance of the system.
+#[cfg(feature = "2d")]
+pub fn update_health_bars<H: Component + crate::gameplay::HasHealth>(
+    health: Query<&H>,
+    mut bars: Query<(&HealthBar, &mut Sprite)>,
+) {
+    for (bar, mut sprite) in &mut bars {
+        let Ok(target) = health.get(bar.target) else { continue };
+        resize_bar(&mut sprite, bar.width, bar.height, target.health_fraction());
+    }
+}
+
+/// A sprite showing one component's progress. Use a separate sprite for each
+/// value on the same target, for example fuel and reload.
+#[cfg(feature = "2d")]
+#[derive(Component)]
+pub struct ProgressBar<T: Component> {
+    /// Entity whose component supplies the progress.
+    pub target: Entity,
+    /// Size in world units at full progress.
+    pub size: Vec2,
+    marker: std::marker::PhantomData<T>,
+}
+
+#[cfg(feature = "2d")]
+impl<T: Component> ProgressBar<T> {
+    /// Create a bar and run [`update_progress_bars`] for the same component type.
+    pub fn new(target: Entity, size: Vec2) -> Self {
+        Self { target, size, marker: std::marker::PhantomData }
+    }
+}
+
+/// Resize the sprites for this type of progress. A missing target leaves
+/// the sprite alone. The game controls placement and lifetime.
+#[cfg(feature = "2d")]
+pub fn update_progress_bars<T: Component + crate::gameplay::HasProgress>(
+    values: Query<&T>,
+    mut bars: Query<(&ProgressBar<T>, &mut Sprite)>,
+) {
+    for (bar, mut sprite) in &mut bars {
+        let Ok(value) = values.get(bar.target) else { continue };
+        resize_bar(&mut sprite, bar.size.x, bar.size.y, value.progress());
+    }
+}
+
+#[cfg(feature = "2d")]
+fn resize_bar(sprite: &mut Mut<Sprite>, width: f32, height: f32, value: f32) {
+    let size = Vec2::new(width * crate::gameplay::fraction(value), height);
+    if sprite.custom_size != Some(size) {
+        sprite.custom_size = Some(size);
+    }
+}
+
 #[cfg(feature = "2d")]
 mod camera_2d {
     use bevy::camera::ScalingMode;
@@ -215,5 +282,64 @@ mod camera_2d {
             // Smaller than the view: in the middle.
             assert_eq!(keep_inside(Vec2::new(90.0, 9.0), Vec2::splat(500.0), world), Vec2::ZERO);
         }
+    }
+}
+
+#[cfg(all(test, feature = "2d"))]
+mod tests {
+    use super::*;
+
+    #[derive(Component)]
+    struct Hull(f32);
+
+    impl crate::gameplay::HasProgress for Hull {
+        fn progress(&self) -> f32 {
+            self.0
+        }
+    }
+
+    #[test]
+    fn separate_progress_bars_on_one_target_follow_their_own_values() {
+        use crate::gameplay::HasProgress;
+
+        #[derive(Component)]
+        struct Fuel(f32);
+        impl HasProgress for Fuel {
+            fn progress(&self) -> f32 {
+                self.0
+            }
+        }
+        let mut app = App::new();
+        app.add_systems(Update, (update_progress_bars::<Fuel>, update_progress_bars::<Hull>));
+        let target = app.world_mut().spawn((Fuel(0.25), Hull(0.75))).id();
+        let full = Vec2::new(40., 5.);
+        let fuel = app.world_mut().spawn((ProgressBar::<Fuel>::new(target, full), Sprite::default())).id();
+        let hull = app.world_mut().spawn((ProgressBar::<Hull>::new(target, full), Sprite::default())).id();
+        app.update();
+        assert_eq!(app.world().get::<Sprite>(fuel).unwrap().custom_size, Some(Vec2::new(10., 5.)));
+        assert_eq!(app.world().get::<Sprite>(hull).unwrap().custom_size, Some(Vec2::new(30., 5.)));
+    }
+
+    impl crate::gameplay::HasHealth for Hull {
+        fn health_fraction(&self) -> f32 {
+            self.0
+        }
+    }
+
+    #[test]
+    fn health_bars_follow_their_target_and_stay_within_their_full_width() {
+        let mut app = App::new();
+        app.add_systems(Update, update_health_bars::<Hull>);
+        let target = app.world_mut().spawn(Hull(1.)).id();
+        let bar = app.world_mut().spawn((HealthBar { target, width: 40., height: 5. }, Sprite::default())).id();
+        let size = |app: &App| app.world().get::<Sprite>(bar).unwrap().custom_size.unwrap();
+        for (fraction, width) in [(1.5, 40.), (-0.1, 0.), (f32::NAN, 0.), (0.25, 10.)] {
+            app.world_mut().entity_mut(target).insert(Hull(fraction));
+            app.update();
+            assert_eq!(size(&app), Vec2::new(width, 5.));
+        }
+        app.world_mut().despawn(target);
+        app.update();
+        assert_eq!(size(&app), Vec2::new(10., 5.));
     }
 }
