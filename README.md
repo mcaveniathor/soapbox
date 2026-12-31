@@ -22,6 +22,10 @@ It asks whether the game is 2D or 3D, whether it uses Steam, whether it is
 played online and whether to build it for browsers too. Then `cargo run` in the
 new folder. Replace the sample scene in `src/scene.rs`. In an online game,
 `src/rules.rs` runs the same rules in solo play, on a host and on a server.
+For online games, set the default keys in `src/controls.rs`. Players can
+change them in Settings.
+
+The starter keeps [less debug information](#debug-information) to save memory.
 
 ## Add Soapbox to an existing game
 
@@ -371,6 +375,35 @@ everything that can do is still available.
 | `playtest` | | Tests that play the game without a window |
 
 Each Soapbox version works with one Bevy version. This one is for Bevy 0.20.
+
+## Debug information
+
+Full debug information can take gigabytes of memory and disk space. This
+workspace and the starter keep line numbers for backtraces in your code and
+turn off debug information for dependencies. To use the same settings in an
+existing game, add these profiles to the game's `Cargo.toml`.
+
+```toml
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+```
+
+To inspect variables in your game, enable full debug information for one build.
+
+```sh
+CARGO_PROFILE_DEV_DEBUG=full cargo build
+```
+
+To inspect Bevy and other dependencies too, rebuild them with debug information.
+
+```sh
+cargo --config profile.dev.debug=true --config 'profile.dev.package."*".debug=true' build
+```
+
+To keep this setting, set `debug = true` in both sections.
 
 ## Work on Soapbox
 

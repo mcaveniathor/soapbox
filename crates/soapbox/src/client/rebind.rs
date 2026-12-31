@@ -60,13 +60,17 @@ fn lines(world: &World) -> Vec<Line> {
     let waiting = world.resource::<Rebinding>().waiting;
     // A press on the other device doesn't change what is being chosen.
     let gamepad = waiting.map_or(world.resource::<ActiveDevice>().gamepad, |place| place.gamepad);
+    let names = controls.names();
+    let any = names.iter().any(|name| controls.places(name, gamepad).next().is_some());
     let mut lines = vec![Line::text(match (waiting, gamepad) {
+        (None, false) if !any => "This game has no keys to change. To change gamepad buttons, press one first.",
+        (None, true) if !any => "This game has no buttons to change. To change keys, press one first.",
         (None, false) => "Pick a key to change it. To change gamepad buttons, press one first.",
         (None, true) => "Pick a button to change it. To change keys, press one first.",
         (Some(_), false) => "Press the new key or mouse button. Escape keeps the old one.",
         (Some(_), true) => "Press the new button. Start keeps the old one.",
     })];
-    for name in controls.names() {
+    for name in names {
         let mut places = controls.places(name, gamepad).peekable();
         if places.peek().is_none() {
             continue;
@@ -311,6 +315,15 @@ mod tests {
         press(&mut app, KeyCode::KeyC);
         let notes: Vec<_> = lines(app.world()).into_iter().map(|l| l.note).filter(|n| !n.is_empty()).collect();
         assert_eq!(notes, ["Same as Duck", "Same as Jump"]);
+    }
+
+    #[test]
+    fn an_empty_page_explains_which_device_has_no_bindings() {
+        let mut app = app();
+        app.insert_resource(Controls::default());
+        assert!(lines(app.world())[0].label.contains("no keys to change"));
+        app.world_mut().resource_mut::<ActiveDevice>().gamepad = true;
+        assert!(lines(app.world())[0].label.contains("no buttons to change"));
     }
 
     #[test]

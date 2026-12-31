@@ -11,7 +11,7 @@ default-run = "{{project-name}}"
 [features]
 default = ["client"{% if steam %}, "steam"{% endif %}]
 # The game with its window. See soapbox's README for what else there is.
-client = ["soapbox/client", "soapbox/graphics", "soapbox/{% if dimensions == "2D" %}2d{% else %}3d{% endif %}", "soapbox/audio", "soapbox/default-font"]
+client = ["soapbox/client", "soapbox/graphics", "soapbox/{% if dimensions == "2D" %}2d{% else %}3d{% endif %}", "soapbox/audio", "soapbox/default-font"{% if online %}, "soapbox/controls", "dep:bevy_enhanced_input"{% endif %}]
 {%- if steam %}
 steam = ["soapbox/steam"]
 {%- endif %}
@@ -32,6 +32,8 @@ dev-tools = ["soapbox/dev-tools"]
 bevy = { version = "0.20.1", default-features = false }
 soapbox = { {{lib}}, default-features = false{% if online %}, features = ["multiplayer", "direct-connect", "service"{% if steam %}, "voice-chat"{% endif %}]{% endif %} }
 {%- if online %}
+# Turns keys, mouse and gamepads into actions. Keep the version the one soapbox uses.
+bevy_enhanced_input = { version = "0.27.2", optional = true, default-features = false }
 serde = { version = "1", features = ["derive"] }
 {%- endif %}
 {%- if web and online %}
@@ -70,9 +72,14 @@ type_complexity = "allow"
 # Faster iteration: optimize dependencies even in debug builds.
 [profile.dev]
 opt-level = 1
+# Enough for backtraces with line numbers. All of it takes gigabytes of memory
+# and disk. A debugger needs it to show variables: write `true` here, and below
+# to look into dependencies too.
+debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 3
+debug = false
 
 # Shipping builds: smaller, faster executable at the cost of longer link time.
 [profile.release]

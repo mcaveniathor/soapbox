@@ -6,6 +6,7 @@
 {%- if online %} What happens goes in `rules.rs`, and how it
 //! looks in `scene.rs`.
 
+mod controls;
 mod scene;
 {%- else %} Put your game in `scene.rs`.
 
@@ -32,7 +33,7 @@ fn main() -> AppExit {
 {%- endif %}
     game.settings::<GameplaySettings>()
         .build()
-        .add_plugins({% if online %}(rules::plugin, scene::plugin){% else %}scene::plugin{% endif %})
+        .add_plugins({% if online %}(rules::plugin, scene::plugin, controls::plugin){% else %}scene::plugin{% endif %})
         .add_settings_rows(
             Tab::new("Gameplay"),
             [
