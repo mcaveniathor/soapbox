@@ -16,12 +16,13 @@ test both without opening a window.
 | Make a level look and sound right | [Cameras and lighting](scene.md) and [sound](feedback.md) |
 | Take a solo game online | [Prediction and authority](multiplayer.md), then [follow a shot through Arena](shots.md) |
 | Give players something to carry or trade | [Items](items.md), [stockpiles](resources.md) and [trades](economy.md) |
+| Try the development games | [Gameplay traits in Arena, Drift Salvage and Alder Bay](gameplay.md) |
 | Prepare a build | [Desktop and Steam](shipping.md) or [servers and browsers](servers.md) |
 | Work with a coding agent | [Agent guide](agents.md) |
 
 ## Versions and reference
 
-The examples use [Soapbox 0.3.0](https://github.com/mcaveniathor/soapbox/tree/v0.3.0)
+The tutorial and release examples use [Soapbox 0.3.0](https://github.com/mcaveniathor/soapbox/tree/v0.3.0)
 with Bevy 0.20.1. You should be comfortable reading Rust functions and Bevy
 queries. The [feature guide](features.md) explains which dependencies to turn on.
 

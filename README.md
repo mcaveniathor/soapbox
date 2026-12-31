@@ -5,7 +5,8 @@ to [Bevy](https://bevy.org) games. Turn on multiplayer, Steam or dedicated
 servers as needed. Your game still runs in a normal Bevy `App`.
 
 This guide covers the [published 0.3.0 release](https://github.com/mcaveniathor/soapbox/tree/v0.3.0).
-Use that tag for the examples below. The default branch may differ.
+Use that tag for the release examples below. Sections marked **development version**
+use the source on `main`.
 
 Soapbox 0.3 uses Bevy 0.20.1 and requires Rust 1.97.1 or newer. Desktop comes
 first. Browser builds have fewer effects and get less testing.
@@ -22,6 +23,18 @@ For plain Markdown, start at [llms.txt](https://mcaveniathor.github.io/soapbox/l
 The [Symposium guide](https://mcaveniathor.github.io/soapbox/symposium.html)
 includes nine standalone recipes and instructions for building a coding
 agent skill with Symposiast.
+
+From a checkout of `main`, try [Drift Salvage](https://github.com/mcaveniathor/soapbox/tree/main/examples/salvage)
+with `cargo run -p salvage`. Up to four players share cargo, hand off tools
+and repair a relay. This example was added after the 0.3.0 release.
+
+For a single-player city builder, try [Alder Bay](https://github.com/mcaveniathor/soapbox/tree/main/examples/town)
+with `cargo run -p town` from the same checkout. Lay roads, feed residents,
+balance taxes and upkeep, and save a town partway through a day.
+
+[Gameplay traits in three games](https://mcaveniathor.github.io/soapbox/gameplay.html)
+follows a reload, a cooperative repair and a construction order from input
+to the rules. It includes test commands for all three games.
 
 ## Start a game
 
@@ -293,6 +306,259 @@ it changes hands.
 See [resource management](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/docs/resources.md) for handling shortages, shared
 stock and online play.
 
+## Save games in the development version
+
+Enable `save-games` and add `serde` with its `derive` feature. Choose what
+survives a restart. For example, store the level and the keys the player found.
+
+```rust
+use serde::{Deserialize, Serialize};
+use soapbox::prelude::*;
+
+#[derive(Resource, Clone, Serialize, Deserialize)]
+struct Progress {
+    level: u32,
+    keys: Vec<String>,
+}
+
+impl SaveGame for Progress {
+    const VERSION: u32 = 1;
+}
+
+fn checkpoint(files: &SaveGames, progress: &Progress) -> Result<(), SaveError> {
+    files.save(0, progress)
+}
+
+fn continue_game(files: &SaveGames) -> Result<Progress, SaveError> {
+    files.load(0)
+}
+```
+
+`Game` installs `SaveGames` for windowed and headless apps. On desktop,
+slot 0 lives in `<preferences>/<game id>/saves/0.json`. Replace the resource
+with `SaveGames::in_dir(path)` to choose another folder. Check `files.exists(0)`
+to offer a Continue button. Handle load errors before leaving the menu.
+
+Implement `SaveGame::validate` to reject impossible states on save and load.
+Increase `VERSION` for incompatible changes. Loading a different version
+returns `SaveError::Version`. Writes replace the previous file atomically.
+File operations are synchronous, so use a menu action outside predicted
+ticks.
+
+### Autosaving
+
+Choose an automatic slot and supply a Bevy system that returns a snapshot.
+For the `Progress` resource above, use a separate slot for automatic saves.
+
+```rust
+fn capture(progress: Res<Progress>) -> Result<Option<Progress>, SaveError> {
+    Ok(Some(progress.clone()))
+}
+
+fn enable_saves(app: &mut App) {
+    app.add_autosave(1, capture);
+}
+```
+
+Send `AutosaveRequested` with a `MessageWriter` after an action worth saving.
+For predicted games, send it from a cue observer. Soapbox combines requests
+and timer ticks into one capture per registration in `PostUpdate`. Only the
+copy in charge saves during `Screen::Playing`. Return `Ok(None)` to skip a
+checkpoint, for instance after finishing the game. Observe `AutosaveFailed`
+to show the player which slot failed and why. Load with `files.load::<Progress>(1)`.
+
+With `client`, register `.settings::<AutosaveSettings>()` before `.build()`
+and call `app.add_settings_rows(Tab::new("Gameplay"), AutosaveSettings::rows())`.
+The player can choose **Actions** (default), **Timer**, **Both** or **Off**.
+Headless games can set the same resource directly. The timer defaults to
+60 seconds of game time and stops while game time is paused.
+
+Drift Salvage uses slot 0 for manual saves and slot 1 for autosaves. On
+resume, the host loads once and replicates the resulting mission to the crew.
+
+## Gameplay traits in the development version
+
+Implement these traits on the components your game already uses. Import
+them from `soapbox::prelude`. The rules work without a window.
+
+| Trait | What the game supplies | What Soapbox provides |
+| --- | --- | --- |
+| `PlayerOwned` | The owner's slot in this match | With `multiplayer`, `find_owned` searches a query and `OwnedEntities<T>::for_player` looks up a sender's character |
+| `Scored` | An ordered score | `scoreboard` keeps the player references for drawing names. `standings` returns slots and scores |
+| `WinCondition` | A result when play should end | `FirstToScore` for score goals and `winning_player` for ranked outcomes |
+| `RoundRules` | Readiness, win checks, delays and the next step | `advance_round` moves through waiting, countdown, play and celebration, returning the end decision once |
+| `Objective<State>` | A goal ID, progress and prerequisites | `active_objectives` lists unfinished goals in order, `objective_progress` gives the mean and `AllObjectivesComplete` checks for a win |
+| `MovementInput` | A requested direction in 2D or 3D | `limited_direction`, `velocity` and `displacement` reject invalid input and limit diagonal speed |
+| `Targetable` | A position, stable key and optional eligibility check | `nearest_target`, `targets_in_range`, `nearest_enemy` and `lowest_health_ally` |
+| `MovingTarget` | A target's world velocity | `predicted_position`, `intercept_time` and `intercept_direction` for constant velocity in 2D or 3D |
+| `SteeringAgent` | Position, velocity, speed and acceleration limits | `seek`, `flee`, `arrive`, `pursue` and `evade` return the next velocity. Use `orbit` in 2D |
+| `Requirement<State>` | A check and the reason it failed | `first_failure`, `unmet_requirements`, `all_of` and `any_of` for previews and rules |
+| `TriggerZone` | A test for whether a point is inside | `ZoneOccupants` tracks consecutive ticks and reports entry, continued presence and exit in key order |
+| `Regenerating` | A supply with `HasCharges`, a timer and a recovery rate | `spend_and_delay` postpones recovery and `regenerate` returns the amount restored each tick |
+| `LootTable` | Guaranteed rewards, weighted entries and draw rules | `roll_loot` uses a seeded `Rng` to draw item IDs and inclusive quantities with or without replacement |
+| `PickupRule<Actor>` | Trigger, location, radius and eligibility | `can_pick_up` checks one attempt and `pickup_winner` resolves a contest by distance and stable key |
+| `SpawnPoint` | A position, stable key and availability | `random_spawn`, `nearest_spawn`, `safest_spawn` and `team_spawn` skip blocked points |
+| `TeamMember` | A team ID | `can_damage` checks friendly fire, `team_score` adds scores, and `last_team_standing` checks survivors |
+| `HasHealth` | A fraction from zero to one | `is_dead`, `is_injured` and, with `2d`, `update_health_bars::<Health>` for sprites with `HealthBar` |
+| `Damageable` | How a hit changes health and any excess damage | `damage` reports a kill once and skips dead targets |
+| `TimedAction` | The action, its duration and remaining ticks | `start_action`, `cancel_action`, `tick_action` and `action_progress` for interruptible work |
+| `HasCooldown` | A remaining tick count and the full delay | `ready`, `restart`, `cooldown_progress` and systems that count down |
+| `Equippable` | Which slots an item fits | `Equipment` checks both sides of a swap. With `items`, `Items::equip` checks a carrier place before taking an object |
+| `HasCharges` | Current and maximum uses | `try_consume` spends the full cost or nothing. `replenish` and `refill` respect capacity |
+| `HasLifetime` | Fixed ticks left | `tick_lifetimes` stops at zero. Run `despawn_expired` afterward to remove disposable entities |
+| `StatusEffect` | A kind, a lifetime and a stacking policy | `apply_effect` can replace, refresh, extend, stack or ignore repeated effects. `tick_effects` removes expired ones |
+| `StatModifier` | A stat ID and a flat, percentage or multiplicative change | `modified_stat` combines matching modifiers and clamps the result |
+| `HasProgress` | A fraction from zero to one | `percent`, `is_complete` and, with `2d`, a sprite bar for each value |
+| `Recipe` | Ingredients and products for one batch | With `resources`, a stockpile can list shortages, preview and craft |
+| `TradeOffer` | What one side gives and receives | With `resources`, `missing_for_trade` lists shortages on both sides, `can_trade` checks space too and `trade` exchanges the full amounts |
+| `Interactor` | A position and reach | With `interactions`, `within_reach` checks one target and `Interactions::for_actor` starts a search |
+| `Interactable` | What a target offers this actor | With `interactions`, `target` checks reach and ranks the offer alongside manual ones |
+
+Arena supplies a query of `(&Fighter, &Points)` to both score helpers.
+Higher scores come first, with lower slots first for equal scores.
+Use one row per player. Slots can be reused when players leave.
+
+Arena uses `winning_player(&FirstToScore(10), fighters.iter())` to pick
+the winner in that same order. Arena and Drift Salvage start in `RoundPhase::Playing`.
+Arena's `RoundRules` allow five seconds to celebrate, then the host returns
+to the lobby or a solo game or dedicated server starts the next round.
+Drift Salvage waits for the host to press Use. Games that need a ready
+check can start in `RoundPhase::Waiting` and set `countdown_ticks`.
+
+Drift Salvage uses `AllObjectivesComplete(&OBJECTIVES)` as its win condition.
+The crew collects scrap, buys a patch, delivers fuel and repairs the relay.
+Fuel can arrive early. Hints follow the first active goal. Spent scrap stays
+in the shop and the restored signal counts as delivered fuel, so completing
+a step never undoes an earlier one.
+
+Both games implement `MovementInput` on the input they send. Arena sets
+physics velocity with `input.velocity(speed)`. Drift Salvage adds
+`input.displacement(speed, time.delta_secs())` to a pilot's position and
+clamps it to the deck. To adjust speed, `modified_stat` adds flat bonuses,
+applies the sum of percentage changes, multiplies by each factor and
+clamps once at the end. A fuel can gives its carrier `Modifier::Percent(-25.)`.
+Arena's speed boost gives `Modifier::Percent(50.)`.
+
+Arena bots use `nearest_target` and aim with
+`intercept_direction(me.0, SHOT_SPEED, &them)`. This assumes a straight
+shot and constant target velocity. If the target cannot be intercepted,
+the bot aims at its current position. Bots pursue, orbit and evade their
+opponents. Drift Salvage uses `arrive` to slow an escort drone near its pilot.
+
+Alder Bay uses the same placement requirements for mouse previews and
+construction orders. A park checks distance in city blocks with
+`TriggerZone`. Clearing woods rolls a timber reward once per lot.
+Timber regenerates according to the number of connected sawmills.
+
+Arena passes nearby fighters to `pickup_winner` in automatic mode. Only
+eligible fighters compete, with the lower player slot winning a tie.
+Drift Salvage checks `can_pick_up` in manual mode when showing a prompt
+and again when the host resolves Use.
+
+### Input and gameplay actions
+
+Use `bevy_enhanced_input` for bindings and gestures such as a button press
+or a hold. The game decides whether a request succeeds and how long the
+work takes. For example, pressing Reload requests a reload. `TimedAction`
+lets the reload continue after release and lets a weapon switch interrupt
+it. `HasCooldown` keeps the firing delay on the weapon. These checks run
+on the host and work for bots and headless tests too.
+
+In Arena, `remember_presses` collects action starts after enhanced input
+runs each frame. `steer` consumes them once on the next fixed tick. An
+idle gamepad leaves mouse aim available. Release the stick to keep aiming
+in its last direction, then move the mouse to take over.
+
+### Try the carbine in Arena
+
+Run `cargo run -p arena` and walk over either cyan carbine. Hold Shoot to
+fire the 12-round magazine. Press **R** or the gamepad's **west button**
+to reload, even with rounds left. Reloading takes one second and blocks
+firing. Spare magazines are unlimited.
+
+- Press **Q** or the gamepad's **north button** to switch between pistol
+  and carbine. Switching cancels a reload and keeps the rounds left.
+- Press **G** or the **east button** to drop the carbine, even while
+  carrying the pistol. Step away before picking it back up. Anyone else
+  can take it immediately with its remaining rounds. Unclaimed guns
+  disappear after 30 seconds.
+- Run over the gold arrows in the center for four seconds of 50% faster
+  movement. Both weapon and speed pads restock after eight seconds.
+- Each shield stops two hits. Five seconds after the last hit, one cell
+  returns. The second takes two more seconds. Stand in the green clinic
+  at the bottom for one uninterrupted second per health point.
+- Open the crate at the top for a shield cell if it fits and either a
+  4–8 second sprint or a carbine with 6–12 rounds. If you already have a
+  carbine you always get the sprint and keep your magazine.
+
+You can rebind all these controls. On a knockout, the fighter drops the
+carbine, loses the speed boost and respawns with the pistol. Arena uses
+`safest_spawn` to pick the open start farthest from the nearest opponent.
+A new round clears dropped guns and shots in flight, refills the pads,
+and returns each fighter to their starting spot with full health and shields.
+
+Arena runs `tick_cooldowns_filtered::<Gun, Simulated>` before `shoot` in
+`FixedUpdate`. The pistol recharges its single shot in 17 ticks. The
+carbine fires every six ticks while `gun.try_consume(1)` succeeds.
+`start_action` starts a separate reload timer, so `cancel_action` leaves
+the firing delay intact. Only a completed `tick_action` calls
+`gun.refill()`. The host uses
+`damage(&mut *health, 1).killed` to decide when to award a point.
+
+To show the reload, Arena implements `HasProgress` on `Gun` using
+`action_progress(self)` during a reload and `self.cooldown_progress()`
+between shots. Put `ProgressBar::<Gun>::new(fighter, size)` on
+a sprite and run `update_progress_bars::<Gun>` in `PostUpdate`. Two bars can
+follow different components on the same fighter.
+
+### Crafting and team play
+
+Drift Salvage defines the fuel and patch needed to repair its relay once in
+`impl Recipe for Repair`. Use `cargo.missing(&Repair)?` to list the shortfall
+for each ingredient. The prompt checks `cargo.can_craft(&Repair)`, which
+also checks space for the result. On the host, `cargo.craft(&Repair)?`
+checks again and makes the whole change at once. The pilot must stay
+within reach with the spanner for the two-second repair. An interrupted
+repair leaves the patch and fuel available.
+
+The exchange uses one `PatchOffer` for the prompt, the host's trade and
+rebuilding the shop from a checkpoint. Preview with
+`cargo.can_trade(&shop, &PatchOffer)`. Calling
+`cargo.trade(&mut shop, &PatchOffer)?` rechecks both stockpiles, so a
+second buyer cannot pay for a patch that just sold.
+
+With `voice-chat`, put the team component on each `Player` and run
+`sync_team_voice::<Team>.run_if(in_charge)` after team assignments in
+`FixedUpdate`. Each team ID must convert to a distinct `u32`. This system
+manages all player voice groups. Players without a team share a channel.
+
+## Nearby actions in the development version
+
+Enable `interactions` for rules in 2D or 3D. Start a search per player and
+button. Supply stable keys to break ties, such as replicated player slots.
+
+```rust
+use soapbox::prelude::*;
+
+let mut nearby = Interactions::new(Vec2::ZERO, 3.0);
+nearby.blocked(Vec2::X, 1, "Needs a key");
+nearby.offer(Vec2::Y * 2.0, 2, "lever", "Pull lever");
+assert_eq!(nearby.finish().unwrap().into_action(), Some("lever"));
+```
+
+Drift Salvage uses `Interactions::for_actor(pilot)` for both using objects
+and passing gear. The pilot supplies the same origin and reach for both.
+For each potential recipient it calls
+`nearby.target(other.at, other.slot, pilot, &recipient)`. The recipient's
+`Interactable` implementation returns `None` for the pilot themself,
+`Some(InteractionChoice::blocked(reason))` for full hands or
+`Some(InteractionChoice::available(action, prompt))` to allow the pass.
+
+The nearest usable target wins. If all nearby targets are blocked, the
+closest one explains why. With `controls`, attach `InteractionHint::new("Use")`
+to a UI label and call `hint.show(choice.as_ref())` each update, including
+when the search returns `None`. Repeat the search on the host before acting.
+
 ## Test the rules
 
 With the feature `playtest`, a test plays the game without a window, tick by
@@ -445,6 +711,8 @@ everything that can do is still available.
 | `feel` | | Shake, rumble, flashes, particles and sounds for cues, and settings for them |
 | `steam` | | Steam, its overlay and controller pictures |
 | `multiplayer` | | Hosting, joining, players, shared state, prediction, a lobby |
+| `save-games` | | Save, autosave and load versioned checkpoints on disk (after 0.3.0) |
+| `interactions` | | Choose a nearby action and show why it may be blocked (after 0.3.0) |
 | `items` | | Things that people pick up, carry, hand over and put down |
 | `resources` | | Store, transfer, convert and trade supplies |
 | `direct-connect` | | Join by address, without Steam |

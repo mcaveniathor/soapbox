@@ -24,6 +24,11 @@ both have produced the same short direction vector.
    still checks the received vector. Anyone can send input without using
    the game's controls.
 
+A held direction can be read on every tick. For a one-time action, a
+press and release can fall between two fixed ticks. See how the development
+version of [Arena remembers a reload press](gameplay.md#from-a-press-to-a-reload)
+and consumes it once.
+
 ## Add a brake to Relay
 
 In `src/controls.rs`, add a row beside `Slow` inside `match_buttons`.

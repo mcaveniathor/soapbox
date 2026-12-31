@@ -25,6 +25,10 @@ before adapting a recipe.
    Offline starters put the scene in `src/scene.rs` and omit the online
    rules, controls, tests and server files.
 
+For a checkout of `main`, see [the development games](gameplay.md) for
+fixed-tick input, interruptible work, saved checkpoints and grid placement.
+Verify the dependency revision before using those APIs in a released game.
+
 ## Find the right file
 
 | Task | Edit first | Check |
