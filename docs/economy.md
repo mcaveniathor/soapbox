@@ -142,8 +142,9 @@ cargo test -p soapbox --no-default-features --features resources,playtest,direct
 Consider a separate feature when two games need the same rules for offers,
 reservations or trade confirmation. Keep the following cases distinct.
 
-- **Unique items.** Give a tool with wear its own entity. A sale must check payment
-  and the actual handoff together. A failed handoff must leave the
+- **Unique items.** A particular tool with wear belongs to
+  [`Items`](../crates/soapbox/src/items.rs). A sale must check payment
+  and the actual handoff together. A failed `Items::give` must leave the
   buyer's money intact. Counting a kit and handing over a unique object
   are different operations.
 - **Private or restricted funds.** Try a separate stockpile with its own

@@ -39,6 +39,8 @@ steam = ["dep:steamworks", "dep:libc", "lightyear?/steam"]
 # Players, shared game state, messages, hosting and joining, and prediction of
 # the player's own movement.
 multiplayer = ["dep:lightyear", "dep:serde", "bevy/serialize", "bevy/bevy_curve"]
+# Things that people pick up, carry, hand over and put down.
+items = ["multiplayer"]
 # Store, move, convert and trade supplies.
 resources = []
 # Avian physics, also predicted and judged fairly online.
