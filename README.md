@@ -206,7 +206,7 @@ Use `transfer` to move supplies one way. For a trade, use
 for one kit. If either side lacks supplies or space, both keep what they had.
 See [trading supplies](docs/economy.md) for prices and online purchases.
 
-Put a stockpile on a fuel can so its contents go with it when
+With `items`, put a stockpile on a fuel can so its contents go with it when
 it changes hands.
 See [resource management](docs/resources.md) for handling shortages, shared
 stock and online play.
@@ -289,6 +289,11 @@ Copies of the game can only play together if they have the same version. Give
 `.online_version("3")` to let updates that don't change the rules play with
 older ones.
 
+- **Items.** With `items`, people carry things: one in their hands, and more in
+  as many other places as the game gives them. Rules use `Items` to take, put
+  away, hand over and drop, and everyone sees the same. When two people reach
+  for one thing, one of them gets it, and whoever leaves the match leaves theirs
+  behind. What the items are, do and look like is up to the game.
 - **Physics.** `physics-2d` and `physics-3d` keep Avian's bodies in step.
   `Shots` tests a shot against where the shooter saw everyone. `Projectiles`
   does the same for shots that take time to arrive, and lets them fall if you
@@ -317,6 +322,7 @@ everything that can do is still available.
 | `feel` | | Shake, rumble, flashes, particles and sounds for cues, and settings for them |
 | `steam` | | Steam, its overlay and controller pictures |
 | `multiplayer` | | Hosting, joining, players, shared state, prediction, a lobby |
+| `items` | | Things that people pick up, carry, hand over and put down |
 | `resources` | | Store, transfer, convert and trade supplies |
 | `direct-connect` | | Join by address, without Steam |
 | `voice-chat` | | Players talk to each other. Talking needs `steam` |

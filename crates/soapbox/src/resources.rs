@@ -1,8 +1,9 @@
 //! Supplies that a game stores, moves, trades and uses up.
 //!
 //! Give each container a [`Stockpile`]. The game names the kinds of supplies
-//! and chooses a whole unit for each, such as rounds or millilitres. Put
-//! a stockpile on a fuel can so its contents go with it when it changes hands.
+//! and chooses a whole unit for each, such as rounds or millilitres. With
+//! `items`, put an `Item` and a stockpile on the same can so the fuel goes
+//! with it when it changes hands.
 //!
 //! A crew delivers fuel to a station. If the workshop can't make a kit,
 //! the generator can still use the fuel on the same tick.

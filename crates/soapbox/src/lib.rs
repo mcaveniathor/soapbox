@@ -34,6 +34,7 @@
 //! | `feel` | Shake, rumble, flashes, particles and sounds for cues, and settings for them ([`feel`]) |
 //! | `steam` | Steam, its overlay and controller pictures ([`steam`]) |
 //! | `multiplayer` | Hosting, joining, players, shared state, prediction, a lobby ([`multiplayer`]) |
+//! | `items` | Things that people pick up, carry, hand over and put down ([`items`]) |
 //! | `resources` | Store, transfer, convert and trade supplies ([`resources`]) |
 //! | `direct-connect` | Join by address, without Steam |
 //! | `voice-chat` | Players talk to each other. Talking needs `steam`, hearing needs `audio` ([`multiplayer::Voice`]) |
@@ -59,6 +60,8 @@ pub mod feel;
 mod game;
 #[cfg(feature = "graphics")]
 pub mod graphics;
+#[cfg(feature = "items")]
+pub mod items;
 #[cfg(feature = "multiplayer")]
 pub mod multiplayer;
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
@@ -86,6 +89,8 @@ pub mod prelude {
     #[cfg(feature = "controls")]
     pub use crate::buttons;
     pub use crate::cues::{AppCueExt, Cue, CueCommands};
+    #[cfg(feature = "items")]
+    pub use crate::items::{Carrier, HANDS, Held, Item, Items};
     #[cfg(feature = "multiplayer")]
     pub use crate::replicate;
     #[cfg(feature = "resources")]

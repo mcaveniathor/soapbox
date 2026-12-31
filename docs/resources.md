@@ -32,7 +32,7 @@ same tick**. The error tells the game what prevented the operation.
 | Game concept | Representation | Example |
 | --- | --- | --- |
 | Interchangeable units | A `Stockpile<K>` component on the entity that holds them | Fuel in a tank, ammunition in a depot, a team's building materials |
-| A particular object | A game-defined component on an entity | A dented fuel can with its own condition and holder |
+| A particular object | Soapbox [`Item`](../crates/soapbox/src/items.rs) | A dented fuel can with its own condition and holder |
 | A container someone can carry | Both components on the same entity | Hand over the can and its remaining fuel goes with it |
 | Shared rules and definitions | A game-defined Bevy `Resource` | Recipes, machine speeds, difficulty settings |
 | Work in progress | A game component on the machine | Next production tick, power state, priority |
@@ -146,12 +146,12 @@ owner from a reused player slot.
 ## Try the station rules
 
 The [playtests](../crates/soapbox/tests/resources.rs) run the three cases
-above. With `direct-connect`, a guest requests a transfer and a third
-player joins after it completes.
+above. With `items` they also check a handoff and a drop. With `direct-connect`,
+a guest requests a transfer and a third player joins after it completes.
 
 ```sh
 cargo test -p soapbox --no-default-features --features resources,playtest --test resources
-cargo test -p soapbox --no-default-features --features resources,playtest,direct-connect --test resources
+cargo test -p soapbox --no-default-features --features resources,playtest,items,direct-connect --test resources
 ```
 
 ## Where to go after the station

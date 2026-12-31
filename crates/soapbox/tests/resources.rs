@@ -236,6 +236,27 @@ fn a_sale_lets_the_station_pay_for_more_scrap() {
     assert_eq!(counts(&play, shop), [2, 5, 0]);
 }
 
+#[cfg(feature = "items")]
+#[test]
+fn a_half_full_can_keeps_its_fuel_when_handed_over_and_dropped() {
+    let mut play = Playtest::new(Game::new("station", "Station", "1"), |_| {});
+    play.start();
+    let world = play.world_mut();
+    for number in 0..2 {
+        world.spawn(Carrier { number, places: 1 });
+    }
+    let id = world.spawn((Item::default(), can(2))).id();
+    let mut state = bevy::ecs::system::SystemState::<Items>::new(world);
+    let mut items = state.get_mut(world).unwrap();
+    assert!(items.take(0, id));
+    assert!(items.give(0, 1));
+    assert_eq!(items.in_hands(1), Some(id));
+    assert_eq!(world.get::<Stock>(id), Some(&can(2)));
+    assert_eq!(state.get_mut(world).unwrap().put_down(1), Some(id));
+    assert_eq!(world.get::<Item>(id).unwrap().held, None);
+    assert_eq!(world.get::<Stock>(id), Some(&can(2)));
+}
+
 #[cfg(feature = "direct-connect")]
 mod online {
     use super::*;
