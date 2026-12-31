@@ -1,11 +1,15 @@
-//! Soapbox: the parts every game needs, on top of [Bevy](bevy).
+//! Menus, saved settings, graphics, audio and multiplayer for [Bevy](bevy) games.
+//! With the default features, spawn a 3D camera at startup so the menu can draw.
 //!
 //! ```no_run
-//! # #[cfg(feature = "client")] {
+//! # #[cfg(feature = "3d")] {
 //! use soapbox::prelude::*;
 //!
 //! Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
 //!     .build()
+//!     .add_systems(Startup, |mut commands: Commands| {
+//!         commands.spawn((Camera3d::default(), MainCamera));
+//!     })
 //!     .add_systems(OnEnter(Screen::Playing), || info!("Go!"))
 //!     .run();
 //! # }
@@ -13,7 +17,9 @@
 //!
 //! [`Game`] returns a normal Bevy [`App`](bevy::prelude::App), so everything
 //! Bevy can do still works. The game's own `Cargo.toml` also has to list `bevy`,
-//! because Bevy's derives look for it there.
+//! because Bevy's derives look for it there. Use
+//! [soapbox-build](https://docs.rs/soapbox-build/) to ship the bundled font
+//! license or Steam runtime alongside the game.
 //!
 //! How to start a game and use each part is in the
 //! [README](https://github.com/mcaveniathor/soapbox#readme), and how to run

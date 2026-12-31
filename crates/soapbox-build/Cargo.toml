@@ -1,6 +1,10 @@
 [package]
 name = "soapbox-build"
-description = "For the build.rs of a Soapbox game: puts Steam's library and the game's own files next to the program."
+description = "Build script helper for Soapbox games that copies assets, licenses and the Steam runtime next to the executable"
+readme = "README.md"
+documentation = "https://docs.rs/soapbox-build"
+keywords = ["bevy", "gamedev", "build-script", "steam"]
+categories = ["game-development", "development-tools::build-utils"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

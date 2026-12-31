@@ -6,12 +6,12 @@ members = ["crates/soapbox", "crates/soapbox-build", "examples/arena"]
 exclude = ["starter", "target"]
 
 [workspace.package]
-version = "0.2.1"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.97.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/mcaveniathor/soapbox"
-publish = false
+publish = ["crates-io"]
 
 # Faster iteration: optimize dependencies even in debug builds.
 [profile.dev]

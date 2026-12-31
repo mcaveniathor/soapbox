@@ -400,7 +400,7 @@ dependencies = [
 
 [[package]]
 name = "arena"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "bevy",
  "bevy_enhanced_input",
@@ -8474,7 +8474,7 @@ dependencies = [
 
 [[package]]
 name = "soapbox"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "audioadapter-buffers",
  "avian2d",
@@ -8503,7 +8503,7 @@ dependencies = [
 
 [[package]]
 name = "soapbox-build"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "serde_json",
 ]

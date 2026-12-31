@@ -1,41 +1,70 @@
 # Soapbox
 
-The parts every game needs, on top of [Bevy](https://bevy.org): saved settings,
-menus, pause, gamepads, graphics and sound settings. Steam, multiplayer, servers
-and ranks are there when a game wants them. A new game starts from an empty scene
-with all of that already working.
+Soapbox adds menus, pause, saved settings, gamepad support, graphics and audio
+to [Bevy](https://bevy.org) games. Turn on multiplayer, Steam or dedicated
+servers as needed. Your game still runs in a normal Bevy `App`.
 
-It is made for desktop games. Browser builds are an extra: they can't do every
-effect, and they are tested less.
+Soapbox 0.3 uses Bevy 0.20.1 and requires Rust 1.97.1 or newer. Desktop comes
+first. Browser builds have fewer effects and get less testing.
+
+[API reference](https://docs.rs/soapbox/) · [Features](#features) ·
+[Arena example](https://github.com/mcaveniathor/soapbox/tree/main/examples/arena) ·
+[Server guide](https://github.com/mcaveniathor/soapbox/blob/main/docs/servers.md)
 
 ## Start a game
 
 ```sh
 cargo install cargo-generate
-cargo generate --git https://github.com/mcaveniathor/soapbox starter
+cargo generate --git https://github.com/mcaveniathor/soapbox --tag v0.3.0 starter
 ```
 
 It asks whether the game is 2D or 3D, whether it uses Steam, whether it is
 played online and whether to build it for browsers too. Then `cargo run` in the
-new folder. `src/scene.rs` has a camera, a light, some ground and a cube to
-replace. An online game also has `src/rules.rs`, which runs the same way alone,
-for a host and on a server.
+new folder. Replace the sample scene in `src/scene.rs`. In an online game,
+`src/rules.rs` runs the same rules in solo play, on a host and on a server.
 
-`examples/arena` is a small shooter that uses nearly everything here. The
-[documentation](https://mcaveniathor.github.io/soapbox/) describes every type and
-function, as of the latest `main`.
+## Add Soapbox to an existing game
 
-To use the APIs in this guide, follow the same branch as the starter.
-Commit the game's `Cargo.lock` to keep the revision you tested.
+Add both dependencies to `Cargo.toml`. Bevy's derives need `bevy` by name.
+Soapbox enables the Bevy features it uses.
 
 ```toml
 [dependencies]
-soapbox = { git = "https://github.com/mcaveniathor/soapbox", branch = "main" }
+soapbox = "0.3.0"
 bevy = { version = "0.20.1", default-features = false }
+
+[build-dependencies]
+soapbox-build = "0.3.0"
 ```
 
-It is not on crates.io. It is young: things will still change between versions,
-and so far it has only been tried on Linux.
+In `build.rs`, copy the bundled font license and, when enabled, Steam's
+library next to the executable. See [soapbox-build](https://docs.rs/soapbox-build/)
+for adding your own files.
+
+```rust
+fn main() {
+    soapbox_build::Files::new().copy();
+}
+```
+
+In `src/main.rs`, spawn a camera at startup so the menu can draw before play begins.
+
+```rust
+use soapbox::prelude::*;
+
+fn main() -> AppExit {
+    Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
+        .build()
+        .add_systems(Startup, |mut commands: Commands| {
+            commands.spawn((Camera3d::default(), MainCamera));
+        })
+        .run()
+}
+```
+
+For a server or a test without a window, set `default-features = false` on
+`soapbox`. A game that uses neither Steam nor the bundled font can omit the
+build script and its dependency.
 
 ## How it works
 
@@ -194,8 +223,11 @@ tick and as fast as the computer can. It does the same every time:
 
 ```toml
 [dev-dependencies]
-soapbox = { git = "https://github.com/mcaveniathor/soapbox", branch = "main", default-features = false, features = ["playtest"] }
+soapbox = { version = "0.3.0", default-features = false, features = ["playtest"] }
 ```
+
+This test uses the online starter's rules. The game enables `multiplayer`
+and registers `Steer` with `add_player_input` so the test can supply input.
 
 ```rust
 #[test]
@@ -304,7 +336,7 @@ older ones.
 - **Voice.** Set `Voice::mic_wanted` while the push-to-talk key is down. Players
   talk with friends only, until they change it. In 3D, `VoiceFrom` lets a voice
   come from the head of a figure.
-- **Servers, ranks and browser games.** See [docs/servers.md](docs/servers.md).
+- **Servers, ranks and browser games.** See the [server guide](https://github.com/mcaveniathor/soapbox/blob/main/docs/servers.md).
 
 It is built on [lightyear](https://github.com/cBournhonesque/lightyear), and
 everything that can do is still available.
@@ -364,7 +396,8 @@ libxkbcommon-dev`.
 
 ## License
 
-Soapbox is under the [MIT](LICENSE-MIT) or the [Apache 2.0](LICENSE-APACHE)
+Soapbox is under the [MIT](https://github.com/mcaveniathor/soapbox/blob/main/LICENSE-MIT)
+or the [Apache 2.0](https://github.com/mcaveniathor/soapbox/blob/main/LICENSE-APACHE)
 license, whichever you prefer. Unless you say otherwise, what you contribute is
 under both, without further conditions.
 

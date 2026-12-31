@@ -1,12 +1,20 @@
 [package]
 name = "soapbox"
-description = "The parts every game needs, on top of Bevy: startup, saved settings, menus, pause and gamepad support."
+description = "Menus, saved settings, graphics, audio, multiplayer and dedicated servers for Bevy games"
+readme = "../../README.md"
+documentation = "https://docs.rs/soapbox"
+keywords = ["bevy", "gamedev", "multiplayer", "menus", "steam"]
+categories = ["game-development"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+targets = ["x86_64-unknown-linux-gnu"]
 
 [features]
 default = ["client", "graphics", "3d", "audio", "default-font"]

@@ -1,6 +1,6 @@
-//! For the `build.rs` of a Soapbox game. Puts the files the game needs next
-//! to the program, so it also runs when started outside of Cargo, and lists
-//! them for the packaging scripts.
+//! For the `build.rs` of a [Soapbox](https://docs.rs/soapbox/) game.
+//! Copies the files the game needs next to the executable so it runs outside
+//! Cargo. Lists the copied files for the packaging scripts.
 //!
 //! ```no_run
 //! // build.rs
