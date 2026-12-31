@@ -1,8 +1,9 @@
 # Trading supplies
 
 Enable [`resources`](resources.md) to trade between two stockpiles. The
-caller gives the first list and receives the second. If either side lacks
-supplies or space, both keep everything they had.
+caller gives the first list and receives the second. With `exchange`, if
+either side lacks supplies or space, both keep everything they had. Two
+separate transfers can leave a half-finished trade.
 
 ```rust
 use soapbox::prelude::*;

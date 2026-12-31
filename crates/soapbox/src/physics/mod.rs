@@ -3,12 +3,14 @@
 //! or after a flight with `Projectiles`.
 //!
 //! `physics-2d` and `physics-3d` each have a module here with the same names
-//! in it. A game uses one of them; with both on, only 3D runs. Everything Avian
-//! has is in `avian` and in Soapbox's prelude.
+//! in it. Enable one dimension to import its physics types from Soapbox's
+//! prelude. With both enabled only 3D runs, and neither set of physics types
+//! is in the prelude. Import from `soapbox::physics::d3` and `d3::avian` directly.
 //!
 //! In a game with multiplayer, [`Position`](d3::avian::prelude::Position) and
 //! `Rotation` are what physics uses and what is sent, and `Transform` only
-//! shows them: move things by the first two, or by their velocity.
+//! shows them. Move bodies by position, rotation or velocity. An entity without
+//! a `RigidBody` does not replicate its `Position` automatically.
 //!
 //! What a player owns is simulated by their own copy too, so it feels
 //! immediate. Everything else only shows where the copy in charge says it is:

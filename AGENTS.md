@@ -12,6 +12,9 @@ Soapbox is a library on top of Bevy: menus, saved settings, graphics, sound, Ste
 | `starter/` | The `cargo-generate` template for new games. Not in the workspace |
 | `docs/servers.md` | Running servers, the service and browser builds |
 
+For a release, follow [the release guide](docs/releasing.md). The workspace,
+starter, READMEs and versioned links must agree. Arena stays private.
+
 ## Check a change
 
 The first build takes a while. Start with the narrowest command that covers the change:
@@ -30,6 +33,7 @@ tools/docs.sh           # the documentation, with a broken link as an error
 - Test rules with `Playtest` (`src/playtest.rs`): no window, no waiting, and the same every time. `examples/arena/tests/rules.rs` shows how, and `cargo test -p arena --no-default-features --test rules` runs it.
 - Test online play with `Playtest::online` (`src/playtest/online.rs`), which hosts on a free port and lets the others join. These tests run in real time and take seconds each, so use them only for what needs a second player.
 - Who carries what is in `src/items.rs`, and `cargo test -p soapbox --no-default-features --features playtest,items --test items` checks it.
+- Check stocks and trades with `cargo test -p soapbox --no-default-features --features playtest,resources,items,direct-connect --test resources`. The online cases need local ports.
 - After touching `starter/`: `tools/starter.sh clippy -- -D warnings`, also with `DIMENSIONS=2D`, `STEAM=false` or `ONLINE=true` in front. It needs `cargo-generate`.
 
 To see a change, let a script play and take pictures:
