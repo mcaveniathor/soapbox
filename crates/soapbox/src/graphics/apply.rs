@@ -284,12 +284,14 @@ mod three_d {
     }
 
     /// How many lamps cast shadows at once, and the size of a point light's shadow maps.
+    /// One without a shadow shines through walls, so `High` has enough for what is
+    /// around someone in the middle of a ship with its doors open.
     fn lamp_shadows(level: Level) -> (usize, usize) {
         match level {
             Level::Off => (0, 256),
             Level::Low => (2, 256),
             Level::Medium => (4, 512),
-            Level::High => (8, 1024),
+            Level::High => (12, 1024),
             Level::Ultra => (16, 2048),
         }
     }
