@@ -55,7 +55,7 @@ pub fn action_progress<T: TimedAction>(state: &T) -> f32 {
         return 0.;
     };
     let total = state.action_duration(&action);
-    total.saturating_sub(left) as f32 / total.max(1) as f32
+    super::count_fraction(total.saturating_sub(left), total)
 }
 
 #[cfg(test)]
@@ -76,6 +76,13 @@ mod tests {
         fn set_action(&mut self, action: Option<(u32, u32)>) {
             self.0 = action;
         }
+    }
+
+    #[test]
+    fn the_last_tick_of_a_long_action_is_still_work() {
+        let mut work = Work(Some((u32::MAX, 1)));
+        assert!(action_progress(&work) < 1.);
+        assert_eq!(tick_action(&mut work), Some(u32::MAX));
     }
 
     #[test]

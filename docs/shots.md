@@ -7,7 +7,7 @@ events can be many ticks apart.
 
 This chapter follows the 0.3.0 game. For magazines, rechargeable shields
 and round resets in the development version, see
-[Gameplay traits in three games](gameplay.md).
+[Gameplay in four games](gameplay.md).
 
 ## Follow the trigger
 

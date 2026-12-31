@@ -1,12 +1,12 @@
 [workspace]
 resolver = "3"
-members = ["crates/soapbox", "crates/soapbox-build", "examples/arena", "examples/salvage", "examples/town"]
+members = ["crates/soapbox", "crates/soapbox-build", "examples/arena", "examples/salvage", "examples/town", "examples/night-shift"]
 # starter/ is a cargo-generate template: its manifest has a placeholder for
 # the name. tools/starter.sh makes a game from it in target/.
 exclude = ["starter", "target"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.97.1"
 license = "MIT OR Apache-2.0"

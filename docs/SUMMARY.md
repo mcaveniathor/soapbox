@@ -14,7 +14,7 @@
 - [Screens, clocks and ownership](lifecycle.md)
 - [Menus and saved settings](menus.md)
 - [Controls and prompts](controls.md)
-- [Gameplay traits in three games](gameplay.md)
+- [Gameplay in four games](gameplay.md)
 - [Cameras and lighting](scene.md)
 - [Cues, sound and feel](feedback.md)
 

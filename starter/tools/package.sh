@@ -28,7 +28,10 @@ case "$(uname -s)" in
 esac
 
 # build.rs writes this list.
-if [[ ! -f "$src/$name.files" || ! -f "$src/$exe" ]]; then
+list="$src/$name.package-files"
+if [[ -n "$kind" ]]; then list="$src/$name.server.package-files"; fi
+if [[ ! -f "$list" ]]; then list="$src/$name.files"; fi
+if [[ ! -f "$list" || ! -f "$src/$exe" ]]; then
     echo "error: no build in $src; see the top of this script" >&2
     exit 1
 fi
@@ -37,8 +40,9 @@ rm -rf "$out"
 mkdir -p "$out"
 cp "$src/$exe" "$out/"
 while IFS= read -r file; do
-    cp -R "$src/$file" "$out/"
-done < "$src/$name.files"
+    mkdir -p "$(dirname "$out/$file")"
+    cp -R "$src/$file" "$out/$file"
+done < "$list"
 
 echo "packaged $out:"
 ls -la "$out"

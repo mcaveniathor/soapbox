@@ -61,9 +61,18 @@ jobs:
           ONLINE=true tools/starter.sh clippy --no-default-features --features server -- -D warnings
           ONLINE=true tools/starter.sh test --no-default-features --test rules
 
+      - name: Check generated client and server packages
+        run: python tools/check_packages.py
+
       - name: Build and play the book's tutorial
         if: runner.os == 'Linux'
         run: tools/relay.sh
+
+      - name: Check the book's recipes against the published crate
+        if: runner.os == 'Linux'
+        env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
+        run: python3 tools/check_recipes.py
 
   docs:
     name: Documentation

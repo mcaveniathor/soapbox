@@ -10,7 +10,7 @@
 //!
 //! Add `soapbox-build` under `[build-dependencies]`. Use [`Files::with`] for
 //! your own assets and [`Files::with_as`] to rename a file when copying it.
-//! The starter packages the files named in `<package>.files` next to the binary.
+//! The starter uses `<package>.package-files` to include only this game's files.
 //! The game's features determine which runtime files are added automatically.
 //!
 //! - Steam's library, which Soapbox's `steam` feature needs. On Linux and
@@ -48,14 +48,18 @@ impl Files {
         self
     }
 
-    /// Like [`with`](Self::with), but call it `name` next to the program. For
-    /// licenses, which tend to have the same name in every folder.
+    /// Like [`with`](Self::with), but choose the destination relative to the
+    /// program. For example, use `"licenses/Game.txt"` to rename a license.
+    /// Parent directories are created as needed.
     pub fn with_as(mut self, path: impl AsRef<Path>, name: &str) -> Self {
         self.paths.push((path.as_ref().into(), Some(name.into())));
         self
     }
 
-    /// Copy everything, and write the list to `<package>.files` next to it.
+    /// Copy everything and list the files in `<package>.package-files`.
+    /// Builds with the game's `server` feature write `<package>.server.package-files`
+    /// instead, or both lists if `client` is also enabled. Older scripts can
+    /// still read the top-level names in `<package>.files`.
     ///
     /// # Panics
     ///
@@ -94,15 +98,26 @@ impl Files {
         }
 
         let mut names = String::new();
+        let mut entries = String::new();
         for (from, name) in &files {
             let name = name.as_deref().or_else(|| from.file_name().and_then(OsStr::to_str));
             let name = name.ok_or_else(|| format!("{from:?} has no file name"))?;
             println!("cargo:rerun-if-changed={}", from.display());
-            copy(from, &out.join(name)).map_err(|e| format!("copying {}: {e}", from.display()))?;
+            copy(from, &out, Path::new(name), &mut entries).map_err(|e| format!("copying {}: {e}", from.display()))?;
             names += name;
             names.push('\n');
         }
-        fs::write(out.join(format!("{}.files", var("CARGO_PKG_NAME")?)), names)?;
+        // Older packaging scripts expect only top-level names.
+        let package = var("CARGO_PKG_NAME")?;
+        fs::write(out.join(format!("{package}.files")), names)?;
+        // Cargo can reuse a cached client after building the server in the same profile.
+        let server = env::var_os("CARGO_FEATURE_SERVER").is_some();
+        if !server || env::var_os("CARGO_FEATURE_CLIENT").is_some() {
+            fs::write(out.join(format!("{package}.package-files")), &entries)?;
+        }
+        if server {
+            fs::write(out.join(format!("{package}.server.package-files")), entries)?;
+        }
         Ok(())
     }
 }
@@ -143,11 +158,10 @@ impl Dependencies {
     fn read(root: &Path) -> Result<Self> {
         let mut cargo = Command::new(env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
         cargo.args(["metadata", "--format-version=1", "--offline", "--filter-platform", &var("TARGET")?]);
-        // The features this build was started with, or optional dependencies would be missing.
-        let features: Vec<String> = env::vars()
-            .filter_map(|(k, _)| k.strip_prefix("CARGO_FEATURE_").map(|f| f.to_lowercase()))
-            .filter(|f| f != "default")
-            .collect();
+        // The default feature can enable dependency features directly, for
+        // example default = ["soapbox/default-font"].
+        let features: Vec<String> =
+            env::vars().filter_map(|(k, _)| k.strip_prefix("CARGO_FEATURE_").map(|f| f.to_lowercase())).collect();
         let wanted = declared_features(root, &features)?;
         cargo.arg("--no-default-features").arg("--features").arg(wanted.join(","));
         let output = cargo.current_dir(root).output()?;
@@ -211,30 +225,58 @@ fn declared_features(root: &Path, enabled: &[String]) -> Result<Vec<String>> {
     Ok(declared.keys().filter(|f| enabled.contains(&f.to_lowercase().replace('-', "_"))).cloned().collect())
 }
 
-/// Copy a file, or a folder with everything in it, skipping files that are
-/// already there and up to date.
-fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+/// List only files in this source tree, even in a shared target directory.
+fn copy(from: &Path, out: &Path, relative: &Path, entries: &mut String) -> std::io::Result<()> {
+    let name = relative.to_str().filter(|s| !s.is_empty() && !s.contains(['\n', '\r']));
+    let Some(name) = name.filter(|_| relative.components().all(|c| matches!(c, std::path::Component::Normal(_))))
+    else {
+        return Err(std::io::Error::other(format!("invalid package path {relative:?}")));
+    };
+    let to = out.join(relative);
     let source = fs::metadata(from)?;
     if source.is_dir() {
-        fs::create_dir_all(to)?;
-        for entry in fs::read_dir(from)? {
-            let entry = entry?;
-            copy(&entry.path(), &to.join(entry.file_name()))?;
+        fs::create_dir_all(&to)?;
+        let mut children = fs::read_dir(from)?.collect::<std::io::Result<Vec<_>>>()?;
+        children.sort_by_key(fs::DirEntry::file_name);
+        for entry in children {
+            copy(&entry.path(), out, &relative.join(entry.file_name()), entries)?;
         }
         return Ok(());
     }
-    if let Ok(copied) = fs::metadata(to)
-        && copied.len() == source.len()
-        && copied.modified()? >= source.modified()?
-    {
-        return Ok(());
+    if let Some(parent) = to.parent() {
+        fs::create_dir_all(parent)?;
     }
+    // Git Bash and PowerShell can both read forward slashes on Windows.
+    #[cfg(windows)]
+    entries.push_str(&name.replace('\\', "/"));
+    #[cfg(not(windows))]
+    entries.push_str(name);
+    entries.push('\n');
+    // Another game may have written different contents of the same length more recently.
     fs::copy(from, to).map(|_| ())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_renamed_asset_creates_only_directories_inside_the_package() {
+        let root = env::temp_dir().join(format!("soapbox-rename-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let source = root.join("LICENSE");
+        fs::write(&source, "terms").unwrap();
+        let out = root.join("out");
+        let mut list = String::new();
+        for invalid in ["../escaped", "legal/../escaped", "two\nlines", ""] {
+            assert!(copy(&source, &out, Path::new(invalid), &mut list).is_err());
+        }
+        assert!(!out.exists());
+        copy(&source, &out, Path::new("legal/Game terms.txt"), &mut list).unwrap();
+        assert_eq!(list, "legal/Game terms.txt\n");
+        assert_eq!(fs::read_to_string(out.join("legal/Game terms.txt")).unwrap(), "terms");
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn finds_the_profile_folder_in_old_and_new_layouts() {
@@ -245,16 +287,21 @@ mod tests {
     }
 
     #[test]
-    fn copies_folders_and_keeps_newer_files() {
+    fn only_source_files_are_listed_and_stale_contents_are_replaced() {
         let dir = env::temp_dir().join(format!("soapbox-build-{}", std::process::id()));
         fs::create_dir_all(dir.join("from/inner")).unwrap();
         fs::write(dir.join("from/inner/a.txt"), "one").unwrap();
-        copy(&dir.join("from"), &dir.join("to")).unwrap();
+        fs::create_dir_all(dir.join("to/inner")).unwrap();
+        fs::write(dir.join("to/inner/a.txt"), "old").unwrap();
+        fs::write(dir.join("to/inner/unrelated.txt"), "another game").unwrap();
+        let mut list = String::new();
+        copy(&dir.join("from"), &dir, Path::new("to"), &mut list).unwrap();
+        assert_eq!(Path::new(list.trim_end()), Path::new("to/inner/a.txt"));
         assert_eq!(fs::read_to_string(dir.join("to/inner/a.txt")).unwrap(), "one");
         fs::write(dir.join("from/inner/a.txt"), "longer").unwrap();
-        copy(&dir.join("from"), &dir.join("to")).unwrap();
+        copy(&dir.join("from"), &dir, Path::new("to"), &mut String::new()).unwrap();
         assert_eq!(fs::read_to_string(dir.join("to/inner/a.txt")).unwrap(), "longer");
-        assert!(copy(&dir.join("missing"), &dir.join("to")).is_err());
+        assert!(copy(&dir.join("missing"), &dir, Path::new("to"), &mut String::new()).is_err());
         fs::remove_dir_all(dir).unwrap();
     }
 }

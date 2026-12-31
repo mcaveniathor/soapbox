@@ -193,7 +193,7 @@ fn status(
     mut toast: Single<(&mut Text2d, &mut Toast), (Without<Goal>, Without<Counts>)>,
     mine: Single<&Pilot, With<Controlled>>,
     gear: Query<(&Salvage, &Item)>,
-    mut lamps: Query<&mut Sprite, With<Lamp>>,
+    mut lamps: Query<&mut Sprite, With<art::Lamp>>,
 ) {
     let stock = &mission.cargo;
     let (scrap, patch, fuel) = (stock.amount(Scrap), stock.amount(Patch), stock.amount(Fuel));

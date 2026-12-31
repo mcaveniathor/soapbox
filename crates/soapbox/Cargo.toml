@@ -1,6 +1,6 @@
 [package]
 name = "soapbox"
-description = "Menus, saved settings, graphics, audio, multiplayer and dedicated servers for Bevy games"
+description = "Gameplay, menus, saved settings, graphics, audio, multiplayer and dedicated servers for Bevy games"
 readme = "../../README.md"
 documentation = "https://docs.rs/soapbox"
 keywords = ["bevy", "gamedev", "multiplayer", "menus", "steam"]
@@ -49,6 +49,18 @@ steam = ["dep:steamworks", "dep:libc", "lightyear?/steam"]
 multiplayer = ["dep:lightyear", "dep:serde", "bevy/serialize", "bevy/bevy_curve"]
 # Choose nearby actions and show what a player can do.
 interactions = []
+# Limited-use abilities with cooldowns and timed status effects.
+abilities = ["dep:serde"]
+# Hit points, target lock timing, weapon cooldowns and magazine reloads.
+combat = ["dep:serde"]
+# Assemble connected rooms on a grid from a seed.
+generation = ["dep:serde", "bevy/serialize"]
+# Shortest paths and reachability on game-defined maps.
+navigation = []
+# Vision cones, hearing and suspicion without rendering or audio.
+perception = []
+# Waypoint routes with pauses and temporary investigations.
+patrol = []
 # Versioned game checkpoints and optional automatic saves in local files.
 save-games = ["dep:serde", "dep:serde_json", "serde_json/raw_value", "dep:tempfile", "dep:thiserror"]
 # Things that people pick up, carry, hand over and put down.
@@ -154,6 +166,9 @@ tower-http = { version = "0.6", optional = true, features = ["cors", "fs"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 # Already part of Rust's standard library on Linux; used to ask X11 for the monitor's size.
 libc = { version = "0.2", optional = true }
+
+[dev-dependencies]
+serde_json = "1"
 
 [[example]]
 name = "room"

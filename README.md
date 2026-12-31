@@ -1,21 +1,19 @@
 # Soapbox
 
-Soapbox adds menus, pause, saved settings, gamepad support, graphics and audio
-to [Bevy](https://bevy.org) games. Turn on multiplayer, Steam or dedicated
+Soapbox adds gameplay rules, menus, saved settings, graphics and audio to
+[Bevy](https://bevy.org) games. Turn on multiplayer, Steam or dedicated
 servers as needed. Your game still runs in a normal Bevy `App`.
 
-This guide covers the [published 0.3.0 release](https://github.com/mcaveniathor/soapbox/tree/v0.3.0).
-Use that tag for the release examples below. Sections marked **development version**
-use the source on `main`.
-
-Soapbox 0.3 uses Bevy 0.20.1 and requires Rust 1.97.1 or newer. Desktop comes
-first. Browser builds have fewer effects and get less testing.
+Soapbox 0.4.0 uses Bevy 0.20.1 and requires Rust 1.97.1 or newer. Desktop
+comes first. Browser builds have fewer effects and get less testing.
+See [what changed in 0.4.0](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/CHANGELOG.md)
+for upgrade notes.
 
 [The Soapbox Book](https://mcaveniathor.github.io/soapbox/) ·
 [Guide for coding agents](https://mcaveniathor.github.io/soapbox/agents.html) ·
-[API reference](https://docs.rs/soapbox/0.3.0/soapbox/) · [Features](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/README.md#features) ·
-[Arena example](https://github.com/mcaveniathor/soapbox/tree/v0.3.0/examples/arena) ·
-[Server guide](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/docs/servers.md)
+[API reference](https://docs.rs/soapbox/0.4.0/soapbox/) · [Features](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/README.md#features) ·
+[Arena example](https://github.com/mcaveniathor/soapbox/tree/v0.4.0/examples/arena) ·
+[Server guide](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/docs/servers.md)
 
 The [Relay tutorial](https://mcaveniathor.github.io/soapbox/start.html)
 builds a small multiplayer game from the starter and tests it without a window.
@@ -24,23 +22,26 @@ The [Symposium guide](https://mcaveniathor.github.io/soapbox/symposium.html)
 includes nine standalone recipes and instructions for building a coding
 agent skill with Symposiast.
 
-From a checkout of `main`, try [Drift Salvage](https://github.com/mcaveniathor/soapbox/tree/main/examples/salvage)
-with `cargo run -p salvage`. Up to four players share cargo, hand off tools
-and repair a relay. This example was added after the 0.3.0 release.
+## Try the example games
 
-For a single-player city builder, try [Alder Bay](https://github.com/mcaveniathor/soapbox/tree/main/examples/town)
-with `cargo run -p town` from the same checkout. Lay roads, feed residents,
-balance taxes and upkeep, and save a town partway through a day.
+Run these commands from the [v0.4.0 checkout](https://github.com/mcaveniathor/soapbox/tree/v0.4.0).
 
-[Gameplay traits in three games](https://mcaveniathor.github.io/soapbox/gameplay.html)
-follows a reload, a cooperative repair and a construction order from input
-to the rules. It includes test commands for all three games.
+| Game | Command | What to try |
+| --- | --- | --- |
+| [Arena](https://github.com/mcaveniathor/soapbox/tree/v0.4.0/examples/arena) | `cargo run -p arena` | Pick up a carbine and switch weapons during a reload. |
+| [Drift Salvage](https://github.com/mcaveniathor/soapbox/tree/v0.4.0/examples/salvage) | `cargo run -p salvage` | Share cargo, hand off tools and repair a relay with up to four pilots. |
+| [Alder Bay](https://github.com/mcaveniathor/soapbox/tree/v0.4.0/examples/town) | `cargo run -p town` | Connect homes to roads, balance taxes and upkeep, then save mid-day. |
+| [Night Shift](https://github.com/mcaveniathor/soapbox/tree/v0.4.0/examples/night-shift) | `cargo run -p night-shift` | Pair a Scout with a Tech to slip past guards and cameras, or take both bags out solo. |
+
+[Gameplay in four games](https://mcaveniathor.github.io/soapbox/gameplay.html)
+follows the rules from player input to the host's decision and includes
+commands for testing them without a window.
 
 ## Start a game
 
 ```sh
 cargo install cargo-generate
-cargo generate --git https://github.com/mcaveniathor/soapbox --tag v0.3.0 starter
+cargo generate --git https://github.com/mcaveniathor/soapbox --tag v0.4.0 starter
 ```
 
 Enter a project name and change into the generated directory before running
@@ -50,7 +51,7 @@ browser builds. Replace the sample scene in `src/scene.rs`. In an online game,
 For online games, set the default keys in `src/controls.rs`. Players can
 change them in Settings.
 
-The starter keeps [less debug information](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/README.md#debug-information) to save memory.
+The starter keeps [less debug information](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/README.md#debug-information) to save memory.
 
 ## Add Soapbox to an existing game
 
@@ -59,15 +60,15 @@ Soapbox enables the Bevy features it uses.
 
 ```toml
 [dependencies]
-soapbox = "0.3.0"
+soapbox = "0.4.0"
 bevy = { version = "0.20.1", default-features = false }
 
 [build-dependencies]
-soapbox-build = "0.3.0"
+soapbox-build = "0.4.0"
 ```
 
 In `build.rs`, copy the bundled font license and, when enabled, Steam's
-library next to the executable. See [soapbox-build](https://docs.rs/soapbox-build/)
+library next to the executable. See [soapbox-build](https://docs.rs/soapbox-build/0.4.0/soapbox_build/)
 for adding your own files.
 
 ```rust
@@ -149,7 +150,7 @@ fn main() -> AppExit {
   the generated rows or your own array, vector or iterator of `Row` values.
 - **Controls.** With the feature `controls`, keys belong to actions from
   [bevy_enhanced_input](https://crates.io/crates/bevy_enhanced_input). Players can
-  change the ones that have a name; see [below](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/README.md#keys-that-players-can-change).
+  change the ones that have a name; see [below](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/README.md#keys-that-players-can-change).
 - **Looks.** The menus are plain until you give them a `Theme`: colours, outlines,
   corners, shadows, tilt, capitals, how things appear. `Theme::restyle` changes
   single parts, such as only the main menu's buttons. Setting `Ui::theme` while
@@ -196,7 +197,7 @@ Enable `controls` on the existing Soapbox dependency. Add the input library
 under `[dependencies]` alongside Bevy.
 
 ```toml
-soapbox = { version = "0.3.0", features = ["controls"] }
+soapbox = { version = "0.4.0", features = ["controls"] }
 bevy_enhanced_input = { version = "0.27.2", default-features = false }
 ```
 
@@ -299,14 +300,14 @@ fn main() -> Result<(), StockError<Supply>> {
 Use `transfer` to move supplies one way. For a trade, use
 `crew.exchange(&mut station, &[(Scrap, 3)], &[(Kit, 1)])` to give three scrap
 for one kit. If either side lacks supplies or space, both keep what they had.
-See [trading supplies](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/docs/economy.md) for prices and online purchases.
+See [trading supplies](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/docs/economy.md) for prices and online purchases.
 
 With `items`, put a stockpile on a fuel can so its contents go with it when
 it changes hands.
-See [resource management](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/docs/resources.md) for handling shortages, shared
+See [resource management](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/docs/resources.md) for handling shortages, shared
 stock and online play.
 
-## Save games in the development version
+## Save games
 
 Enable `save-games` and add `serde` with its `derive` feature. Choose what
 survives a restart. For example, store the level and the keys the player found.
@@ -376,7 +377,7 @@ Headless games can set the same resource directly. The timer defaults to
 Drift Salvage uses slot 0 for manual saves and slot 1 for autosaves. On
 resume, the host loads once and replicates the resulting mission to the crew.
 
-## Gameplay traits in the development version
+## Gameplay traits
 
 Implement these traits on the components your game already uses. Import
 them from `soapbox::prelude`. The rules work without a window.
@@ -532,7 +533,28 @@ With `voice-chat`, put the team component on each `Player` and run
 `FixedUpdate`. Each team ID must convert to a distinct `u32`. This system
 manages all player voice groups. Players without a team share a channel.
 
-## Nearby actions in the development version
+### Build a patrol in Night Shift
+
+Each of these features works without a window or a physics plugin.
+
+1. With `generation`, use `RoomLayout::grow` to make a connected floor from
+   a seed. `RoomGrid` turns the layout into walls and checks whether a
+   character fits through a door. Give it different rules for movement and
+   sight to let the crew cross the getaway shutters unseen.
+2. With `navigation`, call `routes_from` with the doors currently open.
+   The guide uses `nearest_by_key` to pick a reachable bag. A guard uses
+   `next_step_to` to head toward the next stop on a `patrol` route.
+3. With `perception`, pass `walls.clear_between(a, b)` from `LineOfSight`
+   to a `VisionCone` through a closure. Accumulate suspicion with `Awareness`.
+   A noise can send a guard to investigate even when a wall blocks sight.
+4. With `combat`, call `AimLock::tick` with the visible player's slot, or
+   `None` to break the lock. With `abilities`, call `AbilityCharges::activate_for`
+   to spend one charge when at least one teammate benefits.
+
+The [Night Shift guide](https://github.com/mcaveniathor/soapbox/tree/v0.4.0/examples/night-shift#reuse-the-floor-and-routing-tools)
+includes runnable snippets. Set `NIGHT_SHIFT_SEED=17` to replay the same floor.
+
+## Nearby actions
 
 Enable `interactions` for rules in 2D or 3D. Start a search per player and
 button. Supply stable keys to break ties, such as replicated player slots.
@@ -566,7 +588,7 @@ tick and as fast as the computer can. It does the same every time:
 
 ```toml
 [dev-dependencies]
-soapbox = { version = "0.3.0", default-features = false, features = ["playtest"] }
+soapbox = { version = "0.4.0", default-features = false, features = ["playtest"] }
 ```
 
 In the online starter, add this test to `tests/rules.rs`. That file imports
@@ -627,7 +649,7 @@ even on a Wayland desktop. `SOAPBOX_WAYLAND=1` turns that off.
 Enable `multiplayer` and add `serde = { version = "1", features = ["derive"] }`
 to the game's dependencies. One copy runs the authoritative rules. The other
 copies send input and predict movement. This excerpt uses `Piece`, `Place` and
-`walk` from the [online starter](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/starter/src/rules.rs).
+`walk` from the [online starter](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/starter/src/rules.rs).
 
 ```rust
 use serde::{Deserialize, Serialize};
@@ -690,7 +712,7 @@ older ones.
 - **Voice.** Set `Voice::mic_wanted` while the push-to-talk key is down. Players
   talk with friends only, until they change it. In 3D, `VoiceFrom` lets a voice
   come from the head of a figure.
-- **Servers, ranks and browser games.** See the [server guide](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/docs/servers.md).
+- **Servers, ranks and browser games.** See the [server guide](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/docs/servers.md).
 
 It is built on [lightyear](https://github.com/cBournhonesque/lightyear), and
 everything that can do is still available.
@@ -699,7 +721,7 @@ everything that can do is still available.
 
 | Feature | Default | Adds |
 | --- | --- | --- |
-| (none) | | `build_dedicated`, `Screen`, random numbers, cues |
+| (none) | | Gameplay traits, `build_dedicated`, `Screen`, random numbers and cues |
 | `client` | yes | Window, saved settings, menus, pause, gamepads |
 | `controls` | | Keys that players can change, and prompts that show them |
 | `graphics` | yes | Quality and effects settings, presets, FPS counter |
@@ -711,8 +733,14 @@ everything that can do is still available.
 | `feel` | | Shake, rumble, flashes, particles and sounds for cues, and settings for them |
 | `steam` | | Steam, its overlay and controller pictures |
 | `multiplayer` | | Hosting, joining, players, shared state, prediction, a lobby |
-| `save-games` | | Save, autosave and load versioned checkpoints on disk (after 0.3.0) |
-| `interactions` | | Choose a nearby action and show why it may be blocked (after 0.3.0) |
+| `save-games` | | Save, autosave and load versioned checkpoints on disk |
+| `abilities` | | Spend charges on successful actions and apply timed effects |
+| `combat` | | Track health, target locks, fire intervals and timed reloads |
+| `generation` | | Grow connected rooms from a seed, build walls and check doorway clearance |
+| `navigation` | | Find the nearest reachable target, next step or shortest path on an equal-cost graph |
+| `perception` | | Check sight against cover in 2D or 3D, compare sounds and track suspicion |
+| `patrol` | | Loop or retrace a route, pause at stops and investigate distractions |
+| `interactions` | | Choose a nearby action and show why it may be blocked |
 | `items` | | Things that people pick up, carry, hand over and put down |
 | `resources` | | Store, transfer, convert and trade supplies |
 | `direct-connect` | | Join by address, without Steam |
@@ -764,7 +792,7 @@ To keep this setting, set `debug = true` in both sections.
 
 ## Work on Soapbox
 
-Run these commands from a repository checkout. See [the release guide](https://github.com/mcaveniathor/soapbox/blob/main/docs/releasing.md) for packaging and publishing.
+Run these commands from a repository checkout. See [the release guide](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/docs/releasing.md) for packaging and publishing.
 
 - To edit the book, run `cargo install mdbook --version 0.5.4 --locked`,
   then run `mdbook serve`. Chapters are listed in `docs/SUMMARY.md`.
@@ -782,6 +810,9 @@ Run these commands from a repository checkout. See [the release guide](https://g
 - `cargo run -p soapbox --example room -F ray-tracing` shows the graphics settings.
 - `tools/starter.sh run` makes a game from `starter/` against the library in
   this folder and runs it. It needs `cargo-generate`.
+- `python3 tools/check_packages.py` checks the generated client and server
+  packages. `python3 tools/check_recipes.py` runs the published examples
+  from the Symposium guide with Python 3.11 or later.
 - `dev-tools` plays a script and saves screenshots, so a change can be checked
   without touching anything:
 
@@ -796,8 +827,8 @@ libxkbcommon-dev`.
 
 ## License
 
-Soapbox is under the [MIT](https://github.com/mcaveniathor/soapbox/blob/main/LICENSE-MIT)
-or the [Apache 2.0](https://github.com/mcaveniathor/soapbox/blob/main/LICENSE-APACHE)
+Soapbox is under the [MIT](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/LICENSE-MIT)
+or the [Apache 2.0](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/LICENSE-APACHE)
 license, whichever you prefer. Unless you say otherwise, what you contribute is
 under both, without further conditions.
 

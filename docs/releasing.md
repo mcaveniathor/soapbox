@@ -1,7 +1,7 @@
 # Releasing Soapbox
 
-Publish `soapbox` and `soapbox-build` together. Arena and generated games
-stay private. The first public release was
+Publish `soapbox` and `soapbox-build` together. All four example games
+and generated games stay private. The first public release was
 [`v0.3.0`](https://github.com/mcaveniathor/soapbox/tree/v0.3.0).
 Never reuse a published version or move an existing tag.
 
@@ -30,16 +30,18 @@ No Cargo token belongs in repository secrets.
 
 1. Start from the latest released code. Compare `main` with the last tag
    before choosing a version. Check that both manifests allow publication
-   to `crates-io` and that Arena still has `publish = false`.
+   to `crates-io` and that all packages under `examples/` still have `publish = false`.
 2. Update the workspace version, `starter/Cargo.toml.liquid`, both READMEs
-   and versioned links in Rust docs and the starter. Run `cargo check --workspace`
-   and review `Cargo.lock`. The starter tag and both crate versions must agree.
+   and versioned links in Rust docs and the starter. Add upgrade notes to
+   `CHANGELOG.md`. Run `cargo check --workspace --locked` after refreshing
+   and reviewing `Cargo.lock`. The starter tag and both crate versions must agree.
 3. Run `tools/check.sh`, `tools/docs.sh` and the starter checks below.
    These generated projects use the local libraries.
 
    ```sh
    tools/starter.sh clippy -- -D warnings
    ONLINE=true DIMENSIONS=2D STEAM=false tools/starter.sh clippy -- -D warnings
+   python3 tools/check_packages.py
    ```
 
 4. From a clean release commit, inspect and build both archives.

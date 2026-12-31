@@ -2,6 +2,7 @@ use super::HasLifetime;
 
 /// What happens when another effect of the same kind arrives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "abilities", derive(serde::Serialize, serde::Deserialize))]
 pub enum Stacking {
     /// Replace all existing copies with the new effect.
     Replace,
