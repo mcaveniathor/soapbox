@@ -139,6 +139,52 @@ impl PlayerKeys<'_> {
     }
 }
 
+/// What the player's keys are called right now, for a text with a key in the
+/// middle of it. Anything else is better off with a [`keycap`], which has a
+/// picture for buttons.
+///
+/// ```no_run
+/// # use soapbox::prelude::*;
+/// # use soapbox::client::KeyNames;
+/// # #[derive(Component)]
+/// # struct Help;
+/// fn say_how(keys: KeyNames, mut help: Single<&mut Text, With<Help>>) {
+///     help.set_if_neq(Text(format!("Hold {} and pull", keys.name("Use"))));
+/// }
+/// ```
+#[cfg(feature = "controls")]
+#[derive(bevy::ecs::system::SystemParam)]
+pub struct KeyNames<'w> {
+    keys: PlayerKeys<'w>,
+    device: Res<'w, ActiveDevice>,
+    art: Res<'w, ButtonArt>,
+}
+
+#[cfg(feature = "controls")]
+impl KeyNames<'_> {
+    /// The first key that this [`Control`](super::Control) has, or its button
+    /// while a gamepad is in use, such as `SPACE` or `RT`. `–` if it has none.
+    pub fn name(&self, control: &str) -> String {
+        let cap = self.keys.cap(control, self.device.gamepad).unwrap_or(Cap::Key("–".into()));
+        match face(cap, self.art.style.unwrap_or(self.device.style)) {
+            Face::Key(name) => name.into(),
+            Face::Letter(name, _) => name.into(),
+            Face::Symbol(button, _) => match button {
+                GamepadButton::South => "CROSS",
+                GamepadButton::East => "CIRCLE",
+                GamepadButton::West => "SQUARE",
+                _ => "TRIANGLE",
+            }
+            .into(),
+        }
+    }
+
+    /// Whether a gamepad is in use.
+    pub fn gamepad(&self) -> bool {
+        self.device.gamepad
+    }
+}
+
 /// A boxed key label, such as `[ENTER]`. Shows the gamepad button instead,
 /// such as (A), while a gamepad is in use.
 pub fn keycap(parent: &mut ChildSpawnerCommands, prompt: Prompt, size: f32) {

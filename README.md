@@ -140,7 +140,7 @@ The settings then have a page that lists them. It says when two of them are on t
 same key, and what players choose is saved. `add_controls` also turns the actions
 off while a menu is open. In your own interface, `Prompt::control("Jump")` is a
 keycap with whatever key the player has for it, or the button while they use a
-gamepad.
+gamepad. For a text, `KeyNames` says what the key is called.
 
 In an online game, let the actions fill in the input that `add_player_input` sends.
 `examples/arena/src/controls.rs` does that.

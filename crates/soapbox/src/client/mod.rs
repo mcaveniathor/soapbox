@@ -26,6 +26,8 @@ pub use controls::{Control, ControlSettings, Controls};
 pub use input::{ActiveDevice, PadNav, PadStyle, on_steam_deck};
 pub use live::{Line, LivePage};
 pub use menu::{Menu, MenuAction, MenuItem, MenuItems, PauseMode, UiSound, menu_closed, paused};
+#[cfg(feature = "controls")]
+pub use prompts::KeyNames;
 pub use prompts::{ButtonArt, Prompt, hint, keycap};
 pub use settings::{Row, Settings, SettingsPage, Tab};
 pub use theme::{
