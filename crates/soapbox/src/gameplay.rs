@@ -243,6 +243,17 @@ pub(crate) fn fraction(value: f32) -> f32 {
     if value.is_finite() { value.clamp(0., 1.) } else { 0. }
 }
 
+// Large adjacent counts can round to the same float. Reserve 1.0 for a full meter.
+pub(crate) fn count_fraction(count: u32, total: u32) -> f32 {
+    if total == 0 {
+        0.
+    } else if count >= total {
+        1.
+    } else {
+        (count as f32 / total as f32).min(1_f32.next_down())
+    }
+}
+
 /// A delay counted in fixed ticks. Keep the counter in predicted state for
 /// actions that the player's own copy can take early.
 pub trait HasCooldown {
@@ -268,7 +279,11 @@ pub trait HasCooldown {
     /// Fraction of the delay elapsed. A ready action is always full.
     fn cooldown_progress(&self) -> f32 {
         let left = self.remaining();
-        if left == 0 { 1. } else { 1. - left as f32 / self.duration().max(left) as f32 }
+        if left == 0 {
+            return 1.;
+        }
+        let duration = self.duration();
+        count_fraction(duration.saturating_sub(left), duration)
     }
 }
 

@@ -400,7 +400,7 @@ dependencies = [
 
 [[package]]
 name = "arena"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bevy",
  "bevy_enhanced_input",
@@ -6246,6 +6246,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "night-shift"
+version = "0.4.0"
+dependencies = [
+ "bevy",
+ "bevy_enhanced_input",
+ "serde",
+ "soapbox",
+ "soapbox-build",
+]
+
+[[package]]
 name = "nix"
 version = "0.31.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8124,7 +8135,7 @@ checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "salvage"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bevy",
  "bevy_enhanced_input",
@@ -8486,7 +8497,7 @@ dependencies = [
 
 [[package]]
 name = "soapbox"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "audioadapter-buffers",
  "avian2d",
@@ -8517,7 +8528,7 @@ dependencies = [
 
 [[package]]
 name = "soapbox-build"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "serde_json",
 ]
@@ -9252,7 +9263,7 @@ checksum = "8df9b6e13f2d32c91b9bd719c00d1958837bc7dec474d94952798cc8e69eeec3"
 
 [[package]]
 name = "town"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bevy",
  "serde",

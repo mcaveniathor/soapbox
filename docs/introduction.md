@@ -16,7 +16,7 @@ test both without opening a window.
 | Make a level look and sound right | [Cameras and lighting](scene.md) and [sound](feedback.md) |
 | Take a solo game online | [Prediction and authority](multiplayer.md), then [follow a shot through Arena](shots.md) |
 | Give players something to carry or trade | [Items](items.md), [stockpiles](resources.md) and [trades](economy.md) |
-| Try the development games | [Gameplay traits in Arena, Drift Salvage and Alder Bay](gameplay.md) |
+| Try the development games | [Gameplay in four games](gameplay.md) |
 | Prepare a build | [Desktop and Steam](shipping.md) or [servers and browsers](servers.md) |
 | Work with a coding agent | [Agent guide](agents.md) |
 

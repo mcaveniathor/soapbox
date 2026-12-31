@@ -1,4 +1,4 @@
-//! Menus, saved settings, graphics, audio and multiplayer for [Bevy](bevy) games.
+//! Gameplay, menus, saved settings, graphics, audio and multiplayer for [Bevy](bevy) games.
 //! With the default features, spawn a 3D camera at startup so the menu can draw.
 //!
 //! ```no_run
@@ -18,12 +18,12 @@
 //! [`Game`] returns a normal Bevy [`App`](bevy::prelude::App), so everything
 //! Bevy can do still works. The game's own `Cargo.toml` also has to list `bevy`,
 //! because Bevy's derives look for it there. Use
-//! [soapbox-build](https://docs.rs/soapbox-build/) to ship the bundled font
+//! [soapbox-build](https://docs.rs/soapbox-build/0.4.0/soapbox_build/) to ship the bundled font
 //! license or Steam runtime alongside the game.
 //!
 //! [The Soapbox Book](https://mcaveniathor.github.io/soapbox/) walks through
 //! a small multiplayer game, from the first menu to testing its rules.
-//! See the [README](https://github.com/mcaveniathor/soapbox/tree/v0.3.0#readme)
+//! See the [README](https://github.com/mcaveniathor/soapbox/tree/v0.4.0#readme)
 //! for a quick start and the [server guide](https://mcaveniathor.github.io/soapbox/servers.html)
 //! for hosting matches.
 //!
@@ -31,7 +31,7 @@
 //! backtraces, because full debug information takes gigabytes of memory and
 //! disk. For a debugger, build with `CARGO_PROFILE_DEV_DEBUG=full`, or write
 //! `debug = true` under `[profile.dev]` in the game's `Cargo.toml`. The
-//! [README](https://github.com/mcaveniathor/soapbox/tree/v0.3.0#debug-information) says how
+//! [README](https://github.com/mcaveniathor/soapbox/tree/v0.4.0#debug-information) says how
 //! to get it for dependencies too.
 //!
 //! ## Common tasks
@@ -61,6 +61,12 @@
 //! | `steam` | Steam, its overlay and controller pictures ([`steam`]) |
 //! | `multiplayer` | Hosting, joining, players, shared state, prediction, a lobby ([`multiplayer`]) |
 //! | `save-games` | Save, autosave and load versioned checkpoints ([`save_games`]) |
+//! | `abilities` | Limited uses, cooldowns and temporary effects ([`abilities`]) |
+//! | `combat` | Health, aim time and magazine reloads ([`combat`]) |
+//! | `generation` | Seeded rooms, walls and doorway clearance ([`generation`]) |
+//! | `perception` | Sight lines, cover, hearing and detection ([`perception`]) |
+//! | `patrol` | Repeating routes with stops and investigations ([`patrol`]) |
+//! | `navigation` | Shortest paths, next steps and nearest reachable targets ([`navigation`]) |
 //! | `interactions` | Choose a nearby action and explain blocked ones ([`interactions`]) |
 //! | `items` | Things that people pick up, carry, hand over and put down ([`items`]) |
 //! | `resources` | Store, transfer, convert and trade supplies ([`resources`]) |
@@ -76,12 +82,16 @@
 //! | `dev-tools` | Scripted input and screenshots ([`dev_tools`]) |
 //! | `playtest` | Tests that play the game without a window ([`playtest`]) |
 
+#[cfg(feature = "abilities")]
+pub mod abilities;
 #[cfg(feature = "3d")]
 pub mod areas;
 #[cfg(feature = "audio")]
 pub mod audio;
 #[cfg(feature = "client")]
 pub mod client;
+#[cfg(feature = "combat")]
+pub mod combat;
 pub mod cues;
 #[cfg(feature = "dev-tools")]
 pub mod dev_tools;
@@ -89,6 +99,8 @@ pub mod dev_tools;
 pub mod feel;
 mod game;
 pub mod gameplay;
+#[cfg(feature = "generation")]
+pub mod generation;
 #[cfg(feature = "graphics")]
 pub mod graphics;
 #[cfg(feature = "interactions")]
@@ -97,6 +109,12 @@ pub mod interactions;
 pub mod items;
 #[cfg(feature = "multiplayer")]
 pub mod multiplayer;
+#[cfg(feature = "navigation")]
+pub mod navigation;
+#[cfg(feature = "patrol")]
+pub mod patrol;
+#[cfg(feature = "perception")]
+pub mod perception;
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 pub mod physics;
 #[cfg(feature = "playtest")]
@@ -123,8 +141,12 @@ pub use screen::{PlayCommands, Screen};
 
 /// Everything a game usually needs, including Bevy's own prelude.
 pub mod prelude {
+    #[cfg(feature = "abilities")]
+    pub use crate::abilities::{AbilityCharges, TimedEffect};
     #[cfg(feature = "controls")]
     pub use crate::buttons;
+    #[cfg(feature = "combat")]
+    pub use crate::combat::{AimLock, HitPoints, Magazine};
     pub use crate::cues::{AppCueExt, Cue, CueCommands};
     pub use crate::gameplay::{
         AllObjectivesComplete, DamageOutcome, Damageable, Equipment, Equippable, FirstToScore, HasCharges, HasCooldown,
@@ -139,6 +161,14 @@ pub mod prelude {
         steer_towards, targets_in_range, team_score, team_spawn, tick_action, tick_cooldowns, tick_cooldowns_filtered,
         tick_effects, tick_lifetimes, unmet_requirements, winning_player,
     };
+    #[cfg(feature = "generation")]
+    pub use crate::generation::{RoomGrid, RoomLayout};
+    #[cfg(feature = "navigation")]
+    pub use crate::navigation::{Routes, routes_from};
+    #[cfg(feature = "patrol")]
+    pub use crate::patrol::{Patrol, PatrolMode};
+    #[cfg(feature = "perception")]
+    pub use crate::perception::{Awareness, LineOfSight, Noise, VisionCone, loudest_noise};
     #[cfg(feature = "multiplayer")]
     pub use crate::replicate;
     #[cfg(feature = "resources")]

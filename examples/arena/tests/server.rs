@@ -17,6 +17,7 @@ struct Running(Child);
 impl Drop for Running {
     fn drop(&mut self) {
         let _ = self.0.kill();
+        let _ = self.0.wait();
     }
 }
 
@@ -67,6 +68,8 @@ fn four_play_on_a_server() {
     std::fs::write(folder.join("server.toml"), settings).unwrap();
     let mut server = Running(
         Command::new(env!("CARGO_BIN_EXE_server"))
+            // The assertions below need the server's info messages even with a quiet parent.
+            .env("RUST_LOG", "warn,soapbox=info")
             .current_dir(&folder)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())

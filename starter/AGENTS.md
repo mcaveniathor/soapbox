@@ -1,6 +1,6 @@
 # Working on this game
 
-It is made with [Bevy](https://bevy.org) and [Soapbox](https://github.com/mcaveniathor/soapbox/tree/v0.3.0#readme), which already has the window, menus, pause, saved settings, gamepad menus, graphics settings and sound volumes{% if online %}, and hosting, joining and the lobby{% endif %}. Look in Soapbox's README before building something of that kind. `examples/arena` in its repository is a whole small game.
+It is made with [Bevy](https://bevy.org) and [Soapbox](https://github.com/mcaveniathor/soapbox/tree/v0.4.0#readme), which already has the window, menus, pause, saved settings, gamepad menus, graphics settings and sound volumes{% if online %}, and hosting, joining and the lobby{% endif %}. Look in Soapbox's README before building something of that kind. `examples/arena` in its repository is a whole small game.
 
 The [Soapbox agent guide](https://mcaveniathor.github.io/soapbox/llms.txt)
 maps tasks to files, features and checks. The [book](https://mcaveniathor.github.io/soapbox/)
@@ -27,7 +27,7 @@ walks through a game built from the online starter. Check the version in
 
 This game uses the published `soapbox` library and `soapbox-build` helper. Keep
 their versions together. The helper writes a file list for the packaging scripts.
-{% if online %}The [server guide](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/docs/servers.md) covers hosting, service keys and ranked matches.
+{% if online %}The [server guide](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/docs/servers.md) covers hosting, service keys and ranked matches.
 {% endif %}
 ## Check a change
 
