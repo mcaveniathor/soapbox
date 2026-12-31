@@ -21,6 +21,8 @@ new folder. `src/scene.rs` has a camera, a light, some ground and a cube to
 replace. An online game also has `src/rules.rs`, which runs the same way alone,
 for a host and on a server.
 
+Its debug builds have [less debug information](#debug-information) than usual.
+
 `examples/arena` is a small shooter that uses nearly everything here. The
 [documentation](https://mcaveniathor.github.io/soapbox/) describes every type and
 function, as of the latest `main`.
@@ -337,6 +339,37 @@ everything that can do is still available.
 | `playtest` | | Tests that play the game without a window |
 
 Each Soapbox version works with one Bevy version. This one is for Bevy 0.20.
+
+## Debug information
+
+With everything that a debugger can use, one debug build of a game takes
+gigabytes of memory and disk. So the `Cargo.toml` of a game from the starter,
+and the one here, only keep what backtraces need for line numbers in their own
+code, and nothing for dependencies:
+
+```toml
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+```
+
+To see variables in a debugger, build with all of it for once:
+
+```sh
+CARGO_PROFILE_DEV_DEBUG=full cargo build
+```
+
+To look into Bevy and other dependencies too, which builds all of them again:
+
+```sh
+cargo --config profile.dev.debug=true --config 'profile.dev.package."*".debug=true' build
+```
+
+Or write `debug = true` in both places, to keep it that way. A game that only
+depends on Soapbox isn't affected, because Cargo takes profiles from the game's
+own `Cargo.toml`. There, the lines above are worth copying.
 
 ## Work on Soapbox
 

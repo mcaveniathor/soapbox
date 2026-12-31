@@ -18,6 +18,14 @@
 //! How to start a game and use each part is in the
 //! [README](https://github.com/mcaveniathor/soapbox#readme), and how to run
 //! servers in [their guide](https://github.com/mcaveniathor/soapbox/blob/main/docs/servers.md).
+//!
+//! Debug builds of a game from the starter keep only line numbers for
+//! backtraces, because full debug information takes gigabytes of memory and
+//! disk. For a debugger, build with `CARGO_PROFILE_DEV_DEBUG=full`, or write
+//! `debug = true` under `[profile.dev]` in the game's `Cargo.toml`. The
+//! [README](https://github.com/mcaveniathor/soapbox#debug-information) says how
+//! to get it for dependencies too.
+//!
 //! What each feature adds:
 //!
 //! | Feature | Adds |
