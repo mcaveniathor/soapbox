@@ -3,7 +3,7 @@
 
 use soapbox::prelude::*;
 
-use crate::rules::{Fighter, Steer};
+use crate::rules::{Fighter, SHOT_SPEED, Steer};
 
 /// Let the computer play for this copy's player.
 pub fn plugin(app: &mut App) {
@@ -12,13 +12,14 @@ pub fn plugin(app: &mut App) {
 
 fn play(
     mut mine: Query<(&Position, &mut ActionState<Steer>), (With<Fighter>, With<InputMarker<Steer>>)>,
-    others: Query<&Position, (With<Fighter>, Without<InputMarker<Steer>>)>,
+    others: Query<(&Position, &LinearVelocity), (With<Fighter>, Without<InputMarker<Steer>>)>,
     mut tick: Local<u32>,
 ) {
     *tick += 1;
     for (me, mut input) in &mut mine {
-        let nearest = others.iter().min_by(|a, b| a.distance_squared(me.0).total_cmp(&b.distance_squared(me.0)));
-        let Some(them) = nearest else {
+        let nearest =
+            others.iter().min_by(|(a, _), (b, _)| a.distance_squared(me.0).total_cmp(&b.distance_squared(me.0)));
+        let Some((them, velocity)) = nearest else {
             input.0 = Steer { go: Vec2::from_angle(*tick as f32 / 80.0), ..default() };
             continue;
         };
@@ -31,6 +32,11 @@ fn play(
             60..330 => way.perp(),
             _ => -way.perp(),
         };
-        input.0 = Steer { go: go.normalize_or_zero(), aim: way.to_angle(), fire: tick.is_multiple_of(20) };
+        // Aim at where they will be when the shot arrives, or it always passes behind them.
+        let mut lead = way;
+        for _ in 0..3 {
+            lead = way + velocity.0 * (lead.length() / SHOT_SPEED);
+        }
+        input.0 = Steer { go: go.normalize_or_zero(), aim: lead.to_angle(), fire: tick.is_multiple_of(20) };
     }
 }

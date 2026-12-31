@@ -1,13 +1,18 @@
 //! Everything there is to see: fighters, walls, shots and the score.
 
+use soapbox::audio::samples;
 use soapbox::prelude::*;
 
-use crate::rules::{ARENA, Down, Fighter, Gun, Health, Points, RADIUS, Round, Steer, Wall};
+use crate::rules::{ARENA, Down, Fighter, Health, Points, RADIUS, Round, Shot, Struck, Wall};
 
 pub fn plugin(app: &mut App) {
     app.insert_resource(ClearColor(Color::srgb(0.16, 0.18, 0.24)))
         .init_resource::<Feed>()
-        .add_systems(Startup, setup)
+        .add_systems(Startup, (setup, make_sounds))
+        .add_observer(draw_shot)
+        .add_observer(draw_flight)
+        .add_observer(draw_end)
+        .add_observer(draw_struck)
         .add_systems(OnEnter(Screen::Playing), draw_score)
         // Once this frame's places are known.
         .add_systems(PostUpdate, show_health.after(PhysicsSystems::Writeback).before(TransformSystems::Propagate))
@@ -18,22 +23,9 @@ pub fn plugin(app: &mut App) {
                 draw_fighters,
                 follow_me,
                 show_talking,
-                draw_shots,
-                fade,
                 (read_news, write_score).chain().run_if(in_state(Screen::Playing)),
             ),
         );
-}
-
-/// Lets a person play.
-pub fn controls(app: &mut App) {
-    app.add_systems(FixedPreUpdate, (steer.run_if(menu_closed), let_go.run_if(not(menu_closed))).in_set(WriteInput))
-        .add_systems(Update, push_to_talk);
-}
-
-/// Hold V, or the left bumper.
-fn push_to_talk(keys: Res<ButtonInput<KeyCode>>, pads: Query<&Gamepad>, mut voice: ResMut<Voice>) {
-    voice.mic_wanted = keys.pressed(KeyCode::KeyV) || pads.iter().any(|p| p.pressed(GamepadButton::LeftTrigger));
 }
 
 pub fn color(slot: usize) -> Color {
@@ -133,79 +125,88 @@ fn follow_me(mut camera: Single<&mut Camera2dRig>, me: Query<Entity, (With<Fight
     }
 }
 
-/// Keyboard and mouse, or both sticks of a gamepad.
-fn steer(
-    mut mine: Query<(&Transform, &mut ActionState<Steer>), With<InputMarker<Steer>>>,
-    keys: Res<ButtonInput<KeyCode>>,
-    mouse: Res<ButtonInput<MouseButton>>,
-    pads: Query<&Gamepad>,
-    window: Single<&Window>,
-    camera: Single<(&Camera, &GlobalTransform)>,
-) {
-    let key = |k: [KeyCode; 2]| f32::from(u8::from(keys.any_pressed(k)));
-    let mut go = Vec2::new(
-        key([KeyCode::KeyD, KeyCode::ArrowRight]) - key([KeyCode::KeyA, KeyCode::ArrowLeft]),
-        key([KeyCode::KeyW, KeyCode::ArrowUp]) - key([KeyCode::KeyS, KeyCode::ArrowDown]),
-    );
-    let mut fire = mouse.pressed(MouseButton::Left) || keys.pressed(KeyCode::Space);
-    let mut stick = Vec2::ZERO;
-    for pad in &pads {
-        go += pad.left_stick();
-        stick += pad.right_stick();
-        fire |= pad.pressed(GamepadButton::RightTrigger2) || pad.pressed(GamepadButton::South);
-    }
-    let pointer = window.cursor_position().and_then(|p| camera.0.viewport_to_world_2d(camera.1, p).ok());
-    for (place, mut input) in &mut mine {
-        let aim = if stick.length() > 0.3 {
-            stick.to_angle()
-        } else if let Some(at) = pointer.filter(|_| pads.is_empty()) {
-            (at - place.translation.xy()).to_angle()
-        } else {
-            input.0.aim
-        };
-        input.0 = Steer { go, aim, fire };
+/// Made by the program, so that there are no files to ship.
+#[derive(Resource)]
+struct Sounds {
+    shot: Handle<AudioSample>,
+    hit: Handle<AudioSample>,
+    down: Handle<AudioSample>,
+}
+
+fn make_sounds(mut sounds: ResMut<Assets<AudioSample>>, mut commands: Commands) {
+    // A tone that falls while it fades, with some noise in it.
+    let mut rng = Rng::new(1);
+    let mut fall = |from: f32, to: f32, seconds: f32, noise: f32| {
+        let mut phase = 0.0f32;
+        let all = (seconds * 44_100.0) as usize;
+        let sound = (0..all).map(|i| {
+            let part = i as f32 / all as f32;
+            phase += from * (to / from).powf(part) / 44_100.0;
+            let tone = (phase * std::f32::consts::TAU).sin();
+            // It starts from silence, or it would click.
+            let loud = (1.0 - part).powi(3) * (i as f32 / 60.0).min(1.0);
+            tone.lerp(rng.range_f32(-1.0, 1.0), noise) * loud * 0.6
+        });
+        sounds.add(samples(sound.collect::<Vec<_>>(), 44_100))
+    };
+    commands.insert_resource(Sounds {
+        shot: fall(900.0, 180.0, 0.12, 0.25),
+        hit: fall(320.0, 90.0, 0.16, 0.5),
+        down: fall(240.0, 35.0, 0.5, 0.4),
+    });
+}
+
+/// How far away something can be and still be heard and felt.
+const NEAR: f32 = 1100.0;
+
+fn draw_shot(shot: On<Cue<Shot>>, sounds: Res<Sounds>, mut feel: Feel) {
+    let Shot { from, towards } = shot.what;
+    let fire = Burst::new(Color::srgb(1.0, 0.85, 0.5), 5, 260.0, 7.0).towards(towards.extend(0.0), 0.5).lasting(0.15);
+    let near = feel.nearness(from.extend(0.0), NEAR);
+    feel.burst(from.extend(2.0), fire).sound(sounds.shot.clone(), 0.35 * near);
+    if shot.mine {
+        feel.shake(0.18).rumble(0.0, 0.35, 0.07);
     }
 }
 
-fn let_go(mut mine: Query<&mut ActionState<Steer>, With<InputMarker<Steer>>>) {
-    for mut input in &mut mine {
-        input.0 = Steer { aim: input.0.aim, ..default() };
-    }
-}
-
-/// Disappears in this many seconds.
-#[derive(Component)]
-struct Fades(f32);
-
-fn draw_shots(
-    guns: Query<(Entity, &Gun, &Transform, &Fighter), Changed<Gun>>,
-    mut seen: Local<std::collections::HashMap<Entity, u32>>,
+/// A shot is in the air. The library moves it, and takes it away at the end.
+fn draw_flight(
+    new: On<Add<FlyingProjectile>>,
+    mut shots: Query<(&FlyingProjectile, &mut Transform)>,
+    fighters: Query<&Fighter>,
     mut commands: Commands,
 ) {
-    for (entity, gun, place, fighter) in &guns {
-        let last = seen.insert(entity, gun.shots);
-        // What was fired before this copy knew them isn't news.
-        if last.is_none_or(|last| last >= gun.shots) {
-            continue;
-        }
-        let from = place.translation.xy() + (place.rotation * Vec3::X).xy() * RADIUS * 1.6;
-        let line = gun.hit - from;
-        commands.spawn((
-            Sprite::from_color(color(fighter.slot).lighter(0.2), Vec2::new(line.length(), 3.0)),
-            Transform::from_translation((from + line / 2.0).extend(-1.0))
-                .with_rotation(Quat::from_rotation_z(line.to_angle())),
-            Fades(0.15),
-        ));
-    }
+    let Ok((shot, mut place)) = shots.get_mut(new.entity) else { return };
+    let slot = fighters.get(shot.shooter).map_or(0, |f| f.slot);
+    // Below the fighters, so it comes out from under the gun.
+    place.translation.z = -1.0;
+    commands.entity(new.entity).insert(Sprite::from_color(color(slot).lighter(0.2), Vec2::new(26.0, 5.0)));
 }
 
-fn fade(time: Res<Time>, mut fading: Query<(Entity, &mut Fades, &mut Sprite)>, mut commands: Commands) {
-    for (entity, mut fades, mut sprite) in &mut fading {
-        fades.0 -= time.delta_secs();
-        sprite.color.set_alpha((fades.0 / 0.15).clamp(0.0, 1.0));
-        if fades.0 <= 0.0 {
-            commands.entity(entity).despawn();
-        }
+/// Sparks fly off whatever it hit.
+fn draw_end(end: On<ProjectileEnd>, mut feel: Feel) {
+    let Some(normal) = end.normal else { return };
+    let sparks = Burst::new(Color::srgb(1.0, 0.9, 0.7), 6, 220.0, 4.0).towards(normal.extend(0.0), 1.0).lasting(0.3);
+    feel.burst(end.at.extend(2.0), sparks);
+}
+
+fn draw_struck(struck: On<Cue<Struck>>, fighters: Query<&Fighter>, sounds: Res<Sounds>, mut feel: Feel) {
+    let Struck { at, down } = struck.what;
+    let slot = struck.by.and_then(|by| fighters.get(by).ok()).map_or(0, |f| f.slot);
+    let near = feel.nearness(at.extend(0.0), NEAR);
+    let at = at.extend(3.0);
+    if down {
+        feel.burst(at, Burst::new(color(slot), 40, 420.0, 12.0).lasting(0.7))
+            .shake(0.4 * near)
+            .sound(sounds.down.clone(), 0.8 * near);
+    } else {
+        feel.burst(at, Burst::new(color(slot), 12, 240.0, 7.0)).sound(sounds.hit.clone(), 0.6 * near);
+    }
+    if struck.mine {
+        let much = if down { 1.0 } else { 0.5 };
+        feel.shake(0.7 * much)
+            .rumble(much, 0.5 * much, 0.2 + 0.2 * much)
+            .flash(Color::srgba(0.9, 0.1, 0.1, 0.3 * much), 0.3);
     }
 }
 

@@ -3,6 +3,8 @@
 
 pub mod bot;
 #[cfg(feature = "client")]
+pub mod controls;
+#[cfg(feature = "client")]
 pub mod look;
 pub mod rules;
 

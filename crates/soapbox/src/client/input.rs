@@ -44,6 +44,9 @@ pub enum PadStyle {
     Xbox,
     /// PlayStation: cross, circle, square, triangle, L1/R1.
     PlayStation,
+    /// Nintendo: A is on the right and B at the bottom, X at the top and Y on
+    /// the left. The bottom button still confirms, as on the others.
+    Nintendo,
     /// Anything else: Xbox-style letters in neutral colours.
     #[default]
     Generic,
@@ -58,6 +61,7 @@ impl PadStyle {
             (Some(0x28DE), Some(0x1205)) => PadStyle::Deck,
             (Some(0x054C), _) => PadStyle::PlayStation,
             (Some(0x045E), _) => PadStyle::Xbox,
+            (Some(0x057E), _) => PadStyle::Nintendo,
             _ if on_steam_deck() => PadStyle::Deck,
             _ => PadStyle::Generic,
         }
@@ -183,5 +187,6 @@ mod tests {
         assert_eq!(PadStyle::from_ids(Some(0x28DE), Some(0x1205)), PadStyle::Deck);
         assert_eq!(PadStyle::from_ids(Some(0x054C), Some(0x0CE6)), PadStyle::PlayStation);
         assert_eq!(PadStyle::from_ids(Some(0x045E), Some(0x0B12)), PadStyle::Xbox);
+        assert_eq!(PadStyle::from_ids(Some(0x057E), Some(0x2009)), PadStyle::Nintendo);
     }
 }

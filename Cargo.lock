@@ -403,6 +403,7 @@ name = "arena"
 version = "0.2.1"
 dependencies = [
  "bevy",
+ "bevy_enhanced_input",
  "serde",
  "soapbox",
  "soapbox-build",
@@ -1335,6 +1336,20 @@ dependencies = [
  "bevy_ui_widgets",
  "bevy_window",
  "smol_str",
+]
+
+[[package]]
+name = "bevy_framegen"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "158caff50a442225b61238633509c680a2aa489dc1202cf83b0a970a3627d684"
+dependencies = [
+ "bevy",
+ "bytemuck",
+ "naga",
+ "sp-fidelity",
+ "wgpu",
+ "wgpu-naga-bridge",
 ]
 
 [[package]]
@@ -8466,6 +8481,8 @@ dependencies = [
  "avian3d",
  "axum",
  "bevy",
+ "bevy_enhanced_input",
+ "bevy_framegen",
  "bevy_seedling",
  "ctrlc",
  "ed25519-dalek",
@@ -8500,6 +8517,12 @@ dependencies = [
  "libc",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "sp-fidelity"
+version = "0.3.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "676fc092ad34ce67ce5d48f85a979cf3d04676992976ef808e6762a86e5a1450"
 
 [[package]]
 name = "spade"
@@ -9894,6 +9917,7 @@ dependencies = [
  "smallvec",
  "static_assertions",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
  "web-sys",
  "wgpu-core",
  "wgpu-hal",

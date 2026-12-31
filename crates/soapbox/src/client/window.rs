@@ -98,9 +98,14 @@ pub(super) fn first_run_defaults(app: &mut App) {
     }
 }
 
+/// What the window was last given, starting with what it opened with.
+#[derive(Resource)]
+struct Applied(WindowSettings);
+
 /// Bevy's window plugin, set to open the window as it was saved.
 pub(crate) fn primary_window(app: &mut App, title: &str) -> WindowPlugin {
-    let settings = app.world().resource::<WindowSettings>();
+    let settings = app.world().resource::<WindowSettings>().clone();
+    app.insert_resource(Applied(settings.clone()));
     #[cfg_attr(not(feature = "steam"), expect(unused_mut))]
     let mut resolution = settings.resolution();
     #[cfg(feature = "steam")]
@@ -170,12 +175,11 @@ impl Plugin for WindowSettingsPlugin {
 fn apply_window(
     settings: Res<WindowSettings>,
     window: Option<Single<&mut Window, With<PrimaryWindow>>>,
-    mut last: Local<Option<WindowSettings>>,
+    mut applied: ResMut<Applied>,
 ) {
-    let now = settings.clone();
-    // The window was created with the first ones.
-    let Some(before) = last.replace(now.clone()) else { return };
     let Some(mut window) = window else { return };
+    let now = settings.clone();
+    let before = std::mem::replace(&mut applied.0, now.clone());
     if before.vsync != now.vsync {
         window.present_mode = now.present_mode();
     }
@@ -206,6 +210,32 @@ mod tests {
         assert_eq!((s.resolution().width(), s.resolution().height()), (640.0, 4320.0));
         assert_eq!(s.ui_scale(), 1.0);
         assert_eq!(WindowSettings { ui_scale: 50.0, ..default() }.ui_scale(), 1.5);
+    }
+
+    #[test]
+    fn a_change_during_startup_reaches_the_window() {
+        let mut app = App::new();
+        app.init_resource::<WindowSettings>();
+        let window = primary_window(&mut app, "Game").primary_window.unwrap();
+        let window = app.world_mut().spawn((window, PrimaryWindow)).id();
+        app.add_systems(Startup, |mut s: ResMut<WindowSettings>| {
+            s.vsync = false;
+            s.display_mode = DisplayMode::Borderless;
+        });
+        app.add_systems(Update, apply_window.run_if(resource_changed::<WindowSettings>));
+        app.update();
+        let get = |app: &App| app.world().get::<Window>(window).unwrap().clone();
+        assert_eq!(get(&app).present_mode, PresentMode::AutoNoVsync);
+        assert_eq!(get(&app).mode, WindowMode::BorderlessFullscreen(MonitorSelection::Current));
+
+        // A window the player resized keeps its size when something else changes.
+        app.world_mut().resource_mut::<WindowSettings>().display_mode = DisplayMode::Windowed;
+        app.update();
+        app.world_mut().get_mut::<Window>(window).unwrap().resolution.set(1000.0, 700.0);
+        app.world_mut().resource_mut::<WindowSettings>().vsync = true;
+        app.update();
+        assert_eq!(get(&app).present_mode, PresentMode::AutoVsync);
+        assert_eq!(get(&app).resolution.width(), 1000.0);
     }
 
     #[test]

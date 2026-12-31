@@ -8,7 +8,8 @@ use soapbox::prelude::*;
 pub const ARENA: Vec2 = Vec2::new(700.0, 450.0);
 pub const RADIUS: f32 = 18.0;
 const SPEED: f32 = 260.0;
-const REACH: f32 = 1600.0;
+/// How far a shot flies in a second.
+pub const SHOT_SPEED: f32 = 900.0;
 const HEALTH: u8 = 4;
 /// Ticks between two shots.
 const RELOAD: u8 = 16;
@@ -40,13 +41,28 @@ pub struct Health(pub u8);
 #[derive(Component, Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
 pub struct Points(pub u32);
 
-/// Ticks until the next shot, and how many there were. Looks react to the count.
+/// Ticks until the next shot, and how many there were.
 #[derive(Component, Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
 pub struct Gun {
     pub reload: u8,
     pub shots: u32,
-    /// Where the last one ended.
-    pub hit: Vec2,
+}
+
+/// Someone fired. A [`Cue`] by their fighter.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
+pub struct Shot {
+    /// The end of the gun.
+    pub from: Vec2,
+    /// Which way, with a length of 1.
+    pub towards: Vec2,
+}
+
+/// Someone was hit. A [`Cue`] by their fighter, which only the copy in charge plays.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
+pub struct Struck {
+    pub at: Vec2,
+    /// Whether that was their last bit of health.
+    pub down: bool,
 }
 
 /// How the round stands. There is one on every copy.
@@ -89,12 +105,14 @@ pub fn plugin(app: &mut App) {
     app.component::<Points>().replicate();
     app.component::<Round>().replicate();
     app.component::<Gun>().replicate().predict();
+    app.add_cue::<Shot>().add_cue::<Struck>();
     app.add_player_input::<Steer>()
         .add_server_message::<Down>()
         .add_message::<RoundOver>()
         .insert_resource(Gravity(Vec2::ZERO))
         .add_observer(give_fighter)
         .add_observer(start_over)
+        .add_observer(hurt)
         .add_systems(OnEnter(Screen::Playing), (build_walls, start_round.run_if(in_charge)))
         .add_systems(PreUpdate, give_body)
         .add_systems(FixedUpdate, (walk, shoot, finish_round.run_if(in_charge)).chain());
@@ -147,6 +165,7 @@ fn give_fighter(enters: On<PlayerEnters>, mut commands: Commands) {
         Health(HEALTH),
         Points::default(),
         Gun::default(),
+        Projectiles::default(),
         player.owns(),
         DespawnOnExit(Screen::Playing),
     ));
@@ -176,16 +195,15 @@ fn walk(mut fighters: Query<(&ActionState<Steer>, &mut LinearVelocity, &mut Rota
 }
 
 fn shoot(
-    mut fighters: Query<(Entity, &ActionState<Steer>, &Position, &mut Gun), (With<Fighter>, Simulated)>,
-    shots: Shots,
-    session: Res<Session>,
-    mut everyone: Query<(&Fighter, &mut Health, &mut Points)>,
+    mut fighters: Query<
+        (Entity, &ActionState<Steer>, &Position, &mut Gun, &mut Projectiles),
+        (With<Fighter>, Simulated),
+    >,
     rounds: Query<&Round>,
-    mut moved: Local<Vec<(Entity, Vec2)>>,
     mut commands: Commands,
 ) {
     let over = rounds.iter().any(|r| r.winner.is_some());
-    for (shooter, input, from, mut gun) in &mut fighters {
+    for (shooter, input, from, mut gun, mut projectiles) in &mut fighters {
         if gun.reload > 0 {
             gun.reload -= 1;
             continue;
@@ -193,28 +211,39 @@ fn shoot(
         if !input.0.fire || over || !input.0.aim.is_finite() {
             continue;
         }
-        let towards = Vec2::from_angle(input.0.aim);
-        let hit = shots.ray(shooter, from.0, Dir2::new_unchecked(towards), REACH);
         gun.reload = RELOAD;
         gun.shots += 1;
-        gun.hit = from.0 + towards * hit.map_or(REACH, |h| h.distance);
-        // Only the copy in charge says who was hurt.
-        let Some(hit) = hit.filter(|_| session.in_charge()) else { continue };
-        let Ok((victim, mut health, _)) = everyone.get_mut(hit.entity) else { continue };
-        health.0 = health.0.saturating_sub(1);
-        if health.0 > 0 {
-            continue;
-        }
-        health.0 = HEALTH;
-        let (who, slot) = (victim.name.clone(), victim.slot);
-        moved.push((hit.entity, starting_place(slot, gun.shots)));
-        let Ok((fighter, _, mut points)) = everyone.get_mut(shooter) else { continue };
-        points.0 += 1;
-        commands.send_to(To::All, Down { who, by: fighter.name.clone() });
+        let towards = Vec2::from_angle(input.0.aim);
+        // Seen from above, nothing falls. Elsewhere, `with_gravity` lets it.
+        projectiles.launch(Projectile::new(from.0, towards * SHOT_SPEED));
+        // Their own copy and the one in charge both say so, and everyone sees it once.
+        commands.play_cue(shooter, Shot { from: from.0 + towards * RADIUS * 1.6, towards });
     }
-    for (victim, place) in moved.drain(..) {
-        commands.entity(victim).insert(Position(place));
+}
+
+/// A shot arrived. Only the copy in charge hears of it, so it alone says who was hurt.
+fn hurt(
+    hit: On<ProjectileHit>,
+    mut everyone: Query<(&Fighter, &mut Health, &mut Points, &Gun)>,
+    rounds: Query<&Round>,
+    mut commands: Commands,
+) {
+    // Some are still in the air when the round is over.
+    if rounds.iter().any(|r| r.winner.is_some()) {
+        return;
     }
+    let Ok((victim, mut health, ..)) = everyone.get_mut(hit.target) else { return };
+    health.0 = health.0.saturating_sub(1);
+    commands.play_cue(hit.target, Struck { at: hit.at, down: health.0 == 0 });
+    if health.0 > 0 {
+        return;
+    }
+    health.0 = HEALTH;
+    let (who, slot) = (victim.name.clone(), victim.slot);
+    let Ok((fighter, _, mut points, gun)) = everyone.get_mut(hit.shooter) else { return };
+    points.0 += 1;
+    commands.entity(hit.target).insert(Position(starting_place(slot, gun.shots)));
+    commands.send_to(To::All, Down { who, by: fighter.name.clone() });
 }
 
 /// Someone has enough points: let that sink in, then go on.

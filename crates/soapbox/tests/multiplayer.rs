@@ -177,6 +177,57 @@ fn four_play_and_one_joins_late() {
     assert_eq!(names(&mut all[1]), Vec::<String>::new());
 }
 
+/// Two guests are playing when the host does this. How it ended for them.
+fn host_ends_it(how: impl Fn(&mut App), act: impl Fn(&mut World)) -> Vec<Option<Refusal>> {
+    let mut all = Playtest::online(3, game, |app| {
+        rules(app);
+        how(app);
+    });
+    all.start();
+    act(all[0].world_mut());
+    // Long before they would notice by themselves.
+    all.until("the guests know", 1.0, |all| all[1..].iter().all(|a| session(a) == Session::None));
+    all.copies()[1..].iter_mut().map(why_left).collect()
+}
+
+/// Tells the system below, which every copy has, that this one should go.
+#[derive(Resource)]
+struct LeaveNow;
+
+fn leave_when_told(mut commands: Commands) {
+    commands.remove_resource::<LeaveNow>();
+    commands.leave_match();
+}
+
+#[test]
+fn guests_know_at_once_that_the_host_left() {
+    let ended = vec![Some(Refusal::Other("The host ended the match.".into())); 2];
+    let told = |world: &mut World| world.insert_resource(LeaveNow);
+    let leave = || leave_when_told.run_if(resource_exists::<LeaveNow>);
+    // Whenever in a frame it is.
+    let first = host_ends_it(|app| _ = app.add_systems(First, leave()), told);
+    assert_eq!(first, ended, "in First");
+    let update = host_ends_it(|app| _ = app.add_systems(Update, leave()), told);
+    assert_eq!(update, ended, "in Update");
+    let last = host_ends_it(|app| _ = app.add_systems(Last, leave()), told);
+    assert_eq!(last, ended, "in Last");
+}
+
+#[test]
+fn guests_know_at_once_that_the_host_quit() {
+    let quit = |world: &mut World| _ = world.write_message(AppExit::Success);
+    let ended = vec![Some(Refusal::Other("The host ended the match.".into())); 2];
+    assert_eq!(host_ends_it(|_| (), quit), ended);
+}
+
+#[test]
+fn the_host_knows_at_once_that_a_guest_quit() {
+    let mut all = Playtest::online(2, game, rules);
+    all.start();
+    all[1].world_mut().write_message(AppExit::Success);
+    all.until("the guest is gone", 1.0, |all| names(&mut all[0]) == ["Player 0"]);
+}
+
 #[test]
 fn only_the_right_people_get_in() {
     let version = |version: &str| Game::new("test", "Test", version).max_players(4);

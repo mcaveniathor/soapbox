@@ -61,6 +61,9 @@ pub struct Playtest {
     /// Whether others play along, for whom time has to pass too.
     #[cfg(feature = "direct-connect")]
     online: bool,
+    /// Whether it wrote `AppExit`, after which nothing in it runs any more.
+    #[cfg(feature = "direct-connect")]
+    quit: bool,
 }
 
 /// How many ticks there were.
@@ -90,6 +93,8 @@ impl Playtest {
             app,
             #[cfg(feature = "direct-connect")]
             online: false,
+            #[cfg(feature = "direct-connect")]
+            quit: false,
         }
     }
 

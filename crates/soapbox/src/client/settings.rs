@@ -8,6 +8,8 @@ use bevy::prelude::*;
 use bevy::reflect::GetTypeRegistration;
 use bevy::settings::{SaveSettingsDeferred, SaveSettingsSync, SettingsGroup, SettingsPlugin};
 
+use super::live::LivePage;
+
 /// What a settings group must be to be saved and edited here. Implemented for
 /// every type that fits: derive `Resource, SettingsGroup, Reflect, Clone,
 /// PartialEq` and add `#[reflect(Resource, SettingsGroup, Default)]`.
@@ -89,6 +91,9 @@ impl Tab {
     pub const QUALITY: Tab = Tab("Quality");
     /// Looks that are a matter of taste.
     pub const EFFECTS: Tab = Tab("Effects");
+    /// Which keys and buttons do what, with the `controls` feature. Good for
+    /// things like how fast the mouse turns the view, too.
+    pub const CONTROLS: Tab = Tab("Controls");
     /// Volumes.
     pub const AUDIO: Tab = Tab("Audio");
 
@@ -272,6 +277,51 @@ pub(super) trait AnyRow: Send + Sync {
     fn step(&self, world: &mut World, dir: i32);
     fn set_slider(&self, world: &mut World, value: f32);
     fn reset(&self, world: &mut World);
+    /// The page this row opens, if it is there for that and has no value.
+    fn page(&self) -> Option<Arc<LivePage>> {
+        None
+    }
+}
+
+/// A row that opens a page.
+#[cfg(feature = "controls")]
+pub(super) struct PageRow {
+    pub label: String,
+    pub help: String,
+    pub page: Arc<LivePage>,
+    /// Put everything on that page back to its default.
+    pub reset: Box<dyn Fn(&mut World) + Send + Sync>,
+}
+
+#[cfg(feature = "controls")]
+impl AnyRow for PageRow {
+    fn label(&self) -> &str {
+        &self.label
+    }
+
+    fn help(&self) -> &str {
+        &self.help
+    }
+
+    fn slider(&self) -> Option<(f32, f32, f32)> {
+        None
+    }
+
+    fn view(&self, _: &World) -> RowView {
+        RowView { value: "Change".into(), inactive: None, slider: None }
+    }
+
+    fn step(&self, _: &mut World, _: i32) {}
+
+    fn set_slider(&self, _: &mut World, _: f32) {}
+
+    fn reset(&self, world: &mut World) {
+        (self.reset)(world);
+    }
+
+    fn page(&self) -> Option<Arc<LivePage>> {
+        Some(self.page.clone())
+    }
 }
 
 /// What a row shows right now.
@@ -351,11 +401,21 @@ impl SettingsPage {
     }
 
     pub(super) fn add<G: Settings>(&mut self, tab: Tab, rows: impl IntoIterator<Item = Row<G>>) {
+        self.tab(tab).extend(rows.into_iter().map(|r| Arc::new(r) as Arc<dyn AnyRow>));
+    }
+
+    #[cfg(feature = "controls")]
+    pub(super) fn add_page(&mut self, tab: Tab, row: PageRow) {
+        self.tab(tab).push(Arc::new(row));
+    }
+
+    /// The rows of a tab, which is added if there is none.
+    fn tab(&mut self, tab: Tab) -> &mut Vec<Arc<dyn AnyRow>> {
         let i = self.tabs.iter().position(|(t, _)| *t == tab).unwrap_or_else(|| {
             self.tabs.push((tab, Vec::new()));
             self.tabs.len() - 1
         });
-        self.tabs[i].1.extend(rows.into_iter().map(|r| Arc::new(r) as Arc<dyn AnyRow>));
+        &mut self.tabs[i].1
     }
 }
 

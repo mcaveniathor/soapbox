@@ -143,7 +143,7 @@ fn players_find_and_join_a_server() {
     let server = start(&folder, &[]);
     let _fake = start(&folder, &["--config", "fake.toml"]);
 
-    let mut apps = ["Ada", "Ben"].map(|name| copy(name, &url));
+    let mut apps = vec![copy("Ada", &url), copy("Ben", &url)];
     let mut asked = Instant::now() - Duration::from_secs(9);
     run_until(&mut apps, "a server in the list", |apps| {
         if asked.elapsed().as_secs() > 1 {
@@ -161,20 +161,22 @@ fn players_find_and_join_a_server() {
     }
     run_until(&mut apps, "both playing", |apps| apps.iter_mut().all(|app| fighters(app) == ["Ada", "Ben"]));
 
-    // The list follows, and a server that is gone leaves it.
-    let mut c = [copy("Cy", &url)];
-    run_until(&mut c, "a new count", |apps| {
+    // The list follows, and a server that is gone leaves it. Ada and Ben keep
+    // running while Cy looks, or the server drops them for being silent.
+    apps.push(copy("Cy", &url));
+    run_until(&mut apps, "a new count", |apps| {
         if asked.elapsed().as_secs() > 1 {
             asked = Instant::now();
-            apps[0].world_mut().commands().find_matches();
+            apps[2].world_mut().commands().find_matches();
         }
-        apps[0].world().resource::<Listings>().all.first().is_some_and(|l| l.players == 2)
+        apps[2].world().resource::<Listings>().all.first().is_some_and(|l| l.players == 2)
     });
     drop(server);
+    let mut c = apps.pop().unwrap();
     run_until(&mut apps, "both out", |apps| apps.iter().all(|a| *a.world().resource::<Session>() == Session::None));
-    c[0].world_mut().commands().join_match(Join { to: JoinTo::Listed(1), password: String::new() });
+    c.world_mut().commands().join_match(Join { to: JoinTo::Listed(1), password: String::new() });
     let mut why = Vec::new();
-    run_until(&mut c, "an answer", |apps| {
+    run_until(std::slice::from_mut(&mut c), "an answer", |apps| {
         why.extend(apps[0].world_mut().resource_mut::<Messages<LeftMatch>>().drain());
         !why.is_empty()
     });

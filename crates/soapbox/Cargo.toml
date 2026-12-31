@@ -12,6 +12,9 @@ publish.workspace = true
 default = ["client", "graphics", "3d", "audio", "default-font"]
 # A window, saved settings, menus, pause and gamepad support.
 client = ["bevy/ui", "bevy/bevy_settings", "bevy/system_clipboard"]
+# Actions from bevy_enhanced_input, a page where players change their keys, and
+# prompts that show the key a player has. The game lists that crate itself, too.
+controls = ["client", "dep:bevy_enhanced_input"]
 # Quality and effects settings, with presets.
 graphics = ["client", "bevy/bevy_anti_alias", "bevy/bevy_post_process", "bevy/smaa_luts", "bevy/zstd_rust"]
 # Bevy's 2D renderer, and a camera that follows, zooms and fits any window.
@@ -19,11 +22,17 @@ graphics = ["client", "bevy/bevy_anti_alias", "bevy/bevy_post_process", "bevy/sm
 # Lighting by tracing rays, as an option for graphics cards that can. Adds a
 # denoiser, since Bevy only has one for NVIDIA's.
 ray-tracing = ["graphics", "3d", "bevy/bevy_solari"]
+# Drawing at a lower resolution and rebuilding the picture with AMD's FSR 3.1,
+# as an option. Works on graphics cards of every make.
+upscaling = ["graphics", "3d", "dep:bevy_framegen"]
 # Bevy's 3D renderer.
 3d = ["client", "bevy/3d"]
 # Volume settings, loops that fade between screens, menu sounds, and sounds
 # that go through doors and echo. Plays Ogg Vorbis and WAV.
 audio = ["client", "dep:audioadapter-buffers", "dep:bevy_seedling"]
+# What cues usually do: shake the camera, rumble, flash, throw particles and
+# play sounds, with settings for players who want less of it.
+feel = ["client"]
 # Steam: its overlay, controller pictures and API. The game's build.rs has to
 # call soapbox-build, which puts Steam's library next to the program.
 steam = ["dep:steamworks", "dep:libc", "lightyear?/steam"]
@@ -105,6 +114,9 @@ avian3d = { version = "0.8", optional = true, default-features = false, features
     "xpbd_joints",
     "collider-from-mesh",
 ] }
+# Turns keys, mouse and gamepads into actions.
+bevy_enhanced_input = { version = "0.27.2", optional = true, default-features = false }
+bevy_framegen = { version = "0.2", optional = true, default-features = false, features = ["fsr"] }
 ehttp = { version = "0.8", optional = true }
 ed25519-dalek = { version = "3", optional = true }
 serde_json = { version = "1", optional = true }

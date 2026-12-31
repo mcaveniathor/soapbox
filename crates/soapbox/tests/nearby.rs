@@ -13,7 +13,16 @@ struct Tree(u8);
 #[derive(Component, Serialize, Deserialize, Clone, PartialEq, Debug)]
 struct Body(usize);
 
+/// Something happened to a tree.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+struct Falls(u8);
+
+#[derive(Resource, Default)]
+struct Fallen(Vec<u8>);
+
 fn rules(app: &mut App) {
+    app.add_cue::<Falls>().init_resource::<Fallen>();
+    app.add_observer(|tree: On<Cue<Falls>>, mut fallen: ResMut<Fallen>| fallen.0.push(tree.what.0));
     app.component::<Tree>().replicate();
     app.component::<Body>().replicate();
     app.add_observer(|enters: On<PlayerEnters>, mut commands: Commands| {
@@ -69,6 +78,26 @@ fn only_what_is_near_is_sent() {
     world.despawn(body);
     online.run(0.5);
     assert_eq!(trees(&mut online[1]), [0, 1, 2], "someone who only watches sees everything");
+}
+
+#[test]
+fn cues_of_what_is_far_away_are_not_sent() {
+    let mut online = play();
+    online.run(0.5);
+    let world = online[0].world_mut();
+    let trees = [(0, 0.0), (1, 950.0)].map(|(i, x)| {
+        let all = Replicate::to_clients(NetworkTarget::All);
+        (world.spawn((Tree(i), Position(Vec2::new(x, 0.0)), OnlyNearby(100.0), all)).id(), i)
+    });
+    online.run(0.5);
+    let world = online[0].world_mut();
+    for (tree, i) in trees {
+        world.commands().play_cue(tree, Falls(i));
+    }
+    world.flush();
+    online.run(0.5);
+    assert_eq!(online[0].world().resource::<Fallen>().0, [0, 1]);
+    assert_eq!(online[1].world().resource::<Fallen>().0, [1]);
 }
 
 #[test]

@@ -11,7 +11,16 @@ default-run = "arena"
 [features]
 default = ["client", "direct-connect"]
 # The game with a window. Without it, the rules still build.
-client = ["soapbox/client", "soapbox/graphics", "soapbox/2d", "soapbox/audio", "soapbox/default-font"]
+client = [
+    "soapbox/client",
+    "soapbox/controls",
+    "soapbox/graphics",
+    "soapbox/2d",
+    "soapbox/audio",
+    "soapbox/feel",
+    "soapbox/default-font",
+    "dep:bevy_enhanced_input",
+]
 direct-connect = ["soapbox/direct-connect", "soapbox/server-list"]
 steam = ["soapbox/steam"]
 # The browser build, made by the starter's tools/web.sh.
@@ -26,6 +35,7 @@ dev-tools = ["soapbox/dev-tools"]
 [dependencies]
 soapbox = { path = "../../crates/soapbox", default-features = false, features = ["multiplayer", "physics-2d", "service", "voice-chat"] }
 bevy = { version = "0.20.1", default-features = false }
+bevy_enhanced_input = { version = "0.27.2", optional = true, default-features = false }
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]

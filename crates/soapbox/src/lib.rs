@@ -13,17 +13,25 @@
 //!
 //! [`Game`] returns a normal Bevy [`App`](bevy::prelude::App), so everything
 //! Bevy can do still works. The game's own `Cargo.toml` also has to list `bevy`,
-//! because Bevy's derives look for it there. What each feature adds:
+//! because Bevy's derives look for it there.
+//!
+//! How to start a game and use each part is in the
+//! [README](https://github.com/mcaveniathor/soapbox#readme), and how to run
+//! servers in [their guide](https://github.com/mcaveniathor/soapbox/blob/main/docs/servers.md).
+//! What each feature adds:
 //!
 //! | Feature | Adds |
 //! | --- | --- |
-//! | (none) | [`Game::build_dedicated`], [`Screen`], [`rng`]: runs with no window |
+//! | (none) | [`Game::build_dedicated`], [`Screen`], [`rng`], [`cues`]: runs with no window |
 //! | `client` (default) | A window, saved settings, menus, pause and gamepad support ([`client`]) |
+//! | `controls` | Keys that players can change, and prompts that show them ([`client::Control`]) |
 //! | `graphics` (default) | Quality and effects settings, presets, FPS counter ([`graphics`]) |
 //! | `3d` (default) | Bevy's 3D renderer, and what [`scene`] has for it |
 //! | `ray-tracing` | Ray-traced lighting as a setting, for graphics cards that can |
+//! | `upscaling` | FSR 3.1 as a setting: faster at high resolutions, on graphics cards of every make |
 //! | `2d` | Bevy's 2D renderer, and a camera that follows and fits the window ([`scene::Camera2dRig`]) |
 //! | `audio` (default) | Volume settings, loops that fade between screens, menu sounds ([`audio`]) |
+//! | `feel` | Shake, rumble, flashes, particles and sounds for cues, and settings for them ([`feel`]) |
 //! | `steam` | Steam, its overlay and controller pictures ([`steam`]) |
 //! | `multiplayer` | Hosting, joining, players, shared state, prediction, a lobby ([`multiplayer`]) |
 //! | `items` | Things that people pick up, carry, hand over and put down ([`items`]) |
@@ -45,8 +53,11 @@ pub mod areas;
 pub mod audio;
 #[cfg(feature = "client")]
 pub mod client;
+pub mod cues;
 #[cfg(feature = "dev-tools")]
 pub mod dev_tools;
+#[cfg(feature = "feel")]
+pub mod feel;
 mod game;
 #[cfg(feature = "graphics")]
 pub mod graphics;
@@ -76,6 +87,7 @@ pub use screen::Screen;
 
 /// Everything a game usually needs, including Bevy's own prelude.
 pub mod prelude {
+    pub use crate::cues::{AppCueExt, Cue, CueCommands};
     pub use crate::rng::{Rng, Seed};
     pub use crate::{Game, GameInfo, Screen};
     #[doc(no_inline)]
@@ -93,6 +105,12 @@ pub mod prelude {
     pub use crate::client::{
         AppClientExt, Line, LivePage, MenuItem, PauseMode, Row, Tab, Theme, Ui, UiSound, menu_closed, paused,
     };
+    #[cfg(feature = "controls")]
+    pub use crate::client::{Control, Controls};
+    #[cfg(all(feature = "feel", any(feature = "2d", feature = "3d")))]
+    pub use crate::feel::Burst;
+    #[cfg(feature = "feel")]
+    pub use crate::feel::{Feel, FeelSettings};
     #[cfg(feature = "graphics")]
     pub use crate::graphics::GraphicsSettings;
     #[cfg(feature = "items")]

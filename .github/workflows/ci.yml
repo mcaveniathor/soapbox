@@ -1,4 +1,5 @@
-# Lint and test the library, and build a game from the starter.
+# Lint and test the library, build a game from the starter, and publish the
+# documentation of main.
 #
 # Pushes and pull requests only run it while the repository is public, where
 # Actions is free. Anyone with write access can start it from the Actions tab.
@@ -60,10 +61,43 @@ jobs:
           ONLINE=true tools/starter.sh clippy --no-default-features --features server -- -D warnings
           ONLINE=true tools/starter.sh test --no-default-features --test rules
 
-  # Browser builds are an extra. Start this from the Actions tab before a release.
+  docs:
+    name: Documentation
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Bevy's Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: tools/docs.sh
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: target/doc
+
+  # Needs "GitHub Actions" as the source in the repository's Pages settings.
+  publish-docs:
+    name: Publish documentation
+    needs: docs
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v5
+
   web:
     name: Browser build
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

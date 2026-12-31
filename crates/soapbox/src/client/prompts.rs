@@ -1,6 +1,8 @@
 //! Button prompts that show the keyboard key, or the matching gamepad
 //! button while a gamepad is in use.
 
+use std::borrow::Cow;
+
 use bevy::prelude::*;
 
 use super::input::{ActiveDevice, PadStyle};
@@ -22,6 +24,9 @@ pub struct Prompt {
     pub key: &'static str,
     /// The gamepad button that stands for it.
     pub button: GamepadButton,
+    /// Instead of these, the first key or button that this control has.
+    #[cfg(feature = "controls")]
+    control: Option<&'static str>,
 }
 
 impl Prompt {
@@ -46,7 +51,29 @@ impl Prompt {
 
     /// Pair a key with a button.
     pub const fn new(key: &'static str, button: GamepadButton) -> Self {
-        Self { key, button }
+        Self {
+            key,
+            button,
+            #[cfg(feature = "controls")]
+            control: None,
+        }
+    }
+
+    /// Whatever the player has for this [`Control`](super::Control) right now,
+    /// also after they change it.
+    ///
+    /// ```no_run
+    /// # use soapbox::prelude::*;
+    /// # use soapbox::client::{Prompt, hint};
+    /// fn say_how(ui: Res<Ui>, mut commands: Commands) {
+    ///     commands.spawn(Node::default()).with_children(|parent| {
+    ///         hint(parent, &ui, &[Prompt::control("Jump")], "Jump");
+    ///     });
+    /// }
+    /// ```
+    #[cfg(feature = "controls")]
+    pub const fn control(name: &'static str) -> Self {
+        Self { key: "–", button: GamepadButton::Other(0), control: Some(name) }
     }
 }
 
@@ -66,25 +93,74 @@ impl ButtonArt {
     }
 }
 
+/// What is on a keycap at the moment.
+#[derive(Clone, PartialEq, Debug)]
+pub(super) enum Cap {
+    /// A key or mouse button that is called this.
+    Key(String),
+    Button(GamepadButton),
+}
+
 /// A boxed key or button, redrawn when the player changes device.
 #[derive(Component)]
 struct Keycap {
-    prompt: Prompt,
+    shows: Shows,
     size: f32,
 }
 
-/// A boxed key label, such as [ENTER]. Shows the gamepad button instead,
-/// such as (A), while a gamepad is in use.
-pub fn keycap(parent: &mut ChildSpawnerCommands, prompt: Prompt, size: f32) {
-    parent.spawn((
-        Node { align_items: AlignItems::Center, justify_content: JustifyContent::Center, ..default() },
-        Pickable::IGNORE,
-        Keycap { prompt, size },
-        MenuPart::Keycap,
-    ));
+enum Shows {
+    Prompt(Prompt),
+    /// Always this, whichever device is in use.
+    #[cfg(feature = "controls")]
+    Fixed(Cap),
 }
 
-/// Keycaps followed by what they do: "[ENTER] Select".
+/// The player's own keys, for prompts that show them.
+#[cfg(feature = "controls")]
+#[derive(bevy::ecs::system::SystemParam)]
+struct PlayerKeys<'w> {
+    controls: Option<Res<'w, super::Controls>>,
+    settings: Option<Res<'w, super::ControlSettings>>,
+}
+
+#[cfg(feature = "controls")]
+impl PlayerKeys<'_> {
+    fn is_changed(&self) -> bool {
+        self.controls.as_ref().is_some_and(|c| c.is_changed()) || self.settings.as_ref().is_some_and(|s| s.is_changed())
+    }
+
+    fn cap(&self, control: &str, gamepad: bool) -> Option<Cap> {
+        use bevy_enhanced_input::prelude::Binding;
+        let first = self.controls.as_ref()?.get(control, gamepad).next()?;
+        Some(match first {
+            Binding::GamepadButton(button) => Cap::Button(button),
+            key => Cap::Key(super::key_names::shown(key, &self.settings.as_ref()?.key_names)),
+        })
+    }
+}
+
+/// A boxed key label, such as `[ENTER]`. Shows the gamepad button instead,
+/// such as (A), while a gamepad is in use.
+pub fn keycap(parent: &mut ChildSpawnerCommands, prompt: Prompt, size: f32) {
+    parent.spawn(boxed(Shows::Prompt(prompt), size));
+}
+
+/// A keycap that doesn't follow the device.
+#[cfg(feature = "controls")]
+pub(super) fn fixed_keycap(parent: &mut ChildSpawnerCommands, cap: Cap, size: f32) {
+    parent.spawn(boxed(Shows::Fixed(cap), size));
+}
+
+fn boxed(shows: Shows, size: f32) -> impl Bundle {
+    (
+        Node { align_items: AlignItems::Center, justify_content: JustifyContent::Center, ..default() },
+        Pickable::IGNORE,
+        Keycap { shows, size },
+        MenuPart::Keycap,
+    )
+}
+
+/// Keycaps followed by what they do: `[ENTER] Select`.
 pub fn hint(parent: &mut ChildSpawnerCommands, ui: &Ui, prompts: &[Prompt], what: &str) {
     parent
         .spawn((
@@ -106,43 +182,60 @@ pub fn hint(parent: &mut ChildSpawnerCommands, ui: &Ui, prompts: &[Prompt], what
 }
 
 /// What is drawn inside a keycap.
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 enum Face {
     /// Text on a light rectangular key.
-    Key(&'static str),
+    Key(Cow<'static, str>),
     /// A coloured letter on a round, dark button.
     Letter(&'static str, Color),
     /// A PlayStation symbol on a round, dark button.
     Symbol(GamepadButton, Color),
 }
 
-fn face(prompt: Prompt, gamepad: bool, style: PadStyle) -> Face {
+fn face(cap: Cap, style: PadStyle) -> Face {
     use GamepadButton as B;
-    if !gamepad {
-        return Face::Key(prompt.key);
-    }
-    let letters = matches!(style, PadStyle::Xbox | PadStyle::Generic);
-    match prompt.button {
-        b @ (B::South | B::East | B::West | B::North) if style == PadStyle::PlayStation => {
-            Face::Symbol(b, face_ink(b, style))
+    let button = match cap {
+        Cap::Key(name) => return Face::Key(name.into()),
+        Cap::Button(button) => button,
+    };
+    let key = |name: &'static str| Face::Key(name.into());
+    // Xbox, PlayStation and Steam Deck, Nintendo.
+    let either = |xbox, sony, nintendo| match style {
+        PadStyle::Xbox | PadStyle::Generic => key(xbox),
+        PadStyle::PlayStation | PadStyle::Deck => key(sony),
+        PadStyle::Nintendo => key(nintendo),
+    };
+    match button {
+        B::South | B::East | B::West | B::North => {
+            let ink = face_ink(button, style);
+            let nintendo = style == PadStyle::Nintendo;
+            match button {
+                _ if style == PadStyle::PlayStation => Face::Symbol(button, ink),
+                B::South => Face::Letter(if nintendo { "B" } else { "A" }, ink),
+                B::East => Face::Letter(if nintendo { "A" } else { "B" }, ink),
+                B::West => Face::Letter(if nintendo { "Y" } else { "X" }, ink),
+                _ => Face::Letter(if nintendo { "X" } else { "Y" }, ink),
+            }
         }
-        b @ B::South => Face::Letter("A", face_ink(b, style)),
-        b @ B::East => Face::Letter("B", face_ink(b, style)),
-        b @ B::West => Face::Letter("X", face_ink(b, style)),
-        b @ B::North => Face::Letter("Y", face_ink(b, style)),
-        B::DPadUp => Face::Key("↑"),
-        B::DPadDown => Face::Key("↓"),
-        B::DPadLeft => Face::Key("←"),
-        B::DPadRight => Face::Key("→"),
-        B::LeftTrigger => Face::Key(if letters { "LB" } else { "L1" }),
-        B::RightTrigger => Face::Key(if letters { "RB" } else { "R1" }),
-        B::LeftTrigger2 => Face::Key(if letters { "LT" } else { "L2" }),
-        B::RightTrigger2 => Face::Key(if letters { "RT" } else { "R2" }),
-        B::LeftThumb => Face::Key(if letters { "LS" } else { "L3" }),
-        B::RightThumb => Face::Key(if letters { "RS" } else { "R3" }),
-        B::Start => Face::Key(if style == PadStyle::PlayStation { "OPTIONS" } else { "MENU" }),
-        B::Select => Face::Key(if style == PadStyle::PlayStation { "SHARE" } else { "VIEW" }),
-        _ => Face::Key("?"),
+        B::DPadUp => key("↑"),
+        B::DPadDown => key("↓"),
+        B::DPadLeft => key("←"),
+        B::DPadRight => key("→"),
+        B::LeftTrigger => either("LB", "L1", "L"),
+        B::RightTrigger => either("RB", "R1", "R"),
+        B::LeftTrigger2 => either("LT", "L2", "ZL"),
+        B::RightTrigger2 => either("RT", "R2", "ZR"),
+        B::LeftThumb => either("LS", "L3", "LS"),
+        B::RightThumb => either("RS", "R3", "RS"),
+        B::Start if style == PadStyle::PlayStation => key("OPTIONS"),
+        B::Start => either("MENU", "MENU", "+"),
+        B::Select if style == PadStyle::PlayStation => key("SHARE"),
+        B::Select => either("VIEW", "VIEW", "-"),
+        B::Mode => key("HOME"),
+        B::C => key("C"),
+        B::Z => key("Z"),
+        // Such as a paddle on the back. Its number is all there is to tell it by.
+        B::Other(code) => Face::Key(format!("#{}", code & 0xFFFF).into()),
     }
 }
 
@@ -162,7 +255,7 @@ fn face_ink(b: GamepadButton, style: PadStyle) -> Color {
             B::West => Color::srgb(0.88, 0.52, 0.80),
             _ => Color::srgb(0.25, 0.80, 0.66),
         },
-        PadStyle::Deck | PadStyle::Generic => Color::srgb(0.86, 0.87, 0.89),
+        PadStyle::Deck | PadStyle::Nintendo | PadStyle::Generic => Color::srgb(0.86, 0.87, 0.89),
     }
 }
 
@@ -172,20 +265,37 @@ fn draw_keycaps(
     device: Res<ActiveDevice>,
     art: Res<ButtonArt>,
     ui: Res<Ui>,
+    #[cfg(feature = "controls")] keys: PlayerKeys,
     mut caps: Query<(Entity, Ref<Keycap>, &mut Node)>,
 ) {
+    #[cfg(feature = "controls")]
+    let new_keys = keys.is_changed();
+    #[cfg(not(feature = "controls"))]
+    let new_keys = false;
     for (entity, cap, mut node) in &mut caps {
-        if !(device.is_changed() || art.is_changed() || cap.is_added() || ui.is_changed()) {
+        if !(new_keys || device.is_changed() || art.is_changed() || cap.is_added() || ui.is_changed()) {
             continue;
         }
         let size = cap.size;
-        if let Some(image) = art.image(cap.prompt.button).filter(|_| device.gamepad) {
+        let shows = match &cap.shows {
+            #[cfg(feature = "controls")]
+            Shows::Fixed(cap) => cap.clone(),
+            #[cfg(feature = "controls")]
+            Shows::Prompt(Prompt { control: Some(name), .. }) => {
+                keys.cap(name, device.gamepad).unwrap_or(Cap::Key("–".into()))
+            }
+            Shows::Prompt(prompt) if device.gamepad => Cap::Button(prompt.button),
+            Shows::Prompt(prompt) => Cap::Key(prompt.key.into()),
+        };
+        if let Cap::Button(button) = shows
+            && let Some(image) = art.image(button)
+        {
             *node = Node { width: px(size * 1.9), height: px(size * 1.9), ..default() };
             let look = (BackgroundColor(Color::NONE), BorderColor::all(Color::NONE), BoxShadow::default());
             commands.entity(entity).despawn_children().insert((look, ImageNode::new(image.clone())));
             continue;
         }
-        let face = face(cap.prompt, device.gamepad, art.style.unwrap_or(device.style));
+        let face = face(shows, art.style.unwrap_or(device.style));
         let round = !matches!(face, Face::Key(_));
         let PartStyle { fill, text: ink, outline, shadow, corner, border, .. } = ui.style(MenuPart::Keycap);
         node.border = UiRect::all(px(border.min(2.0)));
@@ -267,12 +377,29 @@ mod tests {
 
     #[test]
     fn prompts_follow_the_device() {
-        let p = Prompt::CONFIRM;
-        assert_eq!(face(p, false, PadStyle::PlayStation), Face::Key("ENTER"));
-        assert!(matches!(face(p, true, PadStyle::Xbox), Face::Letter("A", _)));
-        assert!(matches!(face(p, true, PadStyle::PlayStation), Face::Symbol(GamepadButton::South, _)));
-        assert_eq!(face(Prompt::NEXT_TAB, true, PadStyle::Deck), Face::Key("R1"));
-        assert_eq!(face(Prompt::NEXT_TAB, true, PadStyle::Generic), Face::Key("RB"));
+        let (confirm, next_tab) = (Cap::Button(Prompt::CONFIRM.button), Cap::Button(Prompt::NEXT_TAB.button));
+        assert!(matches!(face(confirm.clone(), PadStyle::Xbox), Face::Letter("A", _)));
+        assert!(matches!(face(confirm, PadStyle::PlayStation), Face::Symbol(GamepadButton::South, _)));
+        assert_eq!(face(next_tab.clone(), PadStyle::Deck), Face::Key("R1".into()));
+        assert_eq!(face(next_tab, PadStyle::Generic), Face::Key("RB".into()));
+
+        // The same place on the controller has another letter.
+        let nintendo = |button| face(Cap::Button(button), PadStyle::Nintendo);
+        assert!(matches!(nintendo(GamepadButton::South), Face::Letter("B", _)));
+        assert!(matches!(nintendo(GamepadButton::North), Face::Letter("X", _)));
+        assert_eq!(nintendo(GamepadButton::LeftTrigger2), Face::Key("ZL".into()));
+        // Paddles have no name, but shouldn't all look the same.
+        assert_eq!(face(Cap::Button(GamepadButton::Other(0x10226)), PadStyle::Deck), Face::Key("#550".into()));
+
+        let (mut app, _) = app(Prompt::CONFIRM);
+        assert_eq!(texts(&mut app), ["ENTER"]);
+        app.world_mut().resource_mut::<ActiveDevice>().gamepad = true;
+        app.update();
+        assert_eq!(texts(&mut app), ["A"]);
+    }
+
+    fn texts(app: &mut App) -> Vec<String> {
+        app.world_mut().query::<&Text>().iter(app.world()).map(|t| t.0.clone()).collect()
     }
 
     fn app(cap: Prompt) -> (App, Entity) {
@@ -281,7 +408,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins).init_resource::<ActiveDevice>().insert_resource(ui);
         app.add_plugins(PromptsPlugin);
-        let cap = app.world_mut().spawn((Node::default(), Keycap { prompt: cap, size: 20.0 })).id();
+        let cap = app.world_mut().spawn((Node::default(), Keycap { shows: Shows::Prompt(cap), size: 20.0 })).id();
         app.update();
         (app, cap)
     }

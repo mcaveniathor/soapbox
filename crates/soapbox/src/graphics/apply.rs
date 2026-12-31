@@ -20,7 +20,10 @@ use crate::scene::{FocusDistance, SceneLook};
 pub(super) fn cameras(
     settings: Res<GraphicsSettings>,
     #[cfg(feature = "3d")] look: Res<SceneLook>,
-    #[cfg(feature = "3d")] cameras_3d: Query<Option<&FocusDistance>, With<Camera3d>>,
+    #[cfg(feature = "3d")] cameras_3d: Query<
+        (Option<&FocusDistance>, Option<&Projection>, Option<&Camera>),
+        With<Camera3d>,
+    >,
     cameras: Query<(Entity, Ref<MainCamera>)>,
     mut commands: Commands,
 ) {
@@ -33,7 +36,12 @@ pub(super) fn cameras(
         }
         let mut e = commands.entity(camera);
         #[cfg(feature = "3d")]
-        if let Ok(focus) = cameras_3d.get(camera) {
+        if let Ok((focus, lens, view)) = cameras_3d.get(camera) {
+            let mut settings = settings.clone();
+            let flat = matches!(lens, Some(Projection::Orthographic(_) | Projection::Custom(_)));
+            if flat || view.is_some_and(|v| v.viewport.is_some()) {
+                settings.upscaling = super::Upscaling::Off;
+            }
             common(&mut e, &settings, true);
             three_d::camera(&mut e, &settings, &look, focus);
             continue;
@@ -100,17 +108,23 @@ mod three_d {
 
     pub fn camera(e: &mut EntityCommands, s: &GraphicsSettings, look: &SceneLook, focus: Option<&FocusDistance>) {
         let taa = s.anti_aliasing_active(true) == AntiAliasing::Taa;
+        let upscaled = s.upscaling_active();
+        #[cfg(feature = "upscaling")]
+        super::super::upscaling::camera(e, s);
         if taa {
             e.insert(TemporalAntiAliasing::default());
+        } else if upscaled {
+            // It needs the jitter, too.
+            e.remove::<TemporalAntiAliasing>();
         } else {
             // Its jitter would shake the image with nothing to resolve it.
             e.remove::<(TemporalAntiAliasing, TemporalJitter, MipBias)>();
         }
 
-        // Temporal filtering only looks right with TAA to smooth it.
+        // Temporal filtering only looks right with something to smooth it over time.
         e.insert(match s.shadows {
             Level::Low => ShadowFilteringMethod::Hardware2x2,
-            Level::Ultra if taa => ShadowFilteringMethod::Temporal,
+            Level::Ultra if taa || upscaled => ShadowFilteringMethod::Temporal,
             _ => ShadowFilteringMethod::Gaussian,
         });
 
@@ -134,10 +148,11 @@ mod three_d {
             e.remove::<ContactShadows>()
         };
 
-        if s.depth_of_field == DofMode::Off {
+        let blur = s.depth_of_field_active();
+        if blur == DofMode::Off {
             e.remove::<DepthOfField>();
         } else {
-            let bokeh = s.depth_of_field == DofMode::Bokeh;
+            let bokeh = blur == DofMode::Bokeh;
             e.insert(DepthOfField {
                 mode: if bokeh { DepthOfFieldMode::Bokeh } else { DepthOfFieldMode::Gaussian },
                 focal_distance: focus.map_or(10.0, |f| f.0),
@@ -146,7 +161,8 @@ mod three_d {
             });
         }
 
-        if s.motion_blur {
+        let motion_blur = s.motion_blur_active();
+        if motion_blur {
             e.insert(MotionBlur::default())
         } else {
             e.remove::<MotionBlur>()
@@ -157,7 +173,7 @@ mod three_d {
             _ => e.remove::<DistanceFog>(),
         };
 
-        if s.light_shafts && look.haze.is_some() {
+        if s.light_shafts_active() && look.haze.is_some() {
             e.insert(VolumetricFog { ambient_intensity: 0.0, step_count: 48, jitter: 0.5, ..default() });
         } else {
             e.remove::<VolumetricFog>();
@@ -168,13 +184,13 @@ mod three_d {
         ray_tracing(e, traced);
 
         // Each effect adds the prepasses it needs; drop the ones nothing needs any more.
-        if !(ssao || contact || taa || s.motion_blur || traced) {
+        if !(ssao || contact || taa || motion_blur || traced || upscaled) {
             e.remove::<DepthPrepass>();
         }
         if !ssao {
             e.remove::<NormalPrepass>();
         }
-        if !(taa || s.motion_blur || traced) {
+        if !(taa || motion_blur || traced || upscaled) {
             e.remove::<MotionVectorPrepass>();
         }
     }
@@ -238,7 +254,7 @@ mod three_d {
             };
             let mut e = commands.entity(entity);
             e.insert(config.build());
-            if s.light_shafts {
+            if s.light_shafts_active() {
                 e.insert(VolumetricLight)
             } else {
                 e.remove::<VolumetricLight>()
@@ -253,7 +269,7 @@ mod three_d {
         for volume in &volumes {
             commands.entity(volume).despawn();
         }
-        if let Some(haze) = look.haze.as_ref().filter(|_| s.light_shafts) {
+        if let Some(haze) = look.haze.as_ref().filter(|_| s.light_shafts_active()) {
             commands.spawn((
                 FogVolume {
                     fog_color: haze.color,
@@ -391,6 +407,44 @@ mod tests {
         for camera in cameras {
             assert!(!app.world().entity(camera).contains::<Bloom>());
         }
+    }
+
+    #[cfg(feature = "upscaling")]
+    #[test]
+    fn upscaling_takes_the_place_of_anti_aliasing_and_gives_it_back() {
+        use bevy::anti_alias::taa::TemporalAntiAliasing;
+        use bevy::post_process::motion_blur::MotionBlur;
+        use bevy::render::camera::{MipBias, TemporalJitter};
+        use bevy_framegen::Upscaling as Fsr;
+
+        super::super::upscaling::pretend_supported();
+        let mut app = app();
+        app.insert_resource(GraphicsSettings { motion_blur: true, ..default() });
+        let camera = app.world_mut().spawn((MainCamera, Camera3d::default())).id();
+        // Upscaling can't do a part of the window, or a view without perspective.
+        let half = Camera { viewport: Some(default()), ..default() };
+        let part = app.world_mut().spawn((MainCamera, Camera3d::default(), half)).id();
+        let flat = Projection::Orthographic(OrthographicProjection::default_3d());
+        let flat = app.world_mut().spawn((MainCamera, Camera3d::default(), flat)).id();
+        app.update();
+        let bias = app.world().get::<MipBias>(camera).unwrap().0;
+
+        app.world_mut().resource_mut::<GraphicsSettings>().upscaling = super::super::Upscaling::Quality;
+        app.update();
+        let e = app.world().entity(camera);
+        assert!(e.contains::<Fsr>() && e.contains::<TemporalJitter>());
+        assert!(!e.contains::<TemporalAntiAliasing>() && !e.contains::<MotionBlur>());
+        assert_eq!(*e.get::<Msaa>().unwrap(), Msaa::Off);
+        for other in [part, flat] {
+            let e = app.world().entity(other);
+            assert!(!e.contains::<Fsr>() && e.contains::<TemporalAntiAliasing>());
+        }
+
+        app.world_mut().resource_mut::<GraphicsSettings>().upscaling = super::super::Upscaling::Off;
+        app.update();
+        let e = app.world().entity(camera);
+        assert!(!e.contains::<Fsr>() && e.contains::<TemporalAntiAliasing>() && e.contains::<MotionBlur>());
+        assert_eq!(e.get::<MipBias>().unwrap().0, bias);
     }
 
     #[cfg(feature = "2d")]

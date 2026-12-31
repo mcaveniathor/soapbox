@@ -21,7 +21,9 @@ new folder. `src/scene.rs` has a camera, a light, some ground and a cube to
 replace. An online game also has `src/rules.rs`, which runs the same way alone,
 for a host and on a server.
 
-`examples/arena` is a small shooter that uses nearly everything here.
+`examples/arena` is a small shooter that uses nearly everything here. The
+[documentation](https://mcaveniathor.github.io/soapbox/) describes every type and
+function, as of the latest `main`.
 
 To add Soapbox to a game you already have:
 
@@ -45,7 +47,7 @@ Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
     .theme(Theme { primary: Color::srgb(0.8, 0.3, 0.1), ..default() })
     .build()                          // an `App`; carry on as usual
     .add_settings_rows(Tab::new("Gameplay"), [
-        Row::toggle("Screen shake", |s: &mut GameplaySettings| &mut s.shake),
+        Row::toggle("Auto aim", |s: &mut GameplaySettings| &mut s.auto_aim),
     ])
     .add_systems(OnEnter(Screen::Playing), start)
     .run()
@@ -62,6 +64,9 @@ Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
   the `MenuItems` resource to change the ones already there. A `LivePage` works
   out what is on it as the game changes, and can have large cards to choose
   between. `draw_title` replaces the name at the top of the main menu.
+- **Controls.** With the feature `controls`, keys belong to actions from
+  [bevy_enhanced_input](https://crates.io/crates/bevy_enhanced_input). Players can
+  change the ones that have a name; see [below](#keys-that-players-can-change).
 - **Looks.** The menus are plain until you give them a `Theme`: colours, outlines,
   corners, shadows, tilt, capitals, how things appear. `Theme::restyle` changes
   single parts, such as only the main menu's buttons. Setting `Ui::theme` while
@@ -91,12 +96,82 @@ Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
 - **Ray tracing.** With the feature `ray-tracing`, the settings have a row for it.
   Everything with a `StandardMaterial` takes part, except what has `NotRayTraced`.
   `SceneLook::sky` is its light from the sky.
+- **Upscaling.** With the feature `upscaling`, the settings have a row for FSR 3.1,
+  which draws at a lower resolution and rebuilds the picture. It takes the place of
+  anti-aliasing. Contact shadows, light shafts, depth of field and motion blur are
+  off with it, and it is off while rays are traced.
 - **No window.** `build_dedicated()` runs the same game without a window,
   graphics or menus.
 
 Settings are saved to `settings.toml` in a folder named after the game's id:
 `~/.config` on Linux, `~/Library/Preferences` on macOS and `%LocalAppData%` on
 Windows.
+
+## Keys that players can change
+
+Turn on the feature `controls`, and add the library that it builds on to the
+game's own `Cargo.toml`:
+
+```toml
+bevy_enhanced_input = { version = "0.27.2", default-features = false }
+```
+
+Describe the actions as in
+[its documentation](https://docs.rs/bevy_enhanced_input), and put a `Control` next
+to each key that players may change:
+
+```rust
+app.add_controls::<OnFoot>().add_systems(Startup, |mut commands: Commands| {
+    commands.spawn_scene(bsn! {
+        OnFoot
+        Actions<OnFoot> [
+            Action::<Jump>::new()
+            Bindings [
+                Binding(KeyCode::Space) Control("Jump")
+                --
+                Binding(GamepadButton::South) Control("Jump")
+            ]
+        ]
+    });
+});
+```
+
+The settings then have a page that lists them. It says when two of them are on the
+same key, and what players choose is saved. `add_controls` also turns the actions
+off while a menu is open. In your own interface, `Prompt::control("Jump")` is a
+keycap with whatever key the player has for it, or the button while they use a
+gamepad.
+
+In an online game, let the actions fill in the input that `add_player_input` sends.
+`examples/arena/src/controls.rs` does that.
+
+## Shake, rumble, flash
+
+When something happens that players should notice, the rules play a cue. The looks
+say what it does, with the feature `feel`:
+
+```rust
+#[derive(Serialize, Deserialize, Clone)]        // the first two for multiplayer
+struct Shot { from: Vec2, to: Vec2 }
+
+app.add_cue::<Shot>();                          // with the rules
+commands.play_cue(shooter, Shot { from, to });  // in `FixedUpdate`
+
+// With the looks. `mine` is whether this player fired.
+app.add_observer(|shot: On<Cue<Shot>>, sounds: Res<Sounds>, mut feel: Feel| {
+    feel.burst(shot.what.to.extend(1.0), Burst::new(Color::WHITE, 8, 200.0, 4.0))
+        .sound(sounds.shot.clone(), 0.6);
+    if shot.mine {
+        feel.shake(0.2).rumble(0.0, 0.4, 0.1);
+    }
+});
+```
+
+Online, every player gets each cue once. Whoever fired sees it at once, and the
+others see it when it happens on their screen. `Feel` also has `flash`, and
+`nearness` for making what is far away weaker. Players can turn the shaking, the
+flashes and the rumbling down in the settings. The looks in
+`examples/arena/src/look.rs` have more.
 
 ## Test the rules
 
@@ -197,13 +272,16 @@ everything that can do is still available.
 
 | Feature | Default | Adds |
 | --- | --- | --- |
-| (none) | | `build_dedicated`, `Screen`, random numbers |
+| (none) | | `build_dedicated`, `Screen`, random numbers, cues |
 | `client` | yes | Window, saved settings, menus, pause, gamepads |
+| `controls` | | Keys that players can change, and prompts that show them |
 | `graphics` | yes | Quality and effects settings, presets, FPS counter |
 | `3d` | yes | Bevy's 3D renderer |
 | `ray-tracing` | | Ray-traced lighting, for graphics cards that can |
+| `upscaling` | | FSR 3.1: faster at high resolutions, on graphics cards of every make |
 | `2d` | | Bevy's 2D renderer, and a camera that follows and fits the window |
 | `audio` | yes | Volumes, fading loops, menu sounds, sounds that go through doors and echo |
+| `feel` | | Shake, rumble, flashes, particles and sounds for cues, and settings for them |
 | `steam` | | Steam, its overlay and controller pictures |
 | `multiplayer` | | Hosting, joining, players, shared state, prediction, a lobby |
 | `items` | | Things that people pick up, carry, hand over and put down |

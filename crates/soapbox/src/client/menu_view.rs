@@ -7,6 +7,8 @@ use bevy::ui_widgets::{Slider, SliderRange, SliderStep, SliderThumb, SliderValue
 
 use super::live::{Kind, Line, Lines};
 use super::menu::{Act, DrawTitle, Focus, Menu, MenuItem, Open, PauseMode};
+#[cfg(feature = "controls")]
+use super::prompts::fixed_keycap;
 use super::prompts::{Prompt, hint};
 use super::settings::{AnyRow, RowView, SettingsPage};
 use super::theme::{Entrance, MenuPart, PartState, PartStyle, Ui, spaced};
@@ -416,18 +418,23 @@ impl Draw<'_> {
                 if let Some(range) = row.slider() {
                     self.slider(right, i, range);
                 }
-                self.arrow(right, i, -1);
+                let page = row.page().is_some();
+                if !page {
+                    self.arrow(right, i, -1);
+                }
                 right.spawn((
                     Text::new(""),
                     ui.heading(style.text_size * 0.95),
                     TextColor(style.text),
                     TextLayout::justify(Justify::Center),
-                    Node { width: px(150), ..default() },
+                    Node { width: px(if page { 226 } else { 150 }), ..default() },
                     RowValue(i),
                     FocusLabel,
                     Pickable::IGNORE,
                 ));
-                self.arrow(right, i, 1);
+                if !page {
+                    self.arrow(right, i, 1);
+                }
             });
         });
     }
@@ -512,9 +519,18 @@ impl Draw<'_> {
                     Pickable::IGNORE,
                 ));
             }
+            #[cfg(feature = "controls")]
+            let columns = lines.rows().iter().map(|row| row.len() - 1).max().unwrap_or(0);
             col.spawn(self.list()).with_children(|list| {
                 for (n, row) in lines.rows().into_iter().enumerate() {
                     let delay = 0.08 + (n as f32 * 0.03).min(0.3);
+                    #[cfg(feature = "controls")]
+                    if let [(_, control), places @ ..] = &row[..]
+                        && matches!(control.kind, Kind::Control)
+                    {
+                        self.control(list, control, places, columns, delay);
+                        continue;
+                    }
                     match row[..] {
                         [(i, line)] if !line.is_choice() => self.line(list, i, line, delay),
                         _ => self.choices(list, &row, delay),
@@ -529,6 +545,66 @@ impl Draw<'_> {
                     let part = if main { MenuPart::MainButton } else { MenuPart::Button };
                     let state = PartState { disabled: line.disabled, index: i, ..default() };
                     self.button(buttons, (Focus::Item(i), part, state, 0.24), &line.label);
+                }
+            });
+        });
+    }
+
+    /// What something is called, and the keys for it.
+    #[cfg(feature = "controls")]
+    fn control(
+        &self,
+        list: &mut ChildSpawnerCommands,
+        control: &Line,
+        places: &[(usize, &Line)],
+        columns: usize,
+        delay: f32,
+    ) {
+        const WIDTH: Val = Val::Px(170.0);
+        let ui = self.ui;
+        let style = ui.style(MenuPart::Row);
+        let node = Node {
+            padding: UiRect { right: px(6), ..style.node().padding },
+            justify_content: JustifyContent::SpaceBetween,
+            flex_shrink: 0.0,
+            ..style.node()
+        };
+        list.spawn((node, Pickable::IGNORE)).with_children(|r| {
+            r.spawn((
+                Text::new(style.cased(&control.label)),
+                ui.heading(style.text_size),
+                spaced(style.letter_spacing),
+                TextColor(style.text),
+                Pickable::IGNORE,
+            ));
+            r.spawn((
+                Node { align_items: AlignItems::Center, column_gap: px(10), ..default() },
+                Pickable { should_block_lower: false, is_hoverable: false },
+            ))
+            .with_children(|right| {
+                right.spawn(self.remark(&style, &control.note, style.note_size, ui.theme.note));
+                for (i, line) in places {
+                    let Kind::Place { cap, waiting, .. } = &line.kind else { continue };
+                    let state = PartState { open: *waiting, index: *i, ..default() };
+                    let node = |node| Node {
+                        width: WIDTH,
+                        height: px(36),
+                        padding: UiRect::ZERO,
+                        align_items: AlignItems::Center,
+                        justify_content: JustifyContent::Center,
+                        ..node
+                    };
+                    self.focusable(right, (Focus::Item(*i), MenuPart::Choice, state, delay), node, |b, style| {
+                        if *waiting {
+                            self.label(b, style, "...");
+                        } else {
+                            fixed_keycap(b, cap.clone(), 16.0);
+                        }
+                    });
+                }
+                // The first keys are all below each other.
+                for _ in places.len()..columns {
+                    right.spawn((Node { width: WIDTH, ..default() }, Pickable::IGNORE));
                 }
             });
         });
@@ -696,6 +772,11 @@ impl Draw<'_> {
                     Open::Main(..) => {}
                     Open::Pause(..) => hint(h, ui, &[Prompt::BACK], "Resume"),
                     Open::Settings | Open::Page(_) | Open::Live(_) => hint(h, ui, &[Prompt::BACK], "Back"),
+                }
+                if let Open::Live(page) = page {
+                    for (prompt, what) in &page.hints {
+                        hint(h, ui, &[*prompt], what);
+                    }
                 }
             });
             let about = match game.small_print.as_str() {
