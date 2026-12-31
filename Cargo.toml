@@ -16,6 +16,10 @@ publish = false
 # Faster iteration: optimize dependencies even in debug builds.
 [profile.dev]
 opt-level = 1
+# Enough for backtraces with line numbers. All of it needs 4 GB of memory to
+# link one test, and there are many.
+debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 3
+debug = false
