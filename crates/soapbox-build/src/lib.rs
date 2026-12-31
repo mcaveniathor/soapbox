@@ -4,10 +4,15 @@
 //!
 //! ```no_run
 //! // build.rs
-//! soapbox_build::Files::new().with("LEGAL.md").with("assets").copy();
+//! fn main() {
+//!     soapbox_build::Files::new().copy();
+//! }
 //! ```
 //!
-//! It adds two things by itself, when the game's features call for them:
+//! Add `soapbox-build` under `[build-dependencies]`. Use [`Files::with`] for
+//! your own assets and [`Files::with_as`] to rename a file when copying it.
+//! The starter packages the files named in `<package>.files` next to the binary.
+//! The game's features determine which runtime files are added automatically.
 //!
 //! - Steam's library, which Soapbox's `steam` feature needs. On Linux and
 //!   macOS the program is also told to look for it in its own folder. Only the
