@@ -4,7 +4,6 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use bevy::ecs::entity::MapEntities;
 use serde::{Deserialize, Serialize};
 use soapbox::multiplayer::*;
 use soapbox::playtest::{OnlinePlaytest, Playtest};
@@ -21,12 +20,8 @@ struct Ship {
     drift: u32,
 }
 
-#[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default)]
+#[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default, MapEntities)]
 struct Steer(bool);
-
-impl MapEntities for Steer {
-    fn map_entities<M: EntityMapper>(&mut self, _: &mut M) {}
-}
 
 /// Whose shot, and which of theirs.
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -53,7 +48,7 @@ fn rules(app: &mut App) {
     app.add_player_input::<Steer>().add_cue::<Shot>().add_cue::<Hurt>().init_resource::<Seen>();
     app.add_observer(|enters: On<PlayerEnters>, mut commands: Commands| {
         let ship = Ship { slot: enters.player.slot, ..default() };
-        commands.spawn((ship, enters.player.owns(), DespawnOnExit(Screen::Playing)));
+        commands.spawn_for_player(&enters.player, ship);
     });
     app.add_systems(FixedUpdate, (shoot, drift.run_if(in_charge)).chain());
     app.add_systems(FixedUpdate, |mut seen: ResMut<Seen>, again: Option<Res<lightyear::prelude::Rollback>>| {
@@ -115,18 +110,18 @@ fn seen(copy: &Playtest) -> &Seen {
 /// Everyone fires for a while, then what each copy showed is compared.
 fn everyone_sees_each_shot_once(bad: Option<BadNetwork>) {
     let mut online = start(bad);
-    for copy in online.copies() {
+    for copy in &mut online {
         copy.input(Steer(true));
     }
     online.run(3.0);
-    for copy in online.copies() {
+    for copy in &mut online {
         copy.input(Steer(false));
     }
     online.run(1.5);
     let fired: BTreeMap<(usize, u32), u32> =
         online[0].all::<Ship>().iter().flat_map(|s| (1..=s.shots).map(|n| ((s.slot, n), 1))).collect();
     assert!(fired.len() > 30, "only {} shots", fired.len());
-    for (i, copy) in online.copies().iter().enumerate() {
+    for (i, copy) in online.iter().enumerate() {
         assert_eq!(seen(copy).shots, fired, "copy {i}");
         assert_eq!(seen(copy).odd, 0, "copy {i}");
     }
@@ -162,6 +157,6 @@ fn what_only_the_host_knows_reaches_everyone_once() {
     world.commands().play_cue(hurt, Hurt(1));
     world.flush();
     online.run(1.0);
-    let hurt: Vec<_> = online.copies().iter().map(|copy| seen(copy).hurt.clone()).collect();
+    let hurt: Vec<_> = online.iter().map(|copy| seen(copy).hurt.clone()).collect();
     assert_eq!(hurt, [vec![(1, false)], vec![(1, true)], vec![(1, false)]]);
 }

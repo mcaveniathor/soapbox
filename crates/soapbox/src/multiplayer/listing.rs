@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use bevy::prelude::*;
 
-use super::session::{Host, HostOn, Join, JoinTo, LeftMatch, Match, Session, SessionCommands};
+use super::session::{HostOn, JoinTo, LeftMatch, Match, Session, SessionCommands};
 use super::{Player, Refusal};
 use crate::GameInfo;
 
@@ -176,12 +176,12 @@ fn quick_play(
     let left_to_try: Vec<Listing> = listings.all.iter().filter(|l| !quick.missed.contains(&l.to)).cloned().collect();
     if let Some(found) = best(&left_to_try, &game.online_version, ours) {
         quick.trying = Some(found.to);
-        commands.join_match(Join { to: found.to, password: String::new() });
+        commands.join_match(found.to);
     } else if waiting {
         quick.again = Some(time.elapsed() + LOOK_AGAIN);
     } else if let Some(on) = host_for_anyone() {
         quick.again = Some(time.elapsed() + LOOK_AGAIN);
-        commands.host_match(Host { on, ..default() });
+        commands.host_match(on);
     } else {
         commands.remove_resource::<QuickPlay>();
         left.write(LeftMatch(Refusal::Other("There are no open matches right now.".into())));

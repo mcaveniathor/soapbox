@@ -1,6 +1,5 @@
 //! Who moves where, who hits whom, and who wins.
 
-use bevy::ecs::entity::MapEntities;
 use serde::{Deserialize, Serialize};
 use soapbox::prelude::*;
 
@@ -73,16 +72,12 @@ pub struct Round {
 }
 
 /// What a player presses in one tick.
-#[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default)]
+#[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default, MapEntities)]
 pub struct Steer {
     pub go: Vec2,
     /// Which way to look, in radians.
     pub aim: f32,
     pub fire: bool,
-}
-
-impl MapEntities for Steer {
-    fn map_entities<M: EntityMapper>(&mut self, _: &mut M) {}
 }
 
 /// Someone went down.
@@ -128,13 +123,12 @@ fn build_walls(mut commands: Commands) {
         (Vec2::new(-w, 0.0), Vec2::new(edge, h + edge)),
     ];
     for (middle, half) in WALLS.into_iter().chain(edges) {
-        commands.spawn((
+        commands.spawn_playing((
             Wall(half),
             RigidBody::Static,
             Collider::rectangle(half.x * 2.0, half.y * 2.0),
             Position(middle),
             Rotation::default(),
-            DespawnOnExit(Screen::Playing),
         ));
     }
 }
@@ -144,7 +138,7 @@ fn build_walls(mut commands: Commands) {
 pub struct Wall(pub Vec2);
 
 fn start_round(mut commands: Commands) {
-    commands.spawn((Round::default(), Replicate::to_clients(NetworkTarget::All), DespawnOnExit(Screen::Playing)));
+    commands.spawn_playing((Round::default(), Replicate::to_clients(NetworkTarget::All)));
 }
 
 /// Somewhere near the edge, different for each player and each time.
@@ -157,18 +151,19 @@ fn starting_place(slot: usize, times: u32) -> Vec2 {
 
 fn give_fighter(enters: On<PlayerEnters>, mut commands: Commands) {
     let player = &enters.player;
-    commands.spawn((
-        Fighter { slot: player.slot, name: player.name.clone() },
-        Position(starting_place(player.slot, 0)),
-        Rotation::default(),
-        LinearVelocity::default(),
-        Health(HEALTH),
-        Points::default(),
-        Gun::default(),
-        Projectiles::default(),
-        player.owns(),
-        DespawnOnExit(Screen::Playing),
-    ));
+    commands.spawn_for_player(
+        player,
+        (
+            Fighter { slot: player.slot, name: player.name.clone() },
+            Position(starting_place(player.slot, 0)),
+            Rotation::default(),
+            LinearVelocity::default(),
+            Health(HEALTH),
+            Points::default(),
+            Gun::default(),
+            Projectiles::default(),
+        ),
+    );
 }
 
 /// Everyone can be bumped into and shot at, but this copy only moves what it simulates.

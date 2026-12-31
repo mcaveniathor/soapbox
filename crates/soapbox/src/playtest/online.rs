@@ -10,9 +10,7 @@ use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
 
 use super::Playtest;
-use crate::multiplayer::{
-    Entered, Host, HostOn, Join, JoinTo, LeftMatch, MultiplayerSettings, Player, Session, SessionCommands,
-};
+use crate::multiplayer::{Entered, HostOn, LeftMatch, MultiplayerSettings, Player, Session, SessionCommands};
 use crate::{Game, Screen};
 
 /// How long joining and starting may take, in seconds. Joining gives up by
@@ -103,7 +101,7 @@ impl OnlinePlaytest {
     #[track_caller]
     pub fn host(&mut self) {
         let on = HostOn::Port(self.address.port());
-        self[0].world_mut().commands().host_match(Host { on, ..default() });
+        self[0].world_mut().commands().host_match(on);
         self.until("the first copy hosts", WITHIN, |copies| {
             let host = &mut copies[0];
             if let Some(why) = host.why_left() {
@@ -120,9 +118,9 @@ impl OnlinePlaytest {
     /// If it isn't let in.
     #[track_caller]
     pub fn join(&mut self, copy: usize) {
-        let to = JoinTo::Address(self.address);
+        let address = self.address;
         let world = self[copy].world_mut();
-        world.commands().join_match(Join { to, password: String::new() });
+        world.commands().join_match(address);
         world.flush();
         self.until(&format!("copy {copy} joins"), WITHIN, |copies| session(&copies[copy]) != Session::Joining);
         if session(&self[copy]) != Session::Joined {
@@ -187,7 +185,18 @@ impl OnlinePlaytest {
         std::thread::sleep(self.next - now);
     }
 
-    /// Every copy, the host first.
+    /// Visit every copy, the host first.
+    pub fn iter(&self) -> std::slice::Iter<'_, Playtest> {
+        self.copies.iter()
+    }
+
+    /// Visit every copy to give it input or query its world, the host first.
+    pub fn iter_mut(&mut self) -> std::slice::IterMut<'_, Playtest> {
+        self.copies.iter_mut()
+    }
+
+    /// Every copy, the host first. Use this for a slice such as `&mut online.copies()[1..]`.
+    /// To visit them all, loop over `&online` or `&mut online`.
     pub fn copies(&mut self) -> &mut [Playtest] {
         &mut self.copies
     }
@@ -205,6 +214,24 @@ impl OnlinePlaytest {
             text += &format!("\n  copy {i}: {quit}{session:?}, {screen:?}, players: {}", names.join(", "));
         }
         text
+    }
+}
+
+impl<'a> IntoIterator for &'a OnlinePlaytest {
+    type Item = &'a Playtest;
+    type IntoIter = std::slice::Iter<'a, Playtest>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
+impl<'a> IntoIterator for &'a mut OnlinePlaytest {
+    type Item = &'a mut Playtest;
+    type IntoIter = std::slice::IterMut<'a, Playtest>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter_mut()
     }
 }
 

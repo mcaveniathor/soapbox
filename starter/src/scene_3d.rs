@@ -6,7 +6,7 @@ use {{crate_name}}::rules::{Piece, Place, Steer};
 
 pub fn plugin(app: &mut App) {
     app.add_systems(Startup, setup)
-        .add_systems(FixedPreUpdate, steer.run_if(menu_closed).in_set(WriteInput))
+        .add_input_systems(steer.run_if(menu_closed))
         .add_systems(Update, (draw, follow).chain());
 }
 

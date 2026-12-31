@@ -296,7 +296,7 @@ mod online {
         assert!(on.len() >= 8, "only {} hits", on.len());
         assert!(off.len() <= 1, "{} hit and {} missed", on.len(), off.len());
         let launches = online[1].world().resource::<Launches>().0.len();
-        for (i, copy) in (&mut online).into_iter().enumerate() {
+        for (i, copy) in online.iter_mut().enumerate() {
             let seen = copy.world().resource::<Seen>();
             let met = seen.ends.iter().filter(|end| end.at.x < FAR + 1.0).count();
             println!("copy {i} drew {} of {launches}, saw {} end, {met} at the runner", seen.drawn, seen.ends.len());

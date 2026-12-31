@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use soapbox::multiplayer::lightyear::prelude::LocalTimeline;
-use soapbox::multiplayer::{BadNetwork, Host, HostOn, Join, JoinTo, MultiplayerSettings};
+use soapbox::multiplayer::{BadNetwork, MultiplayerSettings};
 use soapbox::physics::d3::AppPhysicsExt;
 use soapbox::physics::d3::avian::prelude::*;
 use soapbox::prelude::*;
@@ -44,10 +44,10 @@ fn run_for(apps: &mut [App], seconds: f32, mut look: impl FnMut(&mut App)) {
 fn a_jump_is_never_seen_half_way_and_velocities_still_arrive() {
     let port = 47351;
     let mut apps = [copy(), copy()];
-    apps[0].world_mut().commands().host_match(Host { on: HostOn::Port(port), ..default() });
+    apps[0].world_mut().commands().host_match(HostOn::Port(port));
     run_for(&mut apps, 0.2, |_| {});
-    let to = JoinTo::Address(SocketAddr::new(Ipv4Addr::LOCALHOST.into(), port));
-    apps[1].world_mut().commands().join_match(Join { to, password: String::new() });
+    let address = SocketAddr::new(Ipv4Addr::LOCALHOST.into(), port);
+    apps[1].world_mut().commands().join_match(address);
     run_for(&mut apps, 1.5, |_| {});
     apps[0].world_mut().commands().start_match();
     let traveller = apps[0]
@@ -95,7 +95,7 @@ fn a_player_never_sees_their_own_jump_half_way() {
     for app in &mut apps {
         app.add_observer(|enters: On<PlayerEnters>, mut commands: Commands| {
             // With a speed, small corrections are smoothed.
-            commands.spawn((Walker, Position(HERE), LinearVelocity(Vec3::X * 2.0), enters.player.owns()));
+            commands.spawn_for_player(&enters.player, (Walker, Position(HERE), LinearVelocity(Vec3::X * 2.0)));
         });
         app.add_observer(|new: On<Add<Walker>>, mut commands: Commands| {
             commands.entity(new.entity).insert((RigidBody::Kinematic, CustomPositionIntegration));
@@ -119,10 +119,10 @@ fn a_player_never_sees_their_own_jump_half_way() {
             }
         }
     });
-    apps[0].world_mut().commands().host_match(Host { on: HostOn::Port(port), ..default() });
+    apps[0].world_mut().commands().host_match(HostOn::Port(port));
     run_for(&mut apps, 0.2, |_| {});
-    let to = JoinTo::Address(SocketAddr::new(Ipv4Addr::LOCALHOST.into(), port));
-    apps[1].world_mut().commands().join_match(Join { to, password: String::new() });
+    let address = SocketAddr::new(Ipv4Addr::LOCALHOST.into(), port);
+    apps[1].world_mut().commands().join_match(address);
     run_for(&mut apps, 1.5, |_| {});
     apps[0].world_mut().commands().start_match();
     run_for(&mut apps, 1.5, |_| {});

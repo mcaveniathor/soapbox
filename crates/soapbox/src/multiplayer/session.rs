@@ -152,6 +152,12 @@ pub enum HostOn {
     SteamServer,
 }
 
+impl From<HostOn> for Host {
+    fn from(on: HostOn) -> Self {
+        Self { on, ..default() }
+    }
+}
+
 /// A match to join.
 #[derive(Clone, Debug)]
 pub struct Join {
@@ -177,6 +183,18 @@ pub enum JoinTo {
     Lobby(u64),
 }
 
+impl From<JoinTo> for Join {
+    fn from(to: JoinTo) -> Self {
+        Self { to, password: String::new() }
+    }
+}
+
+impl From<SocketAddr> for Join {
+    fn from(address: SocketAddr) -> Self {
+        JoinTo::Address(address).into()
+    }
+}
+
 /// Written when a match ends without this player asking for it, such as when
 /// the host leaves. The menus show the reason.
 #[derive(Message, Clone, PartialEq, Eq, Debug)]
@@ -185,10 +203,12 @@ pub struct LeftMatch(pub Refusal);
 /// Starting, joining and leaving matches.
 pub trait SessionCommands {
     /// Host a match and go to the lobby. Leaves any other match first.
-    fn host_match(&mut self, host: Host);
+    /// Pass a [`HostOn`] or a [`Host`] with a name or password.
+    fn host_match(&mut self, host: impl Into<Host>);
     /// Join a match. It takes a moment; [`Session`] says how it went, and
     /// [`LeftMatch`] why it didn't.
-    fn join_match(&mut self, join: Join);
+    /// Pass a [`JoinTo`], a [`SocketAddr`] with `direct-connect`, or a [`Join`] with a password.
+    fn join_match(&mut self, join: impl Into<Join>);
     /// Leave the match, or stop trying to get in, and go back to the menu.
     fn leave_match(&mut self);
     /// Go from the lobby to [`Screen::Playing`] with everyone. Only the host can.
@@ -205,10 +225,12 @@ pub trait SessionCommands {
 }
 
 impl SessionCommands for Commands<'_, '_> {
-    fn host_match(&mut self, host: Host) {
+    fn host_match(&mut self, host: impl Into<Host>) {
+        let host = host.into();
         self.queue(move |world: &mut World| host_match(world, host));
     }
-    fn join_match(&mut self, join: Join) {
+    fn join_match(&mut self, join: impl Into<Join>) {
+        let join = join.into();
         self.queue(move |world: &mut World| join_match(world, join));
     }
     fn leave_match(&mut self) {
@@ -603,4 +625,24 @@ fn lost_connection(
         _ => return,
     };
     commands.queue(move |world: &mut World| leave(world, Some(Refusal::Other(why.into()))));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_port_and_an_address_need_no_name_or_password() {
+        let address = SocketAddr::from(([127, 0, 0, 1], 7000));
+        let on = HostOn::Port(address.port());
+        let host = Host::from(on);
+        assert_eq!(host.on, on);
+        assert!(host.name.is_empty() && host.password.is_empty());
+
+        let to = JoinTo::Address(address);
+        for join in [Join::from(address), Join::from(to)] {
+            assert_eq!(join.to, to);
+            assert!(join.password.is_empty());
+        }
+    }
 }

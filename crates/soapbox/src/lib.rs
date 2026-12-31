@@ -83,13 +83,13 @@ pub mod steam;
 pub mod synth;
 
 pub use game::{Game, GameInfo};
-pub use screen::Screen;
+pub use screen::{PlayCommands, Screen};
 
 /// Everything a game usually needs, including Bevy's own prelude.
 pub mod prelude {
     pub use crate::cues::{AppCueExt, Cue, CueCommands};
     pub use crate::rng::{Rng, Seed};
-    pub use crate::{Game, GameInfo, Screen};
+    pub use crate::{Game, GameInfo, PlayCommands, Screen};
     #[doc(no_inline)]
     pub use bevy::prelude::*;
 
@@ -103,7 +103,8 @@ pub mod prelude {
     pub use crate::audio::{Ears, Emitter, Hum};
     #[cfg(feature = "client")]
     pub use crate::client::{
-        AppClientExt, Line, LivePage, MenuItem, PauseMode, Row, Tab, Theme, Ui, UiSound, menu_closed, paused,
+        AppClientExt, Line, LivePage, MenuCommands, MenuItem, PauseMode, Row, Tab, Theme, Ui, UiSound, menu_closed,
+        paused,
     };
     #[cfg(feature = "controls")]
     pub use crate::client::{Control, Controls};
@@ -125,8 +126,8 @@ pub mod prelude {
     };
     #[cfg(feature = "multiplayer")]
     pub use crate::multiplayer::{
-        AppMessageExt, AppMultiplayerExt, FromPlayer, FromServer, MessageCommands, Player, PlayerEnters, Session,
-        SessionCommands, Simulated, To, WriteInput, in_charge,
+        AppMessageExt, AppMultiplayerExt, FromPlayer, FromServer, HostOn, JoinTo, MessageCommands, Player,
+        PlayerEnters, Session, SessionCommands, Simulated, To, WriteInput, in_charge,
     };
     #[cfg(feature = "voice-chat")]
     pub use crate::multiplayer::{Speaking, Voice, VoiceGroup};
@@ -152,6 +153,8 @@ pub mod prelude {
     };
     #[cfg(feature = "steam")]
     pub use crate::steam::Steam;
+    #[cfg(feature = "multiplayer")]
+    pub use bevy::ecs::entity::MapEntities;
     #[cfg(feature = "client")]
     #[doc(no_inline)]
     pub use bevy::settings::{ReflectSettingsGroup, SettingsGroup};

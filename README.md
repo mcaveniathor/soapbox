@@ -25,11 +25,12 @@ for a host and on a server.
 [documentation](https://mcaveniathor.github.io/soapbox/) describes every type and
 function, as of the latest `main`.
 
-To add Soapbox to a game you already have:
+To use the APIs in this guide, follow the same branch as the starter.
+Commit the game's `Cargo.lock` to keep the revision you tested.
 
 ```toml
 [dependencies]
-soapbox = { git = "https://github.com/mcaveniathor/soapbox", tag = "v0.2.1" }
+soapbox = { git = "https://github.com/mcaveniathor/soapbox", branch = "main" }
 bevy = { version = "0.20.1", default-features = false }
 ```
 
@@ -54,7 +55,9 @@ Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
 ```
 
 - **Screens.** `Screen` is `Menu`, `Lobby` or `Playing`. Add your own steps
-  inside `Playing` with Bevy's `SubStates`.
+  inside `Playing` with Bevy's `SubStates`. Use `commands.spawn_playing(bundle)`
+  for things that should disappear when you leave `Playing`. It returns Bevy's
+  `EntityCommands`, so you can still call `.insert(...)` or `.with_children(...)`.
 - **Camera.** The menus are drawn on the game's camera, so there must be one
   while the menu is open.
 - **Pause.** Escape or Start stops virtual time, which `Time`, `FixedUpdate`
@@ -64,6 +67,13 @@ Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
   the `MenuItems` resource to change the ones already there. A `LivePage` works
   out what is on it as the game changes, and can have large cards to choose
   between. `draw_title` replaces the name at the top of the main menu.
+  From a system or button action, use `commands.show_page(page)`,
+  `commands.show_notice("Saved", "You can quit now.")` or `commands.open_settings()`.
+  `commands.menu_back()` goes back one page. `commands.close_pause_menu()`
+  closes the whole pause menu and resumes play.
+- **Settings.** Register each group with `Game::settings` before `build` so
+  it is loaded from disk. Afterward, `add_settings_rows` accepts an array,
+  vector or iterator of rows for that group, in display order.
 - **Controls.** With the feature `controls`, keys belong to actions from
   [bevy_enhanced_input](https://crates.io/crates/bevy_enhanced_input). Players can
   change the ones that have a name; see [below](#keys-that-players-can-change).
@@ -142,8 +152,12 @@ off while a menu is open. In your own interface, `Prompt::control("Jump")` is a
 keycap with whatever key the player has for it, or the button while they use a
 gamepad. For a text, `KeyNames` says what the key is called.
 
-In an online game, let the actions fill in the input that `add_player_input` sends.
-`examples/arena/src/controls.rs` does that.
+In an online game, register the input type with `app.add_player_input::<Steer>()`
+on every copy. Where a person or bot plays, use `app.add_input_systems(steer)`
+to fill in `ActionState<Steer>` on entities with `InputMarker<Steer>`.
+This runs in `WriteInput` of `FixedPreUpdate`. A system that reads keys directly
+can use `app.add_input_systems(steer.run_if(menu_closed))`. See
+`examples/arena/src/controls.rs` for an example using actions.
 
 ## Shake, rumble, flash
 
@@ -180,7 +194,7 @@ tick and as fast as the computer can. It does the same every time:
 
 ```toml
 [dev-dependencies]
-soapbox = { git = "...", tag = "...", default-features = false, features = ["playtest"] }
+soapbox = { git = "https://github.com/mcaveniathor/soapbox", branch = "main", default-features = false, features = ["playtest"] }
 ```
 
 ```rust
@@ -208,8 +222,14 @@ fn the_host_sees_a_guest_move() {
     online.start();
     online[1].input(Steer(Vec2::X));
     online.until("the host sees it", 5.0, |copies| copies[0].all::<Place>().iter().any(|at| at.0.x > 3.0));
+    for copy in &mut online {
+        copy.input(Steer(Vec2::ZERO));
+    }
 }
 ```
+
+Loop over `&online` to read each copy, host first. Use `&mut online` to give
+input or query the worlds, and `&mut online.copies()[1..]` for just the guests.
 
 ## Steam
 
@@ -232,11 +252,32 @@ The rules of the game are written once. They run on one copy of the game, which
 is in charge, and the others send it their input:
 
 ```rust
-app.component::<Place>().replicate().predict();   // sent to everyone
-app.add_player_input::<Steer>();                  // sent to the copy in charge
-app.add_observer(give_piece);                     // on `PlayerEnters`
-app.add_systems(FixedUpdate, walk);               // with the filter `Simulated`
+#[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default, MapEntities)]
+struct Steer(Vec2);
+
+fn rules(app: &mut App) {
+    app.component::<Place>().replicate().predict();
+    app.add_player_input::<Steer>()
+        .add_observer(give_piece)
+        .add_systems(FixedUpdate, walk); // with the filter `Simulated`
+}
+
+fn give_piece(enters: On<PlayerEnters>, mut commands: Commands) {
+    commands.spawn_for_player(&enters.player, Place::default());
+}
 ```
+
+Derive `MapEntities` on the input even if it has no entity references. Mark
+fields that contain them with `#[entities]` so they map to each copy's world.
+`spawn_for_player` gives the player control, replicates the entity and removes
+it when the player leaves or the match ends. Use `player.owns()` directly for
+something that should stay with the player between matches.
+
+With `direct-connect`, the host calls `commands.host_match(HostOn::Port(7000))`
+and a guest calls `commands.join_match(address)` with a `SocketAddr`. A server
+listing already has a destination, so `commands.join_match(listing.to)` works
+too. Pass a full `soapbox::multiplayer::Host` or `soapbox::multiplayer::Join`
+to include a password.
 
 Playing alone, hosting for friends and running on a server all go through those
 same rules. The menus for hosting, finding and joining matches, the lobby,

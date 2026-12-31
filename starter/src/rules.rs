@@ -33,12 +33,8 @@ impl Ease for Place {
 }
 
 /// What a player wants. It comes from their computer, so check it.
-#[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default)]
+#[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default, MapEntities)]
 pub struct Steer(pub Vec2);
-
-impl bevy::ecs::entity::MapEntities for Steer {
-    fn map_entities<M: EntityMapper>(&mut self, _: &mut M) {}
-}
 
 pub fn plugin(app: &mut App) {
     // What is sent. Every copy of the game needs the same, in the same order.
@@ -53,7 +49,7 @@ pub fn plugin(app: &mut App) {
 fn give_piece(enters: On<PlayerEnters>, mut commands: Commands) {
     let slot = enters.player.slot;
     let place = Place(Vec2::new(slot as f32 * 1.5 - 1.5, 0.0));
-    commands.spawn((Piece { slot }, place, enters.player.owns(), DespawnOnExit(Screen::Playing)));
+    commands.spawn_for_player(&enters.player, (Piece { slot }, place));
 }
 
 /// Runs on the copy in charge, and early for your own piece.

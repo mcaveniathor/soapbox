@@ -499,6 +499,18 @@ mod tests {
     }
 
     #[test]
+    fn generated_rows_keep_their_order() {
+        use crate::client::AppClientExt;
+
+        let mut app = App::new();
+        let rows = ["First", "Second"].into_iter().map(|label| Row::toggle(label, |s: &mut Sample| &mut s.on));
+        app.init_resource::<Sample>().add_settings_rows(Tab::DISPLAY, rows);
+        let page = app.world().resource::<SettingsPage>();
+        let labels: Vec<_> = page.tabs[0].1.iter().map(|row| row.label()).collect();
+        assert_eq!(labels, ["First", "Second"]);
+    }
+
+    #[test]
     fn display_is_the_first_tab() {
         let mut page = SettingsPage::default();
         page.add(Tab::new("Gameplay"), [Row::toggle("On", |s: &mut Sample| &mut s.on)]);

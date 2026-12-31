@@ -39,7 +39,7 @@ SOAPBOX_PRESS=3:pad:South SOAPBOX_SHOTS=$PWD/target/shots:2,5 SOAPBOX_EXIT=6 \
 
 ## Rules
 
-- `Screen` is `Menu`, `Lobby` or `Playing`. Start the game in `OnEnter(Screen::Playing)`, and give what it spawns `DespawnOnExit(Screen::Playing)`. Add steps inside `Playing` with Bevy's `SubStates`.
+- `Screen` is `Menu`, `Lobby` or `Playing`. Start the game in `OnEnter(Screen::Playing)`. Use `commands.spawn_playing(bundle)` for things that go away when play ends. Add steps inside `Playing` with Bevy's `SubStates`.
 - There must always be a camera, also at the menu, which is drawn on it. Put `MainCamera` on it{% if dimensions == "3D" %} and `KeyLight` on the sun{% endif %}, so that the graphics settings apply.
 - Pausing stops `Time`. Systems that read input also need `.run_if(menu_closed)`.
 - Read both the keyboard and `Gamepad`s.
@@ -55,10 +55,10 @@ One copy of the game is in charge, and the others send it their input. The rules
 - Rules go in `src/rules.rs`, in `FixedUpdate`, and know nothing about windows, meshes or sounds. The server is built without those.
 - Movement uses the filter `Simulated`, so that a player's own piece reacts at once. Those systems can run again for the same tick: no sounds, effects or messages in them.
 - Damage, scores and spawning get `.run_if(in_charge)`.
-- Give each player something to move in an observer of `PlayerEnters`, with `enters.player.owns()`.
+- Give each player something to move in an observer of `PlayerEnters` with `commands.spawn_for_player(&enters.player, bundle)`.
 - Register everything that is sent in `rules::plugin`. Every copy needs the same, in the same order.
 - Input comes from someone else's computer. Check that numbers are finite and in range.
-- Write input into `ActionState` in `FixedPreUpdate`, in the set `WriteInput`. Rules never read keys.
+- Derive `MapEntities` for input and mark entity references with `#[entities]`. Use `app.add_input_systems(steer.run_if(menu_closed))` to write `ActionState`. Rules never read keys.
 - Test every rule in `tests/rules.rs` with `Playtest`. `cargo test --no-default-features --test rules` runs only those.
 - Types that are sent belong in the library part (`src/lib.rs` and its modules), not in a program.
 {%- endif %}

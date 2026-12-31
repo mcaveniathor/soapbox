@@ -12,7 +12,7 @@ use steamworks::{
 };
 
 use super::listing::{Listing, Listings, OwnListing, RunBy};
-use super::session::{self, HostOn, Join, JoinTo, Match, MultiplayerSettings, Session, SessionCommands};
+use super::session::{self, HostOn, JoinTo, Match, MultiplayerSettings, Session, SessionCommands};
 use super::{Player, Refusal};
 use crate::GameInfo;
 use crate::steam::{Steam, tags};
@@ -257,7 +257,7 @@ fn read_answers(world: &mut World) {
             }
             Answer::Found(..) => {}
             Answer::Invited(to) => {
-                world.commands().join_match(Join { to, password: String::new() });
+                world.commands().join_match(to);
                 world.flush();
             }
         }

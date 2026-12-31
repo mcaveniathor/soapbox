@@ -224,17 +224,9 @@ fn draw_score(ui: Res<Ui>, mut feed: ResMut<Feed>, mut commands: Commands) {
     let at =
         |left: Val, right: Val| Node { position_type: PositionType::Absolute, top: px(16), left, right, ..default() };
     let color = TextColor(ui.theme.text);
-    commands.spawn((Score, Text::new(""), ui.bold(20.0), color, at(px(20), auto()), DespawnOnExit(Screen::Playing)));
+    commands.spawn_playing((Score, Text::new(""), ui.bold(20.0), color, at(px(20), auto())));
     let right = TextLayout::justify(Justify::Right);
-    commands.spawn((
-        News,
-        Text::new(""),
-        ui.bold(17.0),
-        color,
-        right,
-        at(auto(), px(20)),
-        DespawnOnExit(Screen::Playing),
-    ));
+    commands.spawn_playing((News, Text::new(""), ui.bold(17.0), color, right, at(auto(), px(20))));
 }
 
 fn read_news(mut downs: MessageReader<FromServer<Down>>, mut feed: ResMut<Feed>, time: Res<Time>) {

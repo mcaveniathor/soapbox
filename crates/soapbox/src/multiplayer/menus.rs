@@ -10,7 +10,7 @@ use super::session::{Host, HostOn, Join, JoinTo, LeftMatch, Match, MultiplayerSe
 #[cfg(feature = "voice-chat")]
 use super::voice::{Speaking, TalkWith, Voice, VoiceSettings};
 use super::{Controlled, Player, Refusal};
-use crate::client::{Line, LivePage, Menu, MenuAction, MenuItem, MenuItems, PauseMode};
+use crate::client::{Line, LivePage, Menu, MenuAction, MenuCommands, MenuItem, MenuItems, PauseMode};
 use crate::{GameInfo, Screen};
 
 /// What the player last entered on the online pages, kept between runs.
@@ -154,7 +154,7 @@ static ONLINE: Shared = LazyLock::new(|| {
             lines.push(Line::button("Quick play", |commands| commands.quick_play()));
             lines.push(Line::button("Find a match", |commands| {
                 commands.find_matches();
-                commands.queue(|world: &mut World| Menu::show(world, FIND.clone()));
+                commands.show_page(FIND.clone());
             }));
         }
         #[cfg(feature = "service")]
@@ -183,13 +183,12 @@ fn join(commands: &mut Commands, to: JoinTo, password: bool) {
         let mut draft = world.resource_mut::<Draft>();
         draft.joining = Some(to);
         draft.join_password.clear();
-        if password {
-            Menu::show(world, PASSWORD.clone());
-        } else {
-            world.commands().join_match(Join { to, password: String::new() });
-            world.flush();
-        }
     });
+    if password {
+        commands.show_page(PASSWORD.clone());
+    } else {
+        commands.join_match(to);
+    }
 }
 
 static PASSWORD: Shared = LazyLock::new(|| {
@@ -277,8 +276,7 @@ fn match_line(world: &World, listing: &Listing) -> Line {
     } else {
         let listing = listing.clone();
         Line::button(listing.name.clone(), move |commands| {
-            let page = server_page(listing.clone());
-            commands.queue(move |world: &mut World| Menu::show(world, page));
+            commands.show_page(server_page(listing.clone()));
         })
     };
     line.note(notes.join("   ")).disabled_if(other_version || listing.full())
@@ -362,7 +360,7 @@ static ADDRESS: Shared = LazyLock::new(|| {
                 .hint(format!("192.168.1.20:{port}")),
             Line::button("Join", move |commands| match super::transport::resolve(&typed, port) {
                 Ok(address) => join(commands, JoinTo::Address(address), false),
-                Err(why) => commands.queue(|world: &mut World| Menu::notice(world, "Join by address", why)),
+                Err(why) => commands.show_notice("Join by address", why),
             })
             .at_bottom(),
         ]
@@ -408,7 +406,7 @@ fn player_lines(world: &World, lobby: bool) -> Vec<Line> {
         let opens = !me && (cfg!(feature = "voice-chat") || admin && !player.admin);
         Line::button(&player.name, move |commands| {
             if opens {
-                commands.queue(move |world: &mut World| Menu::show(world, player_page(entity)));
+                commands.show_page(player_page(entity));
             }
         })
         .note(notes.join("   "))
@@ -424,7 +422,6 @@ fn player_page(player: Entity) -> Arc<LivePage> {
         if name(world).is_none() {
             return vec![Line::text("They left.")];
         }
-        let close = |world: &mut World| Menu::back(world);
         let mut lines = Vec::new();
         #[cfg(feature = "voice-chat")]
         if let Some(them) = world.get::<Player>(player).cloned() {
@@ -439,11 +436,11 @@ fn player_page(player: Entity) -> Arc<LivePage> {
         if may && !world.get::<Player>(player).is_some_and(admin) {
             lines.push(Line::button("Remove from the match", move |commands| {
                 commands.kick(player, "");
-                commands.queue(close);
+                commands.menu_back();
             }));
             lines.push(Line::button("Remove and keep out", move |commands| {
                 commands.ban(player, "");
-                commands.queue(close);
+                commands.menu_back();
             }));
         }
         lines
@@ -479,7 +476,7 @@ static LOBBY: Shared = LazyLock::new(|| {
             use super::InviteCommands;
             lines.push(Line::button("Invite", |commands| commands.invite_friends()).at_bottom());
         }
-        lines.push(Line::button("Settings", |commands| commands.queue(Menu::settings)).at_bottom());
+        lines.push(Line::button("Settings", |commands| commands.open_settings()).at_bottom());
         if starts_itself {
             // Nothing to press.
         } else if hosting {

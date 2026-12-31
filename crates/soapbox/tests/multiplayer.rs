@@ -4,7 +4,6 @@
 
 use std::time::Duration;
 
-use bevy::ecs::entity::MapEntities;
 use serde::{Deserialize, Serialize};
 use soapbox::multiplayer::*;
 use soapbox::playtest::{OnlinePlaytest, Playtest};
@@ -13,12 +12,8 @@ use soapbox::prelude::*;
 #[derive(Component, Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
 struct Ship(f32);
 
-#[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default)]
+#[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default, MapEntities)]
 struct Steer(bool);
-
-impl MapEntities for Steer {
-    fn map_entities<M: EntityMapper>(&mut self, _: &mut M) {}
-}
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 struct Chat(String);
@@ -139,9 +134,11 @@ fn four_play_and_one_joins_late() {
     do_(&mut all[2], |c| c.send_to_server(Chat("hi".into())));
     do_(&mut all[0], |c| c.send_to_server(Chat("yo".into())));
     all.until("chat", WITHIN, |all| all.iter().all(|a| a.world().resource::<Heard>().0.len() == 2));
-    let mut heard = all[1].world().resource::<Heard>().0.clone();
-    heard.sort();
-    assert_eq!(heard, ["Ada: yo", "Cy: hi"]);
+    for app in &all {
+        let mut heard = app.world().resource::<Heard>().0.clone();
+        heard.sort();
+        assert_eq!(heard, ["Ada: yo", "Cy: hi"]);
+    }
 
     all.start();
     all[1].input(Steer(true));
@@ -158,7 +155,7 @@ fn four_play_and_one_joins_late() {
     // Dee sees how far Ben got before they joined, and everyone agrees.
     let bens = my_ship(&mut all[1]).unwrap();
     assert!(bens > 40.0, "{bens}");
-    for app in all.copies() {
+    for app in &mut all {
         let ships = app.all::<Ship>();
         assert!(ships.iter().any(|s| s.0 == bens), "Ben's ship is at {bens} on their own screen");
         assert_eq!(ships.len(), 4);
@@ -392,9 +389,9 @@ fn voices_reach_those_who_want_to_hear_them() {
         found.sort();
         found.join(" ")
     };
-    let hear = |all: &mut OnlinePlaytest| all.copies().iter_mut().map(talking).collect::<Vec<_>>();
+    let hear = |all: &mut OnlinePlaytest| all.into_iter().map(talking).collect::<Vec<_>>();
     // Three at once: the host and two others. One wants nothing to do with it.
-    for app in all.copies() {
+    for app in &mut all {
         talk(app, true);
     }
     all.run(1.0);
