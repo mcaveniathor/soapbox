@@ -11,6 +11,7 @@ enum Supply {
     Scrap,
     Fuel,
     Kit,
+    Credit,
 }
 
 type Stock = Stockpile<Supply>;
@@ -115,6 +116,124 @@ fn delivery_precedes_production_and_a_blocked_workshop_leaves_fuel_for_the_light
         assert_eq!(play.world().get::<Stock>(id).unwrap().amount(Fuel), 1);
         assert_eq!(play.one::<Machines>().lit, lit);
     }
+}
+
+// The station sets the terms. One request either settles now or leaves the
+// same supplies available to the next customer on this tick.
+#[derive(Clone, Copy)]
+enum Offer {
+    BuyKit,
+    Barter,
+    SellScrap,
+}
+
+impl Offer {
+    fn trade(self, crew: &mut Stock, shop: &mut Stock) -> Result<(), ExchangeError<Supply>> {
+        match self {
+            Self::BuyKit => crew.exchange(shop, &[(Credit, 7)], &[(Kit, 1)]),
+            Self::Barter => crew.exchange(shop, &[(Scrap, 3)], &[(Kit, 1)]),
+            Self::SellScrap => crew.exchange(shop, &[(Scrap, 1)], &[(Credit, 5)]),
+        }
+    }
+}
+
+#[derive(Message)]
+struct Order(Entity, Offer);
+
+fn sell(
+    mut orders: MessageReader<Order>,
+    mut crews: Query<&mut Stock, Without<Priority>>,
+    mut shops: Query<&mut Stock, With<Priority>>,
+) {
+    for &Order(who, offer) in orders.read() {
+        let mut crew = crews.get_mut(who).unwrap();
+        let mut shop = shops.single_mut().unwrap();
+        let _ = offer.trade(&mut crew, &mut shop);
+    }
+}
+
+fn supplies(credit_limit: u64, credits: u64, kits: u64) -> Stock {
+    let mut stock = Stock::new([(Credit, credit_limit), (Kit, 2), (Scrap, 12), (Fuel, 4)]).unwrap();
+    stock.add(Credit, credits).unwrap();
+    stock.add(Kit, kits).unwrap();
+    stock
+}
+
+fn market(stock: Stock) -> (Playtest, Entity) {
+    let mut play = Playtest::new(Game::new("station", "Station", "1").tick_rate(4.0), |app| {
+        let rules = (run_machines, sell).chain();
+        #[cfg(feature = "multiplayer")]
+        let rules = rules.run_if(in_charge);
+        app.add_message::<Order>().add_cue::<MadeKit>().add_systems(FixedUpdate, rules);
+    });
+    play.start();
+    let shop = play.world_mut().spawn((Priority::Repairs, stock)).id();
+    (play, shop)
+}
+
+#[test]
+fn the_first_buyer_with_room_gets_the_last_kit_if_the_till_has_room() {
+    for (kits, limit) in [([0, 0], 7), ([2, 0], 7), ([2, 2], 7), ([0, 0], 6)] {
+        for order in [[0, 1], [1, 0]] {
+            let (mut play, shop) = market(supplies(limit, 0, 1));
+            let buyers = kits.map(|n| play.world_mut().spawn(supplies(10, 10, n)).id());
+            for i in order {
+                play.world_mut().write_message(Order(buyers[i], Offer::BuyKit));
+            }
+            play.ticks(1);
+            let winner = order.into_iter().find(|&i| kits[i] < 2 && limit >= 7);
+            for (i, buyer) in buyers.into_iter().enumerate() {
+                let bought = u64::from(winner == Some(i));
+                let expected = supplies(10, 10 - 7 * bought, kits[i] + bought);
+                assert_eq!(play.world().get::<Stock>(buyer), Some(&expected));
+            }
+            let sold = u64::from(winner.is_some());
+            assert_eq!(play.world().get::<Stock>(shop), Some(&supplies(limit, 7 * sold, 1 - sold)));
+        }
+    }
+}
+
+#[test]
+fn bartering_for_a_kit_supplies_the_workshop_for_its_next_cycle() {
+    let mut stock = supplies(0, 0, 2);
+    stock.add(Fuel, 1).unwrap();
+    let (mut play, shop) = market(stock);
+    play.world_mut()
+        .entity_mut(shop)
+        .insert(Machines { cycle: Timer::from_seconds(1.0, TimerMode::Repeating), lit: false });
+    let mut crew = supplies(0, 0, 0);
+    crew.add(Scrap, 3).unwrap();
+    let buyer = play.world_mut().spawn(crew).id();
+    play.world_mut().write_message(Order(buyer, Offer::Barter));
+    play.ticks(3);
+    assert_eq!(play.world().get::<Stock>(buyer), Some(&supplies(0, 0, 1)));
+    let shop_stock = play.world().get::<Stock>(shop).unwrap();
+    assert_eq!([Kit, Scrap, Fuel].map(|kind| shop_stock.amount(kind)), [1, 3, 1]);
+    play.ticks(1);
+    assert_eq!(play.world().get::<Stock>(shop), Some(&supplies(0, 0, 2)));
+}
+
+#[test]
+fn a_sale_lets_the_station_pay_for_more_scrap() {
+    let (mut play, shop) = market(supplies(20, 20, 1));
+    let mut stock = supplies(30, 0, 0);
+    stock.add(Scrap, 5).unwrap();
+    let crew = play.world_mut().spawn(stock).id();
+    for _ in 0..5 {
+        play.world_mut().write_message(Order(crew, Offer::SellScrap));
+    }
+    play.ticks(1);
+    let counts = |play: &Playtest, id| {
+        let stock = play.world().get::<Stock>(id).unwrap();
+        [Credit, Scrap, Kit].map(|kind| stock.amount(kind))
+    };
+    assert_eq!(counts(&play, crew), [20, 1, 0]);
+    assert_eq!(counts(&play, shop), [0, 4, 1]);
+    play.world_mut().write_message(Order(crew, Offer::BuyKit));
+    play.world_mut().write_message(Order(crew, Offer::SellScrap));
+    play.ticks(1);
+    assert_eq!(counts(&play, crew), [18, 0, 1]);
+    assert_eq!(counts(&play, shop), [2, 5, 0]);
 }
 
 #[cfg(feature = "items")]
@@ -236,5 +355,91 @@ mod online {
         for copy in &mut online {
             assert_eq!(*copy.one::<Priority>(), Priority::Repairs);
         }
+    }
+
+    #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+    struct KitOffer {
+        revision: u64,
+    }
+
+    #[derive(Clone, Debug, Serialize, Deserialize)]
+    struct Buy {
+        revision: u64,
+        order: u64,
+    }
+
+    #[derive(Component, Default)]
+    struct LastOrder(u64);
+
+    fn buy(
+        mut requests: MessageReader<FromPlayer<Buy>>,
+        mut buyers: Query<(&mut Stock, &mut LastOrder), With<Player>>,
+        mut shops: Query<(&KitOffer, &mut Stock), Without<Player>>,
+        mut accepted: ResMut<Accepted>,
+    ) {
+        for request in requests.read() {
+            let Ok((mut buyer, mut last)) = buyers.get_mut(request.player) else { continue };
+            let Ok((offer, mut shop)) = shops.single_mut() else { continue };
+            let Buy { revision, order } = request.message;
+            // A refused order stays refused if the guest sends it again with a new price.
+            let fresh = order > last.0;
+            last.0 = last.0.max(order);
+            let sold = fresh && revision == offer.revision && Offer::BuyKit.trade(&mut buyer, &mut shop).is_ok();
+            accepted.0.push(sold);
+        }
+    }
+
+    fn shop_rules(app: &mut App) {
+        app.component::<Stock>().replicate();
+        app.component::<KitOffer>().replicate();
+        app.add_player_message::<Buy>()
+            .init_resource::<Accepted>()
+            .add_observer(|enters: On<PlayerEnters>, mut commands: Commands| {
+                commands.entity(enters.entity).insert((supplies(20, 20, 0), LastOrder::default()));
+            })
+            .add_systems(
+                OnEnter(Screen::Playing),
+                (|mut commands: Commands| {
+                    commands.spawn_playing((
+                        KitOffer { revision: 2 },
+                        supplies(20, 0, 2),
+                        Replicate::to_clients(NetworkTarget::All),
+                    ));
+                })
+                .run_if(in_charge),
+            )
+            .add_systems(FixedUpdate, buy.run_if(in_charge));
+    }
+
+    #[test]
+    fn stale_and_repeated_orders_never_charge_the_guest_and_late_arrivals_see_the_sale() {
+        let mut online = Playtest::online(2, game, shop_rules);
+        online.start();
+        online.until("the guest sees the offer", 10.0, |all| !all[1].all::<KitOffer>().is_empty());
+        let guest = online[1].world_mut();
+        // Both sides could afford two sales. Only the second order is valid.
+        for (order, revision) in [(1, 1), (1, 2), (2, 2), (2, 2)] {
+            guest.commands().send_to_server(Buy { order, revision });
+        }
+        guest.flush();
+        online.until("all orders were processed", 10.0, |all| all[0].world().resource::<Accepted>().0.len() == 4);
+        assert_eq!(online[0].world().resource::<Accepted>().0, [false, false, true, false]);
+
+        let late = online.add(Playtest::new(game(), shop_rules));
+        online.join(late);
+        online.until("everyone sees exactly one sale", 10.0, |all| {
+            all.iter_mut().all(|copy| {
+                let world = copy.world_mut();
+                let mut listings = world.query::<(&KitOffer, &Stock)>();
+                let mut buyers = world.query::<(&Player, &Stock)>();
+                let Ok((offer, shop)) = listings.single(world) else { return false };
+                offer.revision == 2
+                    && *shop == supplies(20, 7, 1)
+                    && buyers.iter(world).count() == 3
+                    && buyers.iter(world).all(|(player, stock)| {
+                        *stock == if player.slot == 1 { supplies(20, 13, 1) } else { supplies(20, 20, 0) }
+                    })
+            })
+        });
     }
 }

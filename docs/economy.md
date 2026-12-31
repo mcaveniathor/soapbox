@@ -1,167 +1,156 @@
-# Economy proposal
+# Trading supplies
 
-Start with [resource management](resources.md). This document keeps the
-wallet design as a possible follow-up. First try representing credits as a
-kind of supply and selling a kit through a two-way exchange. A dedicated
-wallet earns its place if games need money-specific rules beyond those
-operations. The API and implementation steps below are conditional on that
-decision.
-
-## What should a game be able to do?
-
-Two players each earn 10 credits for bringing salvage home. A station has one
-repair kit left, for 7 credits. Both players ask for it on the same tick.
-Whoever gets the kit has 3 credits left. The other still has 10. If the first
-player has no room, the second can buy it. If neither has room, the kit stays
-on the shelf and both keep their money.
-
-Use that example to test the first trade. It exercises rewards, spending,
-scarce goods and multiplayer without committing every game to the same kind
-of shop.
-
-| Direction | What a game could do | Where to start |
-| --- | --- | --- |
-| Production and markets | Turn ore into parts, ship them between stations, change prices as stock falls | Start with stockpiles and conversions. Let the game set prices |
-| Match economy | Pay bounties, pool team funds, buy repairs, trade a carried item | Try barter, then credits, then evaluate a dedicated wallet |
-| Account progression | Earn credits across matches and buy permanent unlocks | Design a separate service operation for granting and spending, with durable receipts |
-
-Trading a particular object has a useful boundary already. [Items](../crates/soapbox/src/items.rs)
-decides whether something can change hands. The economy can decide whether
-money can change hands. The game decides whether the exchange is allowed.
-
-## If games need a dedicated wallet
-
-Add an opt-in `economy = []` feature. A local game can use it without
-networking, a window, physics, Steam or a service. With `multiplayer`, register
-`Wallet` for replication. A game that also enables `items` can sell a carried
-object. Keep the two features independent by letting the game supply the
-delivery step.
-
-Use a Bevy component with a private `u64` balance in the smallest unit the
-game spends. One currency per game is enough for the first example. A player,
-team, merchant or town can hold a wallet. An ordinary query gives rules mutable
-access and lets a HUD read the balance.
-
-| Proposed call | Effect |
-| --- | --- |
-| `Wallet::new(10)`, `wallet.balance()` | Set the opening amount and read the current amount |
-| `wallet.credit(5)` | Create a reward if it fits |
-| `wallet.spend(2)` | Remove money for a fee or upgrade |
-| `wallet.transfer(&mut other, 2)` | Move money between two distinct wallets |
-| `wallet.spend_if(7, deliver)` | Charge only if delivery succeeds |
-| `wallet.transfer_if(&mut seller, 7, deliver)` | Pay a seller only if delivery succeeds |
-
-Return `Result<(), PaymentError>` from changes. Distinguish insufficient
-funds, overflow and failed delivery. Check both resulting balances before
-calling `deliver`. Call it once, then write the balances only if it returns
-`true`. A zero price still requires delivery. Reject a missing wallet or a
-self-trade when resolving the entities, before calling these methods.
-
-### Selling the last kit
-
-The game looks up an active offer, verifies reach and resolves the buyer and
-kit on the copy in charge. At that point the rule can be as short as this.
+Enable [`resources`](resources.md) to trade between two stockpiles. The
+caller gives the first list and receives the second. If either side lacks
+supplies or space, both keep everything they had.
 
 ```rust
-wallet.spend_if(price, || items.take(buyer.number, kit))?;
-// Retire the offer now, so dropping the kit can't put it back on sale.
-offer.sold = true;
+use soapbox::prelude::*;
+use Supply::*;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Supply { Credit, Kit, Scrap, Fuel }
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut crew = Stockpile::new([(Scrap, 3), (Kit, 2), (Credit, 10)])?;
+    let mut station = Stockpile::new([(Scrap, 12), (Kit, 2), (Fuel, 4), (Credit, 20)])?;
+    crew.add(Scrap, 3)?;
+    crew.add(Credit, 10)?;
+    station.add(Kit, 2)?;
+    station.add(Fuel, 1)?;
+
+    crew.exchange(&mut station, &[(Scrap, 3)], &[(Kit, 1)])?;
+    station.convert(&[(Scrap, 3), (Fuel, 1)], &[(Kit, 1)])?;
+    crew.exchange(&mut station, &[(Credit, 7)], &[(Kit, 1)])?;
+
+    assert_eq!((crew.amount(Kit), crew.amount(Credit)), (2, 3));
+    assert_eq!((station.amount(Kit), station.amount(Credit)), (1, 7));
+    Ok(())
+}
 ```
 
-Use `transfer_if` if a shop keeps the proceeds. For a sale between players,
-also check the seller still holds the agreed item in their hands and use
-`items.give(seller.number, buyer.number)` for delivery.
+## The station's first trade
 
-The callback must finish immediately and leave things unchanged on failure.
-`Items::take` and `Items::give` have that property. Queuing a spawn with
-`Commands` gives no such guarantee. The wallet cannot undo arbitrary changes
-to the world. Keep multi-item baskets and trades that wait for confirmation
-out of the first version.
+The [workshop](resources.md) holds two kits, one fuel and no scrap. Its kit
+shelf is full. A crew offers three scrap for one kit. If the station accepts,
+the crew gets a kit and the workshop has both the materials and the space to
+make another one on its next cycle.
 
-## Playing together
+The crew pays seven credits for the next kit. The sale still frees shelf space,
+but the workshop has to find scrap elsewhere. A station that buys scrap can
+run out of credits. These choices give the game different economies with the
+same exchange rule.
 
-1. **Create the wallet.** For a public balance that survives respawns, insert
-   it on the [`Player`](../crates/soapbox/src/multiplayer/players.rs) in
-   `PlayerEnters`. Remove it on leaving `Screen::Playing`, since the player
-   can stay in the lobby. A disconnected player's wallet goes away with the
-   entity. A reused slot inherits nothing. For a shared fund, use
-   `commands.spawn_playing(team)` so the team goes away when the match ends.
-2. **Ask to buy.** Use a game-defined [player message](../crates/soapbox/src/multiplayer/messages.rs)
-   carrying an offer ID and revision. Resolve the buyer from `FromPlayer.player`
-   and look up the current price, stock and permissions on the host or server.
-   Reject stale offers so a price change never silently charges more.
-3. **Settle in order.** Run rewards and then purchases in `FixedUpdate` with
-   `.run_if(in_charge)` when multiplayer is enabled. Process requests one at
-   a time. The first valid request wins. If a game needs a different tie-break,
-   it orders requests before settlement. A sold offer stays closed even if a
-   request is repeated. For repeatable purchases, give each intended order a
-   sequence number and ignore duplicates per buyer for the match.
-4. **Show the result.** Replicate the current balance without prediction.
-   The example uses public balances because Soapbox sends `Player` to everyone.
-   Keep a private balance on a separate entity sent only to its owner. Use
-   `To::Player` for a private refusal and [`play_cue`](../crates/soapbox/src/cues.rs)
-   for a public effect after success. Late arrivals see the current state
-   without replaying old sales.
+| What the game wants | What works today |
+| --- | --- |
+| Issue a bounty | `crew.add(Credit, 10)` creates credits up to the limit |
+| Charge a fee that leaves circulation | `crew.take(Credit, 2)` removes credits |
+| Pay the crew from a finite treasury | `treasury.transfer(&mut crew, Credit, 10)` moves existing credits |
+| Craft a kit | `station.convert(&[(Scrap, 3), (Fuel, 1)], &[(Kit, 1)])` changes one stockpile |
+| Sell a kit from finite stock | `crew.exchange(&mut station, &[(Credit, 7)], &[(Kit, 1)])` settles both sides together |
 
-The game owns opening grants, rewards, prices, access rules, restocking and
-the interface. Keep account balances separate. Today's [service profile](../crates/soapbox/src/service/profile.rs)
-reports stats and checks unlock thresholds. Spending across sessions would
-require the service to check and record a purchase once, even across retries
-and simultaneous sessions. A signed snapshot alone cannot do that.
+Only the first two rows change the total number of credits. A game that
+wants a fixed money supply can fund the station once and pay every reward
+from its treasury.
 
-## Implementation order
+## When a trade fails
 
-1. **Wallet and arithmetic.** Add the feature in `crates/soapbox/Cargo.toml`,
-   implement `src/economy.rs` under that crate, and expose the module, common
-   types and feature table row in `src/lib.rs`. Document the delivery contract.
-   Unit-test exact spending, zero prices, insufficient funds, overflow on either
-   credit or transfer, conservation on transfers and callback invocation counts.
-2. **A playable rule without a window.** Add `crates/soapbox/tests/economy.rs`
-   with `Playtest`. Earn credits and spend them on a repair without items.
-   With `items`, run the last-kit scenario through the actual purchase rule in
-   both request orders. Check balances, ownership, offer state and failed
-   delivery with full hands. Include a seller at the balance limit.
-3. **Online play.** With `economy` and `multiplayer`, derive serialization for
-   `Wallet` and register `app.component::<Wallet>().replicate()` after multiplayer
-   in both `Game::build` and `no_window` in `src/game.rs`. Keep registration
-   identical on all copies. In `Playtest::online`, send a real guest request.
-   Verify the correct buyer pays once, a stale request fails and a late joiner
-   sees the outcome. Use `until` for network convergence. Check reset and slot reuse.
-4. **Make it easy to adopt.** Add the feature row and a short example to
-   `README.md`. Add the feature and combinations below to `tools/check.sh`.
-   Keep Arena's victory points independent of spendable money. A game should
-   be able to adopt the module without changing how it scores a win.
+Two calls to `transfer` can fail halfway through a sale. If payment succeeds
+and the buyer's shelf is full, the seller keeps both the money and the kit.
+Use one [`exchange`](../crates/soapbox/src/resources.rs) for the whole sale.
 
-### Checks for the implementation
+Both stockpiles must accept every listed kind, including entries of zero.
+For a gift, pass an empty list on one side. Repeated entries add up, and
+each side must have everything it offers before receiving anything. Giving
+up scrap frees room for scrap only.
+
+The caller is checked first. For `crew.exchange(&mut station, price, goods)`,
+`ExchangeError::Caller` reports a problem with the crew's stock and
+`ExchangeError::Other` reports a problem at the station. Both contain a
+`StockError`. For example, these two errors let the game explain who ran
+out of space.
+
+```rust
+match crew.exchange(&mut station, &[(Credit, 7)], &[(Kit, 1)]) {
+    Ok(()) => println!("Bought a kit"),
+    Err(ExchangeError::Caller(StockError::NoRoom { .. })) => println!("Your pack is full"),
+    Err(ExchangeError::Other(StockError::NoRoom { .. })) => println!("The till is full"),
+    Err(error) => println!("{error}"),
+}
+```
+
+The operation changes the two stockpiles immediately. It does not reserve
+supplies for a future tick, deliver a unique item or change a third store.
+In Bevy, borrow two distinct entities before calling it.
+
+## The last kit in a match
+
+Two buyers each have ten credits. The station has one kit, an empty till
+and room for seven credits. Both buyers ask for the kit on the same tick.
+The price is seven. These are the acceptance cases in request order.
+
+| Starting condition | First buyer pays | Second buyer pays | Station ends with |
+| --- | ---: | ---: | --- |
+| Both have room | 7 | 0 | 7 credits, 0 kits |
+| Only the second has room | 0 | 7 | 7 credits, 0 kits |
+| Neither has room | 0 | 0 | 0 credits, 1 kit |
+| The till can only hold six credits | 0 | 0 | 0 credits, 1 kit |
+
+The game owns prices, permissions, production order and how to break ties.
+For this station, run deliveries, production and then purchases in
+`FixedUpdate`. A sale frees space for the next production cycle. The first
+valid request wins. The game can order requests explicitly if arrival order
+would give a player an advantage.
+
+### Online play
+
+- Send an offer ID, revision and order number through a
+  [player message](../crates/soapbox/src/multiplayer/messages.rs). Resolve
+  the buyer from `FromPlayer.player`. Look up the price and goods on the copy
+  in charge and check access, range and stock there.
+- Process requests with `.run_if(in_charge)`. Remember processed order numbers
+  per player for the match, including rejected orders. Retrying an order
+  after a restock must never turn an earlier refusal into a purchase.
+- Change the offer revision when the terms change. If the last kit costs ten
+  instead of seven, decline an order quoting the old revision. Let the player
+  accept the new price.
+- Register `app.component::<Stockpile<Supply>>().replicate()` on every copy.
+  The [resource playtest](../crates/soapbox/tests/resources.rs) shows a guest
+  request and a late arrival. Keep stock authoritative. Send private results
+  with `To::Player` and use [cues](../crates/soapbox/src/cues.rs) for public
+  effects after success. A late joiner needs current counts and offers.
+- Replication visibility applies to the whole stockpile. For a public shelf
+  and a private till, use separate entities. That sale touches more than two
+  stores and falls outside this first operation.
+
+## Run the examples
+
+The [unit tests](../crates/soapbox/src/resources.rs) check conservation,
+limits and failed exchanges. The [station playtests](../crates/soapbox/tests/resources.rs)
+run the last-kit cases in both request orders, restock after barter and
+pay for salvage from a finite till. The online test checks that a guest
+pays once and a late arrival sees the result.
 
 ```sh
-cargo fmt --check
-cargo clippy -p soapbox --all-targets --no-default-features -- -D warnings
-cargo clippy -p soapbox --all-targets --no-default-features --features economy -- -D warnings
-cargo test -p soapbox --no-default-features --features economy --lib economy
-cargo test -p soapbox --no-default-features --features playtest,economy --test economy
-cargo test -p soapbox --no-default-features --features playtest,economy,items --test economy
-cargo test -p soapbox --no-default-features --features playtest,economy,items,direct-connect --test economy
-tools/check.sh quick
-tools/docs.sh
+cargo test -p soapbox --no-default-features --features resources --lib resources
+cargo test -p soapbox --no-default-features --features resources,playtest --test resources
+cargo test -p soapbox --no-default-features --features resources,playtest,direct-connect --test resources
 ```
 
-## What to try next
+## When to add an economy module
 
-Use the same station to find out which additions would earn a place in the
-library. Each experiment can start in game code.
+Consider a separate feature when two games need the same rules for offers,
+reservations or trade confirmation. Keep the following cases distinct.
 
-- **A shop that can run out of money.** Give the station 20 credits. Have
-  it buy salvage for 5 and sell kits for 7. Its fifth salvage purchase must
-  fail until someone buys a kit. This exercises a closed economy using just
-  transfers. The total across the station and players should stay constant.
-- **A workshop.** Sell the kits made in the [station example](resources.md).
-  Check that a sale frees shelf space for the next production cycle.
-- **Prices that change.** Charge 7 while two or more kits remain and 10 for
-  the last one. Give each price change a new offer revision. Test that the
-  buyer who saw 7 must accept 10 before paying. A fixed price and a changing
-  price can share the same payment code.
-- **More than one currency.** Try a game that earns both gold and faction
-  tokens. If they must never mix, compare typed wallets with a game-defined
-  currency enum. A purchase requiring both would need all costs checked before
-  delivery. Two calls to `spend` can leave the buyer half charged.
+- **Unique items.** A particular tool with wear belongs to
+  [`Items`](../crates/soapbox/src/items.rs). A sale must check payment
+  and the actual handoff together. A failed `Items::give` must leave the
+  buyer's money intact. Counting a kit and handing over a unique object
+  are different operations.
+- **Private or restricted funds.** Try a separate stockpile with its own
+  visibility first. A wallet becomes useful if games need spending limits,
+  holds or a payment history across several kinds of purchase.
+- **Persistent accounts.** The [service profile](../crates/soapbox/src/service/profile.rs)
+  reports stats and unlocks. Spending across matches would require a service
+  that records the charge and grant together and returns the same result
+  across retries. Keep that work separate from match simulation.

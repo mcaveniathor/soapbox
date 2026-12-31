@@ -5,8 +5,8 @@ unit of fuel to keep the lights on, or use it to make a repair kit?**
 
 The optional `resources` feature keeps track of what each place holds, what
 fits and which actions can finish. Games decide what supplies exist and who
-gets first claim on them. This gives the [economy proposal](economy.md) a
-foundation that also works in games without money.
+gets first claim on them. Games can [trade supplies](economy.md) by barter
+or use credits as another kind of supply.
 
 ## A station with two machines
 
@@ -45,7 +45,7 @@ A single counter such as a fighter's health can stay a simple game component.
 Enable `resources` on the `soapbox` dependency. It works without a window,
 networking or `items`. The component has no systems to install.
 
-The game supplies a key type that implements `Ord`. Recipes also need `Clone`.
+The game supplies a key type that implements `Ord`. Recipes and trades also need `Clone`.
 A small enum works for a fixed list of supplies. A game that loads
 definitions from files can use stable IDs.
 Use whole `u64` units such as rounds, millilitres or watt-hours. The game
@@ -80,9 +80,12 @@ fn deliver_and_build() -> Result<(), StockError<Supply>> {
 | `add(kind, n)`, `take(kind, n)` | Create or consume exactly the requested quantity. |
 | `transfer(&mut destination, kind, n)` | Move exactly that much between two stores. The total stays constant. |
 | `convert(inputs, outputs)` | Consume and produce several quantities in one store as one operation. |
+| `exchange(&mut other, give, receive)` | Swap supplies between two stores. Both sides must be able to complete the trade. |
 
-All changes return `Result<(), StockError<K>>`. On failure the stock stays
-unchanged. Match the error to explain what the player needs.
+On failure the stock stays unchanged. For a trade, `ExchangeError::Caller`
+or `ExchangeError::Other` identifies the stockpile that failed and wraps its
+`StockError<K>`. Other operations return the stock error directly. Match it
+to explain what the player needs.
 
 ```rust
 match station.convert(&[(Scrap, 3), (Fuel, 1)], &[(Kit, 1)]) {
@@ -158,9 +161,4 @@ cargo test -p soapbox --no-default-features --features resources,playtest,items,
 | A repair takes ten seconds | Are materials consumed at the start, reserved until completion or returned on cancellation? |
 | Pumps feed several tanks | How should scarce flow be split, and can incoming fuel leave again in the same tick? |
 | A factory runs unattended | Which blocked inputs, full outputs and production rates should the player see? |
-| A trader exchanges fuel for scrap or credits | Can both stores accept the complete swap, including capacity freed by what each side gives up? |
-
-Try barter before introducing a wallet. A two-store exchange must check both
-sides and commit together. Two sequential transfers can leave one side unpaid.
-Once that works, credits can be another resource kind. Add a separate wallet
-only if money needs distinct rules such as private balances or a payment history.
+| A trader offers a price for ten seconds | Should the station reserve stock or let the first buyer claim it? |

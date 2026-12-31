@@ -261,8 +261,13 @@ station.convert(&[(Scrap, 3), (Fuel, 1)], &[(Kit, 1)]).unwrap();
 assert_eq!(station.amount(Kit), 1);
 ```
 
-Use `transfer` to move supplies between containers. With `items`, put a
-stockpile on a fuel can so its contents go with it when it changes hands.
+Use `transfer` to move supplies one way. For a trade, use
+`crew.exchange(&mut station, &[(Scrap, 3)], &[(Kit, 1)])` to give three scrap
+for one kit. If either side lacks supplies or space, both keep what they had.
+See [trading supplies](docs/economy.md) for prices and online purchases.
+
+With `items`, put a stockpile on a fuel can so its contents go with it when
+it changes hands.
 See [resource management](docs/resources.md) for handling shortages, shared
 stock and online play.
 
@@ -413,7 +418,7 @@ everything that can do is still available.
 | `steam` | | Steam, its overlay and controller pictures |
 | `multiplayer` | | Hosting, joining, players, shared state, prediction, a lobby |
 | `items` | | Things that people pick up, carry, hand over and put down |
-| `resources` | | Store, transfer and convert supplies |
+| `resources` | | Store, transfer, convert and trade supplies |
 | `direct-connect` | | Join by address, without Steam |
 | `voice-chat` | | Players talk to each other. Talking needs `steam` |
 | `physics-2d`, `physics-3d` | | Avian physics that also works online, fair shots and projectiles |

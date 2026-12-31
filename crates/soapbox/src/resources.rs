@@ -1,4 +1,4 @@
-//! Supplies that a game stores, moves and uses up.
+//! Supplies that a game stores, moves, trades and uses up.
 //!
 //! Give each container a [`Stockpile`]. The game names the kinds of supplies
 //! and chooses a whole unit for each, such as rounds or millilitres. With
@@ -110,6 +110,38 @@ impl<K: fmt::Debug> fmt::Display for StockError<K> {
 
 impl<K: fmt::Debug> std::error::Error for StockError<K> {}
 
+/// Which stockpile prevented an [exchange](Stockpile::exchange) and why.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ExchangeError<K> {
+    /// The stockpile on which the game called `exchange`.
+    Caller(StockError<K>),
+    /// The stockpile passed as the first argument.
+    Other(StockError<K>),
+}
+
+impl<K: fmt::Debug> fmt::Display for ExchangeError<K> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Caller(error) => write!(f, "exchange failed for this stockpile ({error})"),
+            Self::Other(error) => write!(f, "exchange failed for the other stockpile ({error})"),
+        }
+    }
+}
+
+impl<K: fmt::Debug + 'static> std::error::Error for ExchangeError<K> {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        let (Self::Caller(error) | Self::Other(error)) = self;
+        Some(error)
+    }
+}
+
+#[derive(Default)]
+struct Change {
+    take: u64,
+    add: u64,
+    result: u64,
+}
+
 impl<K: Ord> Stockpile<K> {
     /// Start empty. Give each accepted kind exactly one limit.
     pub fn new(limits: impl IntoIterator<Item = (K, u64)>) -> Result<Self, StockError<K>> {
@@ -165,13 +197,54 @@ impl<K: Ord> Stockpile<K> {
     where
         K: Clone,
     {
-        #[derive(Default)]
-        struct Change {
-            take: u64,
-            add: u64,
-            result: u64,
-        }
+        let changes = self.prepare(inputs, outputs)?;
+        self.apply(changes);
+        Ok(())
+    }
 
+    /// Trade the supplies in `give` for those in `receive` with another stockpile.
+    ///
+    /// Repeated entries add up. Each side must already have what it gives
+    /// and have room for what it receives after giving. Either list can be empty.
+    /// On failure, both stockpiles stay unchanged. [`ExchangeError`] reports
+    /// which side failed, checking this stockpile first.
+    ///
+    /// ```
+    /// use soapbox::prelude::*;
+    ///
+    /// let mut crew = Stockpile::new([("scrap", 3), ("kit", 1)])?;
+    /// let mut station = Stockpile::new([("scrap", 12), ("kit", 2)])?;
+    /// crew.add("scrap", 3)?;
+    /// station.add("kit", 1)?;
+    /// crew.exchange(&mut station, &[("scrap", 3)], &[("kit", 1)])?;
+    /// assert_eq!((crew.amount("kit"), station.amount("scrap")), (1, 3));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn exchange(
+        &mut self,
+        other: &mut Self,
+        give: &[(K, u64)],
+        receive: &[(K, u64)],
+    ) -> Result<(), ExchangeError<K>>
+    where
+        K: Clone,
+    {
+        let mine = self.prepare(give, receive).map_err(ExchangeError::Caller)?;
+        let theirs = other.prepare(receive, give).map_err(ExchangeError::Other)?;
+        self.apply(mine);
+        other.apply(theirs);
+        Ok(())
+    }
+
+    // Borrow the recipe's keys so a trade only needs space for the kinds involved.
+    fn prepare<'a>(
+        &self,
+        inputs: &'a [(K, u64)],
+        outputs: &'a [(K, u64)],
+    ) -> Result<BTreeMap<&'a K, Change>, StockError<K>>
+    where
+        K: Clone,
+    {
         let mut changes = BTreeMap::<&K, Change>::new();
         for (kind, units) in inputs {
             let take = &mut changes.entry(kind).or_default().take;
@@ -186,10 +259,13 @@ impl<K: Ord> Stockpile<K> {
             let bin = self.bins.get(kind).ok_or_else(|| StockError::Unsupported(kind.clone()))?;
             change.result = bin.after(kind.clone(), change.take, change.add)?;
         }
+        Ok(changes)
+    }
+
+    fn apply(&mut self, changes: BTreeMap<&K, Change>) {
         for (kind, change) in changes {
             self.bins.get_mut(kind).unwrap().amount = change.result;
         }
-        Ok(())
     }
 }
 
@@ -311,5 +387,98 @@ mod tests {
         assert_eq!(stock.amount(1), u64::MAX);
         stock.take(1, u64::MAX).unwrap();
         assert_eq!(stock.room(1), u64::MAX);
+    }
+
+    #[test]
+    fn a_trade_moves_each_kind_in_full_and_conserves_the_total() {
+        let limits = [("gold", u64::MAX), ("tokens", 10), ("scrap", 12), ("kits", 2)];
+        let mut buyer = Stockpile::new(limits).unwrap();
+        let mut shop = Stockpile::new(limits).unwrap();
+        buyer.add("gold", u64::MAX).unwrap();
+        buyer.add("tokens", 3).unwrap();
+        shop.add("gold", 1).unwrap();
+        shop.add("kits", 2).unwrap();
+        shop.add("scrap", 4).unwrap();
+
+        let totals = |a: &Stockpile<&str>, b: &Stockpile<&str>| {
+            limits.map(|(kind, _)| u128::from(a.amount(kind)) + u128::from(b.amount(kind)))
+        };
+        let before = totals(&buyer, &shop);
+        let price = [("gold", 2), ("tokens", 3), ("gold", 5)];
+        let goods = [("kits", 1), ("scrap", 3), ("kits", 1)];
+        buyer.exchange(&mut shop, &price, &goods).unwrap();
+        assert_eq!(limits.map(|(kind, _)| buyer.amount(kind)), [u64::MAX - 7, 0, 3, 2]);
+        assert_eq!(totals(&buyer, &shop), before);
+
+        buyer.exchange(&mut shop, &[], &[("scrap", 1)]).unwrap();
+        assert_eq!(buyer.amount("scrap"), 4);
+        assert_eq!(shop.amount("scrap"), 0);
+        assert_eq!(totals(&buyer, &shop), before);
+        let unchanged = (buyer.clone(), shop.clone());
+        buyer.exchange(&mut shop, &[], &[]).unwrap();
+        assert_eq!((buyer, shop), unchanged);
+    }
+
+    #[test]
+    fn both_sides_need_their_inputs_even_when_trading_the_same_kind() {
+        for a in 0..=4 {
+            for b in 0..=4 {
+                for give in 0..=5 {
+                    for receive in 0..=5 {
+                        let (mut caller, mut other) = (tank(a), tank(b));
+                        let result = caller.exchange(&mut other, &[("fuel", give)], &[("fuel", receive)]);
+                        let fits = give <= a && receive <= b && a + receive <= 4 + give && b + give <= 4 + receive;
+                        assert_eq!(result.is_ok(), fits, "{a} gives {give}, {b} gives {receive}");
+                        let expected = if fits {
+                            (tank(a + receive - give), tank(b + give - receive))
+                        } else {
+                            (tank(a), tank(b))
+                        };
+                        assert_eq!((caller, other), expected);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn rejected_trades_name_the_stockpile_and_leave_both_unchanged() {
+        use ExchangeError::{Caller, Other};
+        use std::error::Error;
+
+        let mut a = Stockpile::new([("gold", u64::MAX), ("kit", 2), ("ore", 1)]).unwrap();
+        let mut b = Stockpile::new([("gold", u64::MAX), ("kit", 2)]).unwrap();
+        a.add("gold", 7).unwrap();
+        b.add("gold", u64::MAX).unwrap();
+        b.add("kit", 1).unwrap();
+        let before = (a.clone(), b.clone());
+        let mut reject = |give: &[(&'static str, u64)], receive: &[(&'static str, u64)], expected| {
+            let error = a.exchange(&mut b, give, receive).unwrap_err();
+            assert_eq!(error, expected);
+            let (Caller(cause) | Other(cause)) = &error;
+            assert_eq!(error.source().unwrap().downcast_ref::<StockError<&str>>(), Some(cause));
+            assert!(error.to_string().contains(&cause.to_string()));
+            assert_eq!((&a, &b), (&before.0, &before.1));
+        };
+        reject(&[("gold", 8)], &[("kit", 1)], Caller(Shortage { kind: "gold", needed: 8, available: 7 }));
+        reject(&[("gold", 7)], &[("kit", 1)], Other(Overflow("gold")));
+        reject(&[], &[("gold", u64::MAX)], Caller(Overflow("gold")));
+        reject(&[], &[("kit", 2)], Other(Shortage { kind: "kit", needed: 2, available: 1 }));
+        reject(&[], &[("kit", 3)], Caller(NoRoom { kind: "kit", needed: 3, room: 2 }));
+        reject(&[], &[("ore", 0)], Other(Unsupported("ore")));
+        reject(&[("ice", 0)], &[], Caller(Unsupported("ice")));
+        reject(&[("gold", u64::MAX), ("gold", 1)], &[], Caller(Overflow("gold")));
+    }
+
+    #[test]
+    fn a_full_till_prevents_delivery_even_if_the_buyer_has_room() {
+        let mut buyer = Stockpile::new([("coin", 7), ("kit", 1)]).unwrap();
+        let mut shop = Stockpile::new([("coin", 6), ("kit", 1)]).unwrap();
+        buyer.add("coin", 7).unwrap();
+        shop.add("kit", 1).unwrap();
+        let before = (buyer.clone(), shop.clone());
+        let sale = buyer.exchange(&mut shop, &[("coin", 7)], &[("kit", 1)]);
+        assert_eq!(sale, Err(ExchangeError::Other(NoRoom { kind: "coin", needed: 7, room: 6 })));
+        assert_eq!((buyer, shop), before);
     }
 }
