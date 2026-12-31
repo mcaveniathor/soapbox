@@ -1,6 +1,6 @@
 # Working on this game
 
-It is made with [Bevy](https://bevy.org) and [Soapbox](https://github.com/mcaveniathor/soapbox), which already has the window, menus, pause, saved settings, gamepad menus, graphics settings and sound volumes{% if online %}, and hosting, joining and the lobby{% endif %}. Look in Soapbox's README before building something of that kind. `examples/arena` in its repository is a whole small game.
+It is made with [Bevy](https://bevy.org) and [Soapbox](https://github.com/mcaveniathor/soapbox/tree/v0.3.0#readme), which already has the window, menus, pause, saved settings, gamepad menus, graphics settings and sound volumes{% if online %}, and hosting, joining and the lobby{% endif %}. Look in Soapbox's README before building something of that kind. `examples/arena` in its repository is a whole small game.
 
 ## Where things are
 
@@ -18,6 +18,12 @@ It is made with [Bevy](https://bevy.org) and [Soapbox](https://github.com/mcaven
 {%- endif %}
 | `tools/` | Packaging{% if web %}, and the browser build{% endif %} |
 
+## Dependencies
+
+This game uses the published `soapbox` library and `soapbox-build` helper. Keep
+their versions together. The helper writes a file list for the packaging scripts.
+{% if online %}The [server guide](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/docs/servers.md) covers hosting, service keys and ranked matches.
+{% endif %}
 ## Check a change
 
 ```sh
@@ -36,7 +42,7 @@ SOAPBOX_PRESS=3:pad:South SOAPBOX_SHOTS=$PWD/target/shots:2,5 SOAPBOX_EXIT=6 \
     cargo run --features dev-tools
 ```
 
-`3:pad:South` presses that gamepad button after 3 seconds, which picks "Play" in the menu. Keys (`4:Escape`), typing (`5:type:hello`) and clicks (`6:click:640:360`) work too, with commas between them. It needs a screen. Presses are short taps: it can't hold a key or push a stick.
+`3:pad:South` presses that gamepad button after 3 seconds, which picks "Play" in the menu. Keys (`4:Escape`), typing (`5:type:hello`) and clicks (`6:click:640:360`) work too, with commas between them. It needs a screen. Use `4:hold:W:1.5` to hold W for 1.5 seconds and `6:move:200:-50` to move the mouse right and up. The simulated gamepad supports button presses.
 
 ## Rules
 

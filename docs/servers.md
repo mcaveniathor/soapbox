@@ -14,14 +14,17 @@ a website for the game to talk to, which lists servers and keeps ranks.
 
 ## Build it
 
-In a game made from the starter with "Play online?":
+Run these commands in the root of a game generated with online play.
+The starter's `server` feature includes `dedicated-server` for matches and
+`service-host` for the optional service. A game with only `dedicated-server`
+can host matches but cannot run `--service`.
 
 ```sh
 cargo build --release --bin server --no-default-features --features server
 tools/package.sh --server      # package.ps1 -Server on Windows
 ```
 
-That makes `dist/server-linux` with everything the server needs. Build it on a
+On Linux, run `cd dist/server-linux` to enter the packaged server directory. Build it on a
 Linux that is not newer than the one it will run on, or it asks for a newer
 glibc.
 
@@ -41,9 +44,6 @@ writes `server.toml` with every setting explained. Open the UDP port in it,
 - On its console, `players`, `kick NAME`, `ban NAME` and `stop` work. In the
   game, the Steam IDs in `admins` can remove players from the pause menu.
 
-As a rule of thumb, the example game with 50 players used 40% of one processor
-core and sent each player only what is near them.
-
 **With Steam**, players join through Steam's network and the server is in
 Steam's list. On Linux it needs a file that comes with
 [SteamCMD](https://developer.valvesoftware.com/wiki/SteamCMD), for the user the
@@ -51,7 +51,7 @@ server runs as:
 
 ```sh
 mkdir -p ~/.steam/sdk64
-cp <folder of SteamCMD>/linux64/steamclient.so ~/.steam/sdk64/
+cp "${STEAMCMD_DIR:?Set STEAMCMD_DIR to the SteamCMD folder}/linux64/steamclient.so" ~/.steam/sdk64/
 ```
 
 Give it a token from
@@ -81,13 +81,16 @@ it, and prints the service's public key.
    }
    ```
 
-2. Give the address to the game: `Game::service("https://play.example.com")`,
-   or `SERVICE` in the starter's `rules.rs`. Give it the public key too, with
-   `Game::service_key`, so that ranks also show on servers of other people.
-3. Copy the key from `service.toml` into each server's `server.toml` as
-   `service_key`. Such a server is in the list, and players can only join it
-   through the service. Every server should have a key of its own, so that you can
-   take one back.
+2. Set `SERVICE` in the starter's `src/rules.rs` before building the game
+   and server. Both pass this address to `Game::service`. Set `service_url`
+   in `server.toml` if the server needs a different address or the compiled
+   address is empty.
+3. Give the game the **public verification key** printed at startup with
+   `Game::service_key`. It lets clients verify ranks on community servers.
+4. Give each match server a separate **private server key** from `service.toml`.
+   Set it as `service_key` in that server's `server.toml`. Keep it out of client
+   builds and source control. The service lists the server and handles admission.
+   Both ranked and browser servers need this key.
 
 The game still works while the service is down, except for finding its servers
 and ranked matches. Matches that are being played carry on, and their results
@@ -128,11 +131,13 @@ from the starter with "Also build for browsers?". Its server program then has th
 
 ```sh
 rustup target add wasm32-unknown-unknown
-cargo install wasm-bindgen-cli --version <the one in Cargo.lock>
+cargo fetch
+version=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/"/, "", $3); print $3; exit}' Cargo.lock)
+cargo install wasm-bindgen-cli --locked --version "=${version:?Missing wasm-bindgen in Cargo.lock}"
 tools/web.sh
 ```
 
-makes `dist/web`. Upload it to any web host, or let the service serve it with
+The script creates `dist/web`. Upload it to any web host, or let the service serve it with
 `web_folder`. If it is somewhere else than the service, set the service's
 address in the game.
 

@@ -40,6 +40,12 @@ same tick**. The error tells the game what prevented the operation.
 A game can have many independent stores. Each one belongs to an entity.
 A single counter such as a fighter's health can stay a simple game component.
 
+A carrier needs a [`Carrier`](../crates/soapbox/src/items.rs) with a unique number.
+Put `Item` and `Stockpile` on the can. Passing the can with `Items::give`
+changes who holds the entity. Pouring with `Stockpile::transfer` changes the
+quantity in each container. Use the first operation when the player hands
+over the whole can and the second when they keep it.
+
 ## Using a stockpile
 
 Enable `resources` on the `soapbox` dependency. It works without a window,
@@ -128,7 +134,7 @@ has the same effect. For transfers, reject repeated order IDs per sender.
 Register the concrete type on every copy, including dedicated servers.
 
 ```rust
-app.component::<Stockpile<Supply>>().replicate();
+replicate!(app; Stockpile<Supply>);
 ```
 
 Spawn the station on the copy in charge with

@@ -7,9 +7,9 @@ servers as needed. Your game still runs in a normal Bevy `App`.
 Soapbox 0.3 uses Bevy 0.20.1 and requires Rust 1.97.1 or newer. Desktop comes
 first. Browser builds have fewer effects and get less testing.
 
-[API reference](https://docs.rs/soapbox/) · [Features](#features) ·
-[Arena example](https://github.com/mcaveniathor/soapbox/tree/main/examples/arena) ·
-[Server guide](https://github.com/mcaveniathor/soapbox/blob/main/docs/servers.md)
+[API reference](https://docs.rs/soapbox/0.3.0/soapbox/) · [Features](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/README.md#features) ·
+[Arena example](https://github.com/mcaveniathor/soapbox/tree/v0.3.0/examples/arena) ·
+[Server guide](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/docs/servers.md)
 
 ## Start a game
 
@@ -18,18 +18,18 @@ cargo install cargo-generate
 cargo generate --git https://github.com/mcaveniathor/soapbox --tag v0.3.0 starter
 ```
 
-It asks whether the game is 2D or 3D, whether it uses Steam, whether it is
-played online and whether to build it for browsers too. Then `cargo run` in the
-new folder. Replace the sample scene in `src/scene.rs`. In an online game,
+Enter a project name and change into the generated directory before running
+`cargo run`. Choose 2D or 3D and whether to enable Steam, online play and
+browser builds. Replace the sample scene in `src/scene.rs`. In an online game,
 `src/rules.rs` runs the same rules in solo play, on a host and on a server.
 For online games, set the default keys in `src/controls.rs`. Players can
 change them in Settings.
 
-The starter keeps [less debug information](#debug-information) to save memory.
+The starter keeps [less debug information](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/README.md#debug-information) to save memory.
 
 ## Add Soapbox to an existing game
 
-Add both dependencies to `Cargo.toml`. Bevy's derives need `bevy` by name.
+Add the following entries to `Cargo.toml`. Bevy's derives need `bevy` by name.
 Soapbox enables the Bevy features it uses.
 
 ```toml
@@ -87,13 +87,17 @@ settings! {
     }
 }
 
-Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
-    .settings::<GameplaySettings>()   // saved between runs
-    .theme(Theme { primary: Color::srgb(0.8, 0.3, 0.1), ..default() })
-    .build()                          // an `App`; carry on as usual
-    .add_settings_rows(Tab::new("Gameplay"), GameplaySettings::rows())
-    .add_systems(OnEnter(Screen::Playing), start)
-    .run()
+fn main() -> AppExit {
+    Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
+        .settings::<GameplaySettings>()
+        .theme(Theme { primary: Color::srgb(0.8, 0.3, 0.1), ..default() })
+        .build()
+        .add_settings_rows(Tab::new("Gameplay"), GameplaySettings::rows())
+        .add_systems(Startup, |mut commands: Commands| {
+            commands.spawn((Camera3d::default(), MainCamera));
+        })
+        .run()
+}
 ```
 
 - **Screens.** `Screen` is `Menu`, `Lobby` or `Playing`. Add your own steps
@@ -120,7 +124,7 @@ Game::new("my_game", "My Game", env!("CARGO_PKG_VERSION"))
   the generated rows or your own array, vector or iterator of `Row` values.
 - **Controls.** With the feature `controls`, keys belong to actions from
   [bevy_enhanced_input](https://crates.io/crates/bevy_enhanced_input). Players can
-  change the ones that have a name; see [below](#keys-that-players-can-change).
+  change the ones that have a name; see [below](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/README.md#keys-that-players-can-change).
 - **Looks.** The menus are plain until you give them a `Theme`: colours, outlines,
   corners, shadows, tilt, capitals, how things appear. `Theme::restyle` changes
   single parts, such as only the main menu's buttons. Setting `Ui::theme` while
@@ -163,10 +167,11 @@ Windows.
 
 ## Keys that players can change
 
-Turn on the feature `controls`, and add the library that it builds on to the
-game's own `Cargo.toml`:
+Enable `controls` on the existing Soapbox dependency. Add the input library
+under `[dependencies]` alongside Bevy.
 
 ```toml
+soapbox = { version = "0.3.0", features = ["controls"] }
 bevy_enhanced_input = { version = "0.27.2", default-features = false }
 ```
 
@@ -194,6 +199,7 @@ fn controls(app: &mut App) {
 }
 ```
 
+Register `controls` with `.add_plugins(controls)` on the built app.
 Read `Action<Jump>` like any other boolean action from
 [bevy_enhanced_input](https://docs.rs/bevy_enhanced_input). For movement
 or other custom actions, put a `Control` next to each rebindable key.
@@ -214,8 +220,9 @@ can use `app.add_input_systems(steer.run_if(menu_closed))`. See
 
 ## Shake, rumble, flash
 
-When something happens that players should notice, the rules play a cue. The looks
-say what it does, with the feature `feel`:
+Rules send a cue in `FixedUpdate`. An observer turns it into feedback on the
+client. This excerpt uses `feel`, `audio` and either `2d` or `3d`. The game
+provides `Sounds` with a loaded `Handle<AudioSample>` for the shot.
 
 ```rust
 #[derive(Serialize, Deserialize, Clone)]        // the first two for multiplayer
@@ -254,21 +261,24 @@ use Supply::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Supply { Scrap, Fuel, Kit }
 
-let mut station = Stockpile::new([(Scrap, 12), (Fuel, 4), (Kit, 2)]).unwrap();
-station.add(Scrap, 3).unwrap();
-station.add(Fuel, 1).unwrap();
-station.convert(&[(Scrap, 3), (Fuel, 1)], &[(Kit, 1)]).unwrap();
-assert_eq!(station.amount(Kit), 1);
+fn main() -> Result<(), StockError<Supply>> {
+    let mut station = Stockpile::new([(Scrap, 12), (Fuel, 4), (Kit, 2)])?;
+    station.add(Scrap, 3)?;
+    station.add(Fuel, 1)?;
+    station.convert(&[(Scrap, 3), (Fuel, 1)], &[(Kit, 1)])?;
+    assert_eq!(station.amount(Kit), 1);
+    Ok(())
+}
 ```
 
 Use `transfer` to move supplies one way. For a trade, use
 `crew.exchange(&mut station, &[(Scrap, 3)], &[(Kit, 1)])` to give three scrap
 for one kit. If either side lacks supplies or space, both keep what they had.
-See [trading supplies](docs/economy.md) for prices and online purchases.
+See [trading supplies](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/docs/economy.md) for prices and online purchases.
 
 With `items`, put a stockpile on a fuel can so its contents go with it when
 it changes hands.
-See [resource management](docs/resources.md) for handling shortages, shared
+See [resource management](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/docs/resources.md) for handling shortages, shared
 stock and online play.
 
 ## Test the rules
@@ -281,13 +291,14 @@ tick and as fast as the computer can. It does the same every time:
 soapbox = { version = "0.3.0", default-features = false, features = ["playtest"] }
 ```
 
-This test uses the online starter's rules. The game enables `multiplayer`
-and registers `Steer` with `add_player_input` so the test can supply input.
+In the online starter, add this test to `tests/rules.rs`. That file imports
+`Playtest`, the prelude, `rules`, `Steer` and `Place`. The rules register `Steer`
+with `add_player_input` so the test can supply input.
 
 ```rust
 #[test]
 fn steering_moves_the_piece() {
-    let mut play = Playtest::new(Game::new(ID, TITLE, VERSION), rules::plugin);
+    let mut play = Playtest::new(Game::new(rules::ID, rules::TITLE, rules::VERSION), rules::plugin);
     play.start();
     play.input(Steer(Vec2::X));     // until it is given something else
     play.ticks(64);                 // a second
@@ -305,7 +316,7 @@ this computer's own network. That is in real time, so it takes as long as it pla
 ```rust
 #[test]
 fn the_host_sees_a_guest_move() {
-    let mut online = Playtest::online(2, || Game::new(ID, TITLE, VERSION), rules::plugin);
+    let mut online = Playtest::online(2, || Game::new(rules::ID, rules::TITLE, rules::VERSION), rules::plugin);
     online.start();
     online[1].input(Steer(Vec2::X));
     online.until("the host sees it", 5.0, |copies| copies[0].all::<Place>().iter().any(|at| at.0.x > 3.0));
@@ -335,10 +346,15 @@ even on a Wayland desktop. `SOAPBOX_WAYLAND=1` turns that off.
 
 ## Multiplayer
 
-The rules of the game are written once. They run on one copy of the game, which
-is in charge, and the others send it their input:
+Enable `multiplayer` and add `serde = { version = "1", features = ["derive"] }`
+to the game's dependencies. One copy runs the authoritative rules. The other
+copies send input and predict movement. This excerpt uses `Piece`, `Place` and
+`walk` from the [online starter](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/starter/src/rules.rs).
 
 ```rust
+use serde::{Deserialize, Serialize};
+use soapbox::prelude::*;
+
 #[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default, MapEntities)]
 struct Steer(Vec2);
 
@@ -396,7 +412,7 @@ older ones.
 - **Voice.** Set `Voice::mic_wanted` while the push-to-talk key is down. Players
   talk with friends only, until they change it. In 3D, `VoiceFrom` lets a voice
   come from the head of a figure.
-- **Servers, ranks and browser games.** See the [server guide](https://github.com/mcaveniathor/soapbox/blob/main/docs/servers.md).
+- **Servers, ranks and browser games.** See the [server guide](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/docs/servers.md).
 
 It is built on [lightyear](https://github.com/cBournhonesque/lightyear), and
 everything that can do is still available.
@@ -420,7 +436,7 @@ everything that can do is still available.
 | `items` | | Things that people pick up, carry, hand over and put down |
 | `resources` | | Store, transfer, convert and trade supplies |
 | `direct-connect` | | Join by address, without Steam |
-| `voice-chat` | | Players talk to each other. Talking needs `steam` |
+| `voice-chat` | | Players talk to each other. Talking needs `steam` and listening needs `audio` |
 | `physics-2d`, `physics-3d` | | Avian physics that also works online, fair shots and projectiles |
 | `dedicated-server` | | A server program with settings, admins, bans and a log |
 | `server-list` | | Marks your own servers in the list, from a file you host |
@@ -431,7 +447,11 @@ everything that can do is still available.
 | `dev-tools` | | Scripted input and screenshots, for testing |
 | `playtest` | | Tests that play the game without a window |
 
-Each Soapbox version works with one Bevy version. This one is for Bevy 0.20.
+For a 2D game, disable defaults and enable `2d`, `graphics`, `audio` and
+`default-font`. Use one physics dimension per game. With both physics features
+enabled, only the 3D plugin runs and the prelude exports neither physics API.
+The `items` feature enables `multiplayer`. Stockpiles work independently with
+`resources`, including in a headless game.
 
 ## Debug information
 
@@ -463,6 +483,8 @@ cargo --config profile.dev.debug=true --config 'profile.dev.package."*".debug=tr
 To keep this setting, set `debug = true` in both sections.
 
 ## Work on Soapbox
+
+Run these commands from a repository checkout. See `docs/releasing.md` for packaging and publishing.
 
 - `tools/check.sh` lints every feature on its own and runs the tests. The first
   run takes a while. `tools/check.sh quick` only does everything at once.

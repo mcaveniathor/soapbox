@@ -1,8 +1,9 @@
 # Trading supplies
 
 Enable [`resources`](resources.md) to trade between two stockpiles. The
-caller gives the first list and receives the second. If either side lacks
-supplies or space, both keep everything they had.
+caller gives the first list and receives the second. With `exchange`, if
+either side lacks supplies or space, both keep everything they had. Two
+separate transfers can leave a half-finished trade.
 
 ```rust
 use soapbox::prelude::*;
@@ -114,7 +115,7 @@ would give a player an advantage.
 - Change the offer revision when the terms change. If the last kit costs ten
   instead of seven, decline an order quoting the old revision. Let the player
   accept the new price.
-- Register `app.component::<Stockpile<Supply>>().replicate()` on every copy.
+- Register `replicate!(app; Stockpile<Supply>)` on every copy.
   The [resource playtest](../crates/soapbox/tests/resources.rs) shows a guest
   request and a late arrival. Keep stock authoritative. Send private results
   with `To::Player` and use [cues](../crates/soapbox/src/cues.rs) for public

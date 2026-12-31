@@ -69,14 +69,28 @@ impl Projectile {
 /// [`Player::owns`](crate::multiplayer::Player::owns) in a game with
 /// multiplayer, and launch from the rules in `FixedUpdate`:
 ///
-/// ```ignore
+/// With multiplayer, this system uses the game's `Steer` input. Its `fire`
+/// flag requests a shot and `towards` is the aim vector in the game's dimension.
+///
+/// ```no_run
+/// # #[cfg(feature = "multiplayer")] {
+/// # use soapbox::prelude::*;
+/// # #[cfg(feature = "physics-3d")]
+/// # use soapbox::physics::d3::{Projectile, Projectiles, avian::prelude::Position};
+/// # #[cfg(feature = "physics-3d")]
+/// # type Aim = Vec3;
+/// # #[cfg(not(feature = "physics-3d"))]
+/// # type Aim = Vec2;
+/// # #[derive(serde::Serialize, serde::Deserialize, Reflect, Clone, PartialEq, Debug, Default, MapEntities)]
+/// # struct Steer { fire: bool, towards: Aim }
 /// fn shoot(mut guns: Query<(&Position, &ActionState<Steer>, &mut Projectiles), Simulated>) {
 ///     for (from, input, mut projectiles) in &mut guns {
-///         if input.0.fire {
-///             projectiles.launch(Projectile::new(from.0, input.0.towards * 80.0).with_gravity(1.0));
+///         if input.0.fire && let Some(aim) = input.0.towards.try_normalize() {
+///             projectiles.launch(Projectile::new(from.0, aim * 80.0).with_gravity(1.0));
 ///         }
 ///     }
 /// }
+/// # }
 /// ```
 ///
 /// - Rules listen for [`ProjectileHit`], which comes on the copy in charge only.
