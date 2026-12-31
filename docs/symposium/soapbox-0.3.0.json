@@ -1,0 +1,477 @@
+{
+  "summary": "Use Soapbox 0.3.0 to build a 2D settings menu, manage match lifetimes, run headless rules, predict movement, reply to a guest, test projectiles, hand off items and trade supplies. These native recipes disable default features. Steam, public server deployment and browser builds are outside their scope.",
+  "findings": [
+    {
+      "id": "app-entry",
+      "title": "Choose the app by its starting screen",
+      "guidance": "Use Game::build for a window and menus. Spawn the camera in Startup so it can draw the menu. Use commands.spawn_playing for entities that should disappear at match end. Disable default features for a server. build_dedicated starts in Playing and uses default settings. A headless player built with build_headless starts in Menu and can host or join with multiplayer.",
+      "basis": "documented",
+      "features": [],
+      "citations": [
+        {"source_id": "e0027", "start_line": 54, "end_line": 71},
+        {"source_id": "e0027", "start_line": 99, "end_line": 107},
+        {"source_id": "e0063", "start_line": 320, "end_line": 342}
+      ]
+    },
+    {
+      "id": "settings-order",
+      "title": "Load a group before adding its menu rows",
+      "guidance": "Keep the Game id stable because it names the settings folder. Declare defaults and rows with settings!, call Game::settings before build, then add_settings_rows on the returned App. Leave the row off a field to save it without showing it in the menu. Clamp numeric values where the game uses them because players can edit the file.",
+      "basis": "documented",
+      "features": ["client"],
+      "citations": [
+        {"source_id": "e0027", "start_line": 116, "end_line": 120},
+        {"source_id": "e0030", "start_line": 50, "end_line": 50},
+        {"source_id": "e0063", "start_line": 76, "end_line": 85},
+        {"source_id": "e0063", "start_line": 154, "end_line": 164},
+        {"source_id": "e0063", "start_line": 252, "end_line": 274}
+      ]
+    },
+    {
+      "id": "bindings",
+      "title": "Read the action after rebinding",
+      "guidance": "Declare bevy_enhanced_input 0.27.2 with defaults disabled. Define named actions with buttons!, register their context with add_controls and spawn its Actions. Read Action<Jump> and show Prompt::control(Jump::LABEL) so both follow the current binding. add_controls disables actions while menus are open.",
+      "basis": "documented",
+      "features": ["controls"],
+      "citations": [
+        {"source_id": "e0027", "start_line": 164, "end_line": 206}
+      ]
+    },
+    {
+      "id": "playtest-clock",
+      "title": "Measure the interval after the match starts",
+      "guidance": "Playtest::new starts at the menu with Seed(1). Call start before measuring a match. Take a baseline after start or spawn the fixture then. Advance ticks for an exact boundary (64 per second by default) or use until with a description and timeout. one::<T>() expects exactly one instance. Test keyboard input and menus separately.",
+      "basis": "inferred",
+      "features": ["playtest"],
+      "citations": [
+        {"source_id": "e0048", "start_line": 28, "end_line": 45},
+        {"source_id": "e0021", "start_line": 30, "end_line": 37},
+        {"source_id": "e0021", "start_line": 73, "end_line": 85},
+        {"source_id": "e0021", "start_line": 100, "end_line": 135},
+        {"source_id": "e0021", "start_line": 200, "end_line": 211}
+      ]
+    },
+    {
+      "id": "cue-lifetime",
+      "title": "Send one-shot feedback from fixed rules",
+      "guidance": "Register add_cue on each copy. In FixedUpdate call commands.play_cue on the event tick and observe On<Cue<T>> on the client. Prediction can replay rules. Soapbox suppresses duplicate cues during correction. Late joiners miss old cues. Keep scores in replicated state. For multiplayer derive Serialize and Deserialize and use Cue::by for the source entity because entities inside the payload are not mapped.",
+      "basis": "documented",
+      "features": [],
+      "citations": [
+        {"source_id": "e0060", "start_line": 23, "end_line": 38},
+        {"source_id": "e0060", "start_line": 43, "end_line": 76},
+        {"source_id": "e0039", "start_line": 46, "end_line": 63}
+      ]
+    },
+    {
+      "id": "player-input",
+      "title": "Share player ownership and input registration",
+      "guidance": "Register components in the same order on every copy with replicate!. Derive MapEntities on input and mark entity fields with #[entities]. Register add_player_input everywhere, spawn_for_player on PlayerEnters and read ActionState in a Simulated query in FixedUpdate. On the local copy use add_input_systems to write intent on InputMarker entities. Reserve authoritative changes for systems gated by in_charge.",
+      "basis": "documented",
+      "features": ["multiplayer"],
+      "citations": [
+        {"source_id": "e0027", "start_line": 208, "end_line": 213},
+        {"source_id": "e0027", "start_line": 336, "end_line": 366},
+        {"source_id": "e0039", "start_line": 46, "end_line": 75},
+        {"source_id": "e0064", "start_line": 22, "end_line": 32}
+      ]
+    },
+    {
+      "id": "network-test",
+      "title": "Check the result on the other copy",
+      "guidance": "Playtest::input holds a value until replaced. To check delivery, start Playtest::online, send input on a guest and wait for the host at index zero to see the result. Use a bounded until because this runs over the local network in real time. Keep single-copy timing checks in Playtest.",
+      "basis": "documented",
+      "features": ["playtest", "direct-connect"],
+      "citations": [
+        {"source_id": "e0027", "start_line": 274, "end_line": 319},
+        {"source_id": "e0021", "start_line": 30, "end_line": 37},
+        {"source_id": "e0022", "start_line": 20, "end_line": 31},
+        {"source_id": "e0022", "start_line": 132, "end_line": 144}
+      ]
+    },
+    {
+      "id": "item-ownership",
+      "title": "Hand over a specific entity with Items",
+      "guidance": "Give each Carrier a unique number and count the hands as place zero. On the authority check reach, then use Items::take. The first successful call wins even within one tick. Items::give stows a small item if the receiver has a free belt slot. A bulky item must stay in their hands. Check its result before showing a handoff. With the resources feature, attach a Stockpile to the item to carry quantities such as fuel.",
+      "basis": "documented",
+      "features": ["items"],
+      "citations": [
+        {"source_id": "e0064", "start_line": 6, "end_line": 38},
+        {"source_id": "e0042", "start_line": 29, "end_line": 40},
+        {"source_id": "e0042", "start_line": 72, "end_line": 85},
+        {"source_id": "e0027", "start_line": 269, "end_line": 272},
+        {"source_id": "e0064", "start_line": 129, "end_line": 171}
+      ]
+    },
+    {
+      "id": "stockpile-operations",
+      "title": "Settle both sides of a trade together",
+      "guidance": "Stockpile::new takes capacities and starts empty. Use add to fill it, transfer for a one-way move, convert for crafting and exchange for a two-sided sale. Call buyer.exchange(&mut seller, price, goods) so insufficient payment or missing space leaves both sides unchanged. Match ExchangeError::Caller or Other to explain which side failed.",
+      "basis": "documented",
+      "features": ["resources"],
+      "citations": [
+        {"source_id": "e0065", "start_line": 145, "end_line": 179},
+        {"source_id": "e0033", "start_line": 44, "end_line": 50},
+        {"source_id": "e0033", "start_line": 56, "end_line": 71},
+        {"source_id": "e0065", "start_line": 205, "end_line": 231}
+      ]
+    },
+    {
+      "id": "physics-features",
+      "title": "Choose one physics dimension",
+      "guidance": "If Avian types disappear from the prelude, check the resolved features. With physics-2d and physics-3d together only 3D runs and neither prelude is re-exported. In multiplayer write Position, Rotation or velocity. Transform shows the result.",
+      "basis": "documented",
+      "features": [],
+      "citations": [
+        {"source_id": "e0030", "start_line": 71, "end_line": 72},
+        {"source_id": "e0028", "start_line": 159, "end_line": 172},
+        {"source_id": "e0018", "start_line": 5, "end_line": 16}
+      ]
+    },
+    {
+      "id": "match-lifetime",
+      "title": "Separate match entities from persistent ones",
+      "guidance": "Use `spawn_playing` for a flag or level that should disappear on leaving `Screen::Playing`. Pause stays in Playing. For an owned piece, use `spawn_for_player` on the authority so leaving the session also removes it. Use a regular spawn for a persistent menu camera.",
+      "basis": "documented",
+      "features": [],
+      "citations": [
+        {"source_id": "e0023", "start_line": 3, "end_line": 38},
+        {"source_id": "e0023", "start_line": 45, "end_line": 60},
+        {"source_id": "e0027", "start_line": 99, "end_line": 107}
+      ]
+    },
+    {
+      "id": "targeted-messages",
+      "title": "Reply to the actual sender",
+      "guidance": "Register both message directions in the same order on every copy. Read `FromPlayer<M>` on the authority. Check the payload and use the supplied player entity for `To::Player`. Store durable state such as scores in replicated components so late joiners receive it.",
+      "basis": "documented",
+      "features": ["multiplayer"],
+      "citations": [
+        {"source_id": "e0005", "start_line": 26, "end_line": 47},
+        {"source_id": "e0005", "start_line": 56, "end_line": 68},
+        {"source_id": "e0005", "start_line": 84, "end_line": 97},
+        {"source_id": "e0005", "start_line": 109, "end_line": 125}
+      ]
+    },
+    {
+      "id": "projectile-events",
+      "title": "Apply damage on impact and stop drawing at the end",
+      "guidance": "Attach `Projectiles` to the shooter. Launch in fixed rules. Only the authority gets `ProjectileHit`. Use `FlyingProjectile` and `ProjectileEnd` for presentation. An expired shot can end without hitting anything. Removing the shooter removes its shots.",
+      "basis": "documented",
+      "features": ["physics-2d"],
+      "citations": [
+        {"source_id": "e0019", "start_line": 68, "end_line": 93},
+        {"source_id": "e0025", "start_line": 93, "end_line": 102},
+        {"source_id": "e0018", "start_line": 1, "end_line": 7}
+      ]
+    },
+    {
+      "id": "replication-range",
+      "title": "Limit updates to nearby players",
+      "guidance": "In 2D, place `OnlyNearby` and `Position` on replicated objects. Check the guest world when testing the radius. The host still has the distant objects. The nearby test uses a guest at x = 1000 and a radius of 100, so a tree at 950 appears and one at 1200 stays out.",
+      "basis": "documented",
+      "features": ["multiplayer", "physics-2d"],
+      "citations": [
+        {"source_id": "e0026", "start_line": 5, "end_line": 8},
+        {"source_id": "e0026", "start_line": 23, "end_line": 42},
+        {"source_id": "e0026", "start_line": 55, "end_line": 65}
+      ]
+    },
+    {
+      "id": "replay-seed",
+      "title": "Replay the same random setup",
+      "guidance": "Create `Rng` from `Seed` in the match setup. Playtest supplies 1 by default. Insert another seed before calling `start` to replay a specific case. Each online copy has its own seed, so share the value explicitly for a common layout.",
+      "basis": "documented",
+      "features": ["playtest"],
+      "citations": [
+        {"source_id": "e0066", "start_line": 1, "end_line": 25},
+        {"source_id": "e0048", "start_line": 67, "end_line": 77}
+      ]
+    }
+  ],
+  "recipes": [
+    {
+      "id": "saved-controls",
+      "title": "Give a 2D game a saved preference and a rebindable action",
+      "description": "Open Settings to change the hint toggle and the Jump binding. Keep the camera alive from startup. When distributing the bundled font, add soapbox-build 0.3.0 as a build dependency and call soapbox_build::Files::new().copy() in build.rs.",
+      "default_features": false,
+      "features": ["2d", "controls", "default-font"],
+      "dependencies": {
+        "bevy": {
+          "version": "=0.20.1",
+          "default_features": false,
+          "features": []
+        },
+        "bevy_enhanced_input": {
+          "version": "=0.27.2",
+          "default_features": false,
+          "features": []
+        }
+      },
+      "citations": [
+        {"source_id": "e0027", "start_line": 30, "end_line": 52},
+        {"source_id": "e0027", "start_line": 78, "end_line": 96},
+        {"source_id": "e0027", "start_line": 164, "end_line": 206},
+        {"source_id": "e0029", "start_line": 31, "end_line": 38},
+        {"source_id": "e0031", "start_line": 19, "end_line": 29},
+        {"source_id": "e0031", "start_line": 81, "end_line": 82},
+        {"source_id": "e0069", "start_line": 92, "end_line": 110},
+        {"source_id": "e0078", "start_line": 27, "end_line": 44}
+      ]
+    },
+    {
+      "id": "fixed-tick-cue",
+      "title": "Test that a countdown rings exactly once",
+      "description": "Start a headless match, arm a bell and check the tick before, at and after zero. A test observer counts notifications where the client would play a sound.",
+      "default_features": false,
+      "features": ["playtest"],
+      "dependencies": {
+        "bevy": {
+          "version": "=0.20.1",
+          "default_features": false,
+          "features": []
+        }
+      },
+      "citations": [
+        {"source_id": "e0027", "start_line": 30, "end_line": 38},
+        {"source_id": "e0060", "start_line": 23, "end_line": 38},
+        {"source_id": "e0048", "start_line": 10, "end_line": 35},
+        {"source_id": "e0021", "start_line": 100, "end_line": 127},
+        {"source_id": "e0050", "start_line": 87, "end_line": 105},
+        {"source_id": "e0021", "start_line": 4, "end_line": 28}
+      ]
+    },
+    {
+      "id": "guest-movement",
+      "title": "Check that a host sees a guest move",
+      "description": "Run two copies over local UDP. Only the guest sends forward input. Wait for movement on the host with a time limit so local prediction alone cannot pass the test. Requires local ports.",
+      "default_features": false,
+      "features": ["playtest", "direct-connect"],
+      "dependencies": {
+        "bevy": {
+          "version": "=0.20.1",
+          "default_features": false,
+          "features": []
+        },
+        "serde": {
+          "version": "=1.0.230",
+          "default_features": true,
+          "features": ["derive"]
+        }
+      },
+      "citations": [
+        {"source_id": "e0027", "start_line": 302, "end_line": 319},
+        {"source_id": "e0027", "start_line": 336, "end_line": 366},
+        {"source_id": "e0039", "start_line": 46, "end_line": 53},
+        {"source_id": "e0046", "start_line": 7, "end_line": 16},
+        {"source_id": "e0046", "start_line": 25, "end_line": 40},
+        {"source_id": "e0021", "start_line": 169, "end_line": 198},
+        {"source_id": "e0006", "start_line": 17, "end_line": 50},
+        {"source_id": "e0006", "start_line": 196, "end_line": 217},
+        {"source_id": "e0022", "start_line": 20, "end_line": 31}
+      ]
+    },
+    {
+      "id": "stockpile-trade",
+      "title": "Reject a sale when the buyer has no room",
+      "description": "Verify that a rejected sale leaves both stockpiles intact. Spend the last kit, retry the same offer and check the new balances.",
+      "default_features": false,
+      "features": ["resources"],
+      "dependencies": {},
+      "citations": [
+        {"source_id": "e0033", "start_line": 56, "end_line": 71},
+        {"source_id": "e0065", "start_line": 145, "end_line": 179},
+        {"source_id": "e0065", "start_line": 205, "end_line": 231},
+        {"source_id": "e0065", "start_line": 446, "end_line": 483},
+        {"source_id": "e0033", "start_line": 7, "end_line": 30},
+        {"source_id": "e0033", "start_line": 73, "end_line": 80}
+      ]
+    },
+    {
+      "id": "match-cleanup",
+      "title": "Leave a match and start a clean round",
+      "description": "Spawn a flag on entering play. Return to the menu and check that only the profile survives. Start again and check for duplicate flags.",
+      "default_features": false,
+      "features": ["playtest"],
+      "dependencies": {
+        "bevy": {
+          "version": "=0.20.1",
+          "default_features": false,
+          "features": []
+        }
+      },
+      "citations": [
+        {"source_id": "e0023", "start_line": 17, "end_line": 38},
+        {"source_id": "e0023", "start_line": 45, "end_line": 60},
+        {"source_id": "e0021", "start_line": 4, "end_line": 28},
+        {"source_id": "e0021", "start_line": 100, "end_line": 127}
+      ]
+    },
+    {
+      "id": "dedicated-loop",
+      "title": "Stop a dedicated simulation after eight ticks",
+      "description": "Start in Playing and write AppExit from FixedUpdate. This tests the headless loop without a network listener or window.",
+      "default_features": false,
+      "features": [],
+      "dependencies": {
+        "bevy": {
+          "version": "=0.20.1",
+          "default_features": false,
+          "features": []
+        }
+      },
+      "citations": [
+        {"source_id": "e0024", "start_line": 4, "end_line": 29},
+        {"source_id": "e0063", "start_line": 320, "end_line": 327},
+        {"source_id": "e0027", "start_line": 69, "end_line": 71}
+      ]
+    },
+    {
+      "id": "guest-reply",
+      "title": "Send one guest a private reply",
+      "description": "Ask for a slot over local UDP. Look up the sender on the host and reply only to that player. Verify the guest receives slot one and the host inbox stays empty.",
+      "default_features": false,
+      "features": ["playtest", "direct-connect"],
+      "dependencies": {
+        "bevy": {
+          "version": "=0.20.1",
+          "default_features": false,
+          "features": []
+        },
+        "serde": {
+          "version": "=1.0.230",
+          "default_features": true,
+          "features": ["derive"]
+        }
+      },
+      "citations": [
+        {"source_id": "e0005", "start_line": 26, "end_line": 47},
+        {"source_id": "e0005", "start_line": 56, "end_line": 68},
+        {"source_id": "e0005", "start_line": 109, "end_line": 125},
+        {"source_id": "e0046", "start_line": 41, "end_line": 55},
+        {"source_id": "e0046", "start_line": 96, "end_line": 100},
+        {"source_id": "e0046", "start_line": 157, "end_line": 163},
+        {"source_id": "e0022", "start_line": 39, "end_line": 55},
+        {"source_id": "e0022", "start_line": 132, "end_line": 144}
+      ]
+    },
+    {
+      "id": "item-handoff",
+      "title": "Test both directions of a handoff",
+      "description": "A bulky crate blocks a torch handoff. Reverse the exchange and check that the receiver stows the torch. SystemState exercises the Items parameter in a local fixture.",
+      "default_features": false,
+      "features": ["playtest", "items"],
+      "dependencies": {
+        "bevy": {
+          "version": "=0.20.1",
+          "default_features": false,
+          "features": []
+        }
+      },
+      "citations": [
+        {"source_id": "e0064", "start_line": 6, "end_line": 38},
+        {"source_id": "e0064", "start_line": 129, "end_line": 171},
+        {"source_id": "e0042", "start_line": 4, "end_line": 27},
+        {"source_id": "e0042", "start_line": 72, "end_line": 85}
+      ]
+    },
+    {
+      "id": "projectile-hit",
+      "title": "Check the flight time and impact of a 2D shot",
+      "description": "Launch a projectile from a test fixture at 20 metres per second. Check for early hits, wait for the wall impact and verify the flight entity disappears.",
+      "default_features": false,
+      "features": ["playtest", "physics-2d"],
+      "dependencies": {
+        "bevy": {
+          "version": "=0.20.1",
+          "default_features": false,
+          "features": []
+        }
+      },
+      "citations": [
+        {"source_id": "e0019", "start_line": 18, "end_line": 44},
+        {"source_id": "e0019", "start_line": 68, "end_line": 89},
+        {"source_id": "e0025", "start_line": 3, "end_line": 45},
+        {"source_id": "e0025", "start_line": 54, "end_line": 78}
+      ]
+    }
+  ],
+  "sources": {
+    "e0005": "src/multiplayer/messages.rs",
+    "e0006": "src/multiplayer/mod.rs",
+    "e0018": "src/physics/mod.rs",
+    "e0019": "src/physics/projectiles.rs",
+    "e0021": "src/playtest.rs",
+    "e0022": "src/playtest/online.rs",
+    "e0023": "src/screen.rs",
+    "e0024": "tests/no_window.rs",
+    "e0025": "tests/projectiles.rs",
+    "e0026": "tests/nearby.rs",
+    "e0027": "README.md",
+    "e0028": "src/lib.rs",
+    "e0029": "examples/looks.rs",
+    "e0030": "AGENTS.md",
+    "e0031": "Cargo.toml.orig",
+    "e0033": "docs/economy.md",
+    "e0039": "tests/cues.rs",
+    "e0042": "tests/items.rs",
+    "e0046": "tests/multiplayer.rs",
+    "e0048": "tests/playtest.rs",
+    "e0050": "tests/resources.rs",
+    "e0060": "src/cues.rs",
+    "e0063": "src/game.rs",
+    "e0064": "src/items.rs",
+    "e0065": "src/resources.rs",
+    "e0066": "src/rng.rs",
+    "e0069": "src/client/controls.rs",
+    "e0078": "src/client/settings.rs"
+  },
+  "example_coverage": [
+    {"example_id": "doc-1a62a38631e53597-1", "disposition": "skipped", "recipe_ids": [], "reason": "Custom lobby UI requires a separate client example."},
+    {"example_id": "doc-009efc5a9c870a09-2", "disposition": "supporting", "recipe_ids": ["guest-movement"], "reason": "Shared registration and ownership support the movement test."},
+    {"example_id": "doc-009efc5a9c870a09-3", "disposition": "supporting", "recipe_ids": ["guest-movement"], "reason": "The example demonstrates ordered registration and prediction."},
+    {"example_id": "doc-854177944eac1600-4", "disposition": "skipped", "recipe_ids": [], "reason": "Voice input requires a client and microphone setup."},
+    {"example_id": "doc-e326c78978725d5d-5", "disposition": "supporting", "recipe_ids": ["projectile-hit"], "reason": "The ignored fragment illustrates launch semantics. The test supplies its own shooter."},
+    {"example_id": "doc-53a6c173aa00e510-6", "disposition": "supporting", "recipe_ids": ["fixed-tick-cue", "match-cleanup"], "reason": "These tests reuse the fixed clock and match setup with different components."},
+    {"example_id": "doc-35d2c9a7dc79ef03-7", "disposition": "supporting", "recipe_ids": ["saved-controls"], "reason": "The build script is a separate packaging step for the bundled font."},
+    {"example_id": "doc-35d2c9a7dc79ef03-8", "disposition": "skipped", "recipe_ids": [], "reason": "The settings example uses a 2D camera."},
+    {"example_id": "doc-35d2c9a7dc79ef03-9", "disposition": "adapted", "recipe_ids": ["saved-controls"], "reason": "The saved group keeps a single toggle."},
+    {"example_id": "doc-35d2c9a7dc79ef03-10", "disposition": "adapted", "recipe_ids": ["saved-controls"], "reason": "The binding keeps only Jump and its two device defaults."},
+    {"example_id": "doc-35d2c9a7dc79ef03-11", "disposition": "skipped", "recipe_ids": [], "reason": "The countdown counts cues without client effects."},
+    {"example_id": "doc-35d2c9a7dc79ef03-12", "disposition": "skipped", "recipe_ids": [], "reason": "The sale uses exchange rather than crafting."},
+    {"example_id": "doc-35d2c9a7dc79ef03-13", "disposition": "skipped", "recipe_ids": [], "reason": "Movement here uses two copies instead of a solo input check."},
+    {"example_id": "doc-35d2c9a7dc79ef03-14", "disposition": "adapted", "recipe_ids": ["guest-movement"], "reason": "The test waits for a guest action on the host."},
+    {"example_id": "doc-35d2c9a7dc79ef03-15", "disposition": "adapted", "recipe_ids": ["guest-movement"], "reason": "The player piece tracks distance and receives a boolean input."},
+    {"example_id": "doc-6f445d44af831022-16", "disposition": "skipped", "recipe_ids": [], "reason": "This example requires the 3D renderer."},
+    {"example_id": "doc-535661876ca0e01d-17", "disposition": "supporting", "recipe_ids": ["stockpile-trade"], "reason": "The trade uses the same two-sided stock operation."},
+    {"example_id": "doc-535661876ca0e01d-18", "disposition": "adapted", "recipe_ids": ["stockpile-trade"], "reason": "The buyer checks the full-bag error before retrying."},
+    {"example_id": "doc-480453e72651f178-19", "disposition": "skipped", "recipe_ids": [], "reason": "The sale has no crafting step."},
+    {"example_id": "doc-480453e72651f178-20", "disposition": "skipped", "recipe_ids": [], "reason": "Conversion errors concern a single container."},
+    {"example_id": "doc-480453e72651f178-21", "disposition": "skipped", "recipe_ids": [], "reason": "The trade uses local inventories."},
+    {"example_id": "doc-3e5bcdab7a38c7db-22", "disposition": "skipped", "recipe_ids": [], "reason": "Room visibility needs a 3D scene."},
+    {"example_id": "doc-11a4d3f22a945b38-23", "disposition": "skipped", "recipe_ids": [], "reason": "The bell tests cue delivery without playback."},
+    {"example_id": "doc-9fd9f6d9b4af1ad4-24", "disposition": "adapted", "recipe_ids": ["fixed-tick-cue"], "reason": "The bell replaces the gun with a countdown."},
+    {"example_id": "doc-44fec11bccbb5d60-25", "disposition": "skipped", "recipe_ids": [], "reason": "Presentation effects need a client."},
+    {"example_id": "doc-1ead5c1d547662ae-26", "disposition": "supporting", "recipe_ids": ["item-handoff"], "reason": "The handoff uses Items directly in an authority fixture."},
+    {"example_id": "doc-a417518611aec850-27", "disposition": "skipped", "recipe_ids": [], "reason": "The trade exchanges goods between two containers."},
+    {"example_id": "doc-a417518611aec850-28", "disposition": "adapted", "recipe_ids": ["stockpile-trade"], "reason": "The sale adds a failure case to the exchange example."},
+    {"example_id": "doc-544d6bce9be627d4-29", "disposition": "skipped", "recipe_ids": [], "reason": "Seed setup is covered by a finding only."},
+    {"example_id": "doc-303796a174b3816b-30", "disposition": "skipped", "recipe_ids": [], "reason": "The settings example uses a fixed menu camera."},
+    {"example_id": "doc-b4e4ce299e49a415-31", "disposition": "skipped", "recipe_ids": [], "reason": "Sound synthesis is outside the cue test."},
+    {"example_id": "doc-4e931bc6330edbd3-32", "disposition": "skipped", "recipe_ids": [], "reason": "The controls example uses the buttons macro."},
+    {"example_id": "doc-4e931bc6330edbd3-33", "disposition": "supporting", "recipe_ids": ["saved-controls"], "reason": "The recipe uses this context and action declaration."},
+    {"example_id": "doc-305664e484d3deb8-34", "disposition": "skipped", "recipe_ids": [], "reason": "The menu uses generated settings rows."},
+    {"example_id": "doc-305664e484d3deb8-35", "disposition": "skipped", "recipe_ids": [], "reason": "The menu does not rebuild a live page."},
+    {"example_id": "doc-8b9bd33f79e09119-36", "disposition": "skipped", "recipe_ids": [], "reason": "No custom navigation is needed."},
+    {"example_id": "doc-8b9bd33f79e09119-37", "disposition": "skipped", "recipe_ids": [], "reason": "Restarting is tested through screen transitions."},
+    {"example_id": "doc-8b9bd33f79e09119-38", "disposition": "skipped", "recipe_ids": [], "reason": "The example keeps built-in menu items."},
+    {"example_id": "doc-9a688747946011e4-39", "disposition": "skipped", "recipe_ids": [], "reason": "The saved group uses the settings macro."},
+    {"example_id": "doc-c60bd9917b3610ad-40", "disposition": "skipped", "recipe_ids": [], "reason": "The recipe changes bindings without drawing a prompt."},
+    {"example_id": "doc-c60bd9917b3610ad-41", "disposition": "skipped", "recipe_ids": [], "reason": "The example has no custom HUD."},
+    {"example_id": "doc-8b89de4f5a8bb0bf-42", "disposition": "supporting", "recipe_ids": ["saved-controls"], "reason": "The recipe follows this group registration order."},
+    {"example_id": "doc-78491ba30e356621-43", "disposition": "skipped", "recipe_ids": [], "reason": "The settings menu uses the stock theme."},
+    {"example_id": "doc-78491ba30e356621-44", "disposition": "skipped", "recipe_ids": [], "reason": "The theme stays fixed."},
+    {"example_id": "doc-78491ba30e356621-45", "disposition": "skipped", "recipe_ids": [], "reason": "Button styling is outside the binding example."},
+    {"example_id": "doc-bda01e5611bf25c9-46", "disposition": "skipped", "recipe_ids": [], "reason": "Particles require presentation code."}
+  ]
+}

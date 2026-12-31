@@ -36,3 +36,4 @@
 - [Choose features](features.md)
 - [Troubleshooting and upgrades](troubleshooting.md)
 - [Guide for coding agents](agents.md)
+- [Soapbox recipes for Symposium](symposium.md)
