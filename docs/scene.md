@@ -35,7 +35,7 @@ A lamp that loses its shadow can shine through a wall. Keep the range close
 to the size of the room. Test the level on a low preset before deciding a
 wall needs another light. In a checkout, run
 `cargo run -p soapbox --example room -F ray-tracing` to try the
-[room example](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/crates/soapbox/examples/room.rs).
+[room example](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/crates/soapbox/examples/room.rs).
 
 ## Give a door two sides
 

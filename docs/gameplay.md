@@ -1,19 +1,18 @@
 # Gameplay in four games
 
-> **Development version.** Run these examples from a checkout of
-> [Soapbox on main](https://github.com/mcaveniathor/soapbox/tree/main).
-> These examples use APIs added after 0.3.0. The
-> [Relay tutorial](start.md) still uses the published release.
+Run these examples from a checkout of
+[Soapbox 0.4.0](https://github.com/mcaveniathor/soapbox/tree/v0.4.0).
+The [Relay tutorial](start.md) uses the same release.
 
 Pick a game by the rule you want to try. Run the command from the workspace
 root and choose **Play**.
 
 | Game | Run | Try this |
 | --- | --- | --- |
-| [Arena](https://github.com/mcaveniathor/soapbox/tree/main/examples/arena) | `cargo run -p arena` | Pick up a cyan carbine, shoot, reload and switch weapons halfway through. |
-| [Drift Salvage](https://github.com/mcaveniathor/soapbox/tree/main/examples/salvage) | `cargo run -p salvage` | Start a repair and pass the spanner to another pilot. Check the crew still has the supplies. |
-| [Alder Bay](https://github.com/mcaveniathor/soapbox/tree/main/examples/town) | `cargo run -p town` | Extend the long road one tile to the right. Build a cottage above it, remove the road and watch the bed count. |
-| [Night Shift](https://github.com/mcaveniathor/soapbox/tree/main/examples/night-shift) | `cargo run -p night-shift` | Whistle behind a wall and watch a guard investigate. Sneak back through an open door. |
+| [Arena](https://github.com/mcaveniathor/soapbox/tree/v0.4.0/examples/arena) | `cargo run -p arena` | Pick up a cyan carbine, shoot, reload and switch weapons halfway through. |
+| [Drift Salvage](https://github.com/mcaveniathor/soapbox/tree/v0.4.0/examples/salvage) | `cargo run -p salvage` | Start a repair and pass the spanner to another pilot. Check the crew still has the supplies. |
+| [Alder Bay](https://github.com/mcaveniathor/soapbox/tree/v0.4.0/examples/town) | `cargo run -p town` | Extend the long road one tile to the right. Build a cottage above it, remove the road and watch the bed count. |
+| [Night Shift](https://github.com/mcaveniathor/soapbox/tree/v0.4.0/examples/night-shift) | `cargo run -p night-shift` | Whistle behind a wall and watch a guard investigate. Sneak back through an open door. |
 
 The [gameplay module](soapbox/gameplay/index.html) works without a window.
 Implement a trait on the type that already holds the state. Each game
@@ -21,14 +20,14 @@ chooses which systems run the rule and where to store the result.
 
 ## From a press to a reload
 
-In [Arena's controls](https://github.com/mcaveniathor/soapbox/blob/main/examples/arena/src/controls.rs),
+In [Arena's controls](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/examples/arena/src/controls.rs),
 `bevy_enhanced_input` handles bindings and decides when an action starts.
 A rendered frame can contain zero fixed ticks or several. After enhanced
 input applies the frame's actions, `remember_presses` keeps each start
 until `steer` writes the next fixed input. Opening a menu clears pending
 presses. A held trigger continues to request shots on later ticks.
 
-The [weapon rules](https://github.com/mcaveniathor/soapbox/blob/main/examples/arena/src/rules.rs)
+The [weapon rules](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/examples/arena/src/rules.rs)
 then answer three different questions.
 
 | Question | State on the gun | Decision |
@@ -51,13 +50,13 @@ A preview can go stale. Two cottages can each look affordable when the
 town has five timber left. The first order spends all five. The second
 must fail before spending any coins.
 
-[Alder Bay's rules](https://github.com/mcaveniathor/soapbox/blob/main/examples/town/src/lib.rs)
+[Alder Bay's rules](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/examples/town/src/lib.rs)
 use `Requirement` for the site, road access and funds, in that order.
 `Town::check` returns the first failure for the pointer hint. `Town::build`
 checks the same plan again when it reaches the front of the queue.
 The **Pause** button stops the town clock while still allowing construction.
 
-[Drift Salvage](https://github.com/mcaveniathor/soapbox/blob/main/examples/salvage/src/lib.rs)
+[Drift Salvage](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/examples/salvage/src/lib.rs)
 has the same problem with two players. The client uses
 [`Interactions`](soapbox/interactions/index.html) to offer an action.
 The host resolves the sender's pilot, repeats the search and checks reach,
@@ -66,7 +65,7 @@ tick cancels the work before the recipe consumes the fuel and patch.
 
 ## What a guard can see and hear
 
-In [Night Shift](https://github.com/mcaveniathor/soapbox/blob/main/examples/night-shift/src/security.rs),
+In [Night Shift](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/examples/night-shift/src/security.rs),
 the crew can walk through the getaway shutters. The shutters stop guards,
 sight and sound. Opening the vault changes all three.
 
