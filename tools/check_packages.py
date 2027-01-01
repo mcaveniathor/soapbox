@@ -58,14 +58,22 @@ def check(server):
 
 
 def main():
+    # Windows can resolve a bare bash.exe to the WSL launcher before searching
+    # PATH. Use the shell beside Git Bash's cygpath when running under Git Bash.
+    cygpath = shutil.which("cygpath") if SYSTEM == "windows" else None
+    bash = Path(cygpath).with_name("bash.exe") if cygpath else shutil.which("bash")
+    if not bash:
+        raise SystemExit("Run the package check from Bash (Git Bash on Windows).")
     env = dict(os.environ, OUT="package", DIMENSIONS="2D", ONLINE="true", STEAM="true", WEB="false")
-    subprocess.run(
-        ["bash", "tools/starter.sh", "metadata", "--no-deps", "--format-version=1"],
+    starter = subprocess.run(
+        [bash, "tools/starter.sh", "metadata", "--no-deps", "--format-version=1"],
         cwd=ROOT,
         env=env,
-        stdout=subprocess.DEVNULL,
-        check=True,
+        stdout=subprocess.PIPE,
     )
+    if starter.returncode:
+        sys.stderr.buffer.write(starter.stdout)
+        starter.check_returncode()
     asset = GAME / "package-test-assets/maps/first.txt"
     asset.parent.mkdir(parents=True, exist_ok=True)
     asset.write_text("First level\n")
