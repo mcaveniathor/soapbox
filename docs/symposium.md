@@ -17,7 +17,7 @@ coding agent the same examples, their source references and Cargo results.
 | [Item handoff](#item-handoff) | A bulky item blocks a handoff in one direction |
 | [Stockpile trade](#stockpile-trade) | A buyer with a full bag keeps the money |
 
-These examples target the published **soapbox 0.3.0** on desktop.
+These examples target the published **soapbox 0.4.0** on desktop.
 In an existing game, check `Cargo.lock` and `cargo tree -e features -i soapbox`
 first. A path or Git override can have the same version and different code.
 Keep the game's own [feature choices](features.md) when adapting a recipe.
@@ -29,7 +29,7 @@ A setting needs a place in the file and a row in the menu. Register
 Bevy app. The camera must exist while the main menu is open.
 
 ```toml
-soapbox = { version = "=0.3.0", default-features = false, features = ["2d", "controls", "default-font"] }
+soapbox = { version = "=0.4.0", default-features = false, features = ["2d", "controls", "default-font"] }
 bevy = { version = "=0.20.1", default-features = false }
 bevy_enhanced_input = { version = "=0.27.2", default-features = false }
 ```
@@ -52,7 +52,7 @@ one match. A profile belongs to the player across rounds. This test
 objects as well as accidental cleanup.
 
 ```toml
-soapbox = { version = "=0.3.0", default-features = false, features = ["playtest"] }
+soapbox = { version = "=0.4.0", default-features = false, features = ["playtest"] }
 bevy = { version = "=0.20.1", default-features = false }
 ```
 
@@ -68,7 +68,7 @@ after eight ticks. This program opens no network listener. See
 [running servers](servers.md) for a server that accepts players.
 
 ```toml
-soapbox = { version = "=0.3.0", default-features = false }
+soapbox = { version = "=0.4.0", default-features = false }
 bevy = { version = "=0.20.1", default-features = false }
 ```
 
@@ -84,7 +84,7 @@ needing an audio device. Checking only the final count would miss an early
 or late ring.
 
 ```toml
-soapbox = { version = "=0.3.0", default-features = false, features = ["playtest"] }
+soapbox = { version = "=0.4.0", default-features = false, features = ["playtest"] }
 bevy = { version = "=0.20.1", default-features = false }
 ```
 
@@ -99,7 +99,7 @@ the input arrived, read the host's world. This example needs local UDP
 ports. The two copies run in real time, so wait for a result with a deadline.
 
 ```toml
-soapbox = { version = "=0.3.0", default-features = false, features = ["playtest", "direct-connect"] }
+soapbox = { version = "=0.4.0", default-features = false, features = ["playtest", "direct-connect"] }
 bevy = { version = "=0.20.1", default-features = false }
 serde = { version = "=1.0.230", features = ["derive"] }
 ```
@@ -119,7 +119,7 @@ Address the answer to that entity and check both inboxes. This example
 also requires local UDP ports.
 
 ```toml
-soapbox = { version = "=0.3.0", default-features = false, features = ["playtest", "direct-connect"] }
+soapbox = { version = "=0.4.0", default-features = false, features = ["playtest", "direct-connect"] }
 bevy = { version = "=0.20.1", default-features = false }
 serde = { version = "=1.0.230", features = ["derive"] }
 ```
@@ -137,7 +137,7 @@ apply damage on `ProjectileHit`. Use `ProjectileEnd` for the visual effect
 because a shot can also expire. See [a shot in Arena](shots.md).
 
 ```toml
-soapbox = { version = "=0.3.0", default-features = false, features = ["playtest", "physics-2d"] }
+soapbox = { version = "=0.4.0", default-features = false, features = ["playtest", "physics-2d"] }
 bevy = { version = "=0.20.1", default-features = false }
 ```
 
@@ -154,7 +154,7 @@ then try passing the crate in the opposite direction. The test borrows
 and request ownership on the authority before calling `give`.
 
 ```toml
-soapbox = { version = "=0.3.0", default-features = false, features = ["playtest", "items"] }
+soapbox = { version = "=0.4.0", default-features = false, features = ["playtest", "items"] }
 bevy = { version = "=0.20.1", default-features = false }
 ```
 
@@ -169,7 +169,7 @@ could charge the crew before delivery fails. Use one [exchange](economy.md)
 and check both inventories on rejection. Use the kit to make room and retry.
 
 ```toml
-soapbox = { version = "=0.3.0", default-features = false, features = ["resources"] }
+soapbox = { version = "=0.4.0", default-features = false, features = ["resources"] }
 ```
 
 ```rust
@@ -182,10 +182,11 @@ soapbox = { version = "=0.3.0", default-features = false, features = ["resources
 published crate and source at its recorded commit. It checks the citations
 and compiles each recipe in its own Cargo project.
 [Symposium](https://symposium.dev/) makes the resulting skill available
-in games that resolve `soapbox==0.3.0`.
+in games that resolve `soapbox==0.4.0`.
 
-Use a Soapbox checkout containing this chapter. The original release tag
-predates the guide. Install Python 3, the [desktop prerequisites](start.md),
+Use a checkout of `main` with the 0.4.0 recipes. The `v0.4.0` tag still
+contains the previous recipes. Install Python 3.11 or newer, the
+[desktop prerequisites](start.md),
 Symposium (`cargo agents` 0.5.1) and Symposiast with focused collection.
 Check `symposiast collect --help` for `--focus`. Some 0.1.0 builds predate
 that option. If you're building from a sibling Symposiast checkout,
@@ -205,29 +206,30 @@ python3 tools/symposium.py
 The first run needs crates.io and GitHub. The script imports the
 checked-in guidance and the Rust files above. It makes no calls to an
 analysis agent. Read the collection warnings in the generated skill.
-The collector prioritises multiplayer, physics, playtests and match
-lifecycle. It allows up to 96 files, 96 KiB each and 896 KiB in total.
+The collector prioritises multiplayer, physics, playtests, match
+lifecycle and the modules cited by the recipes. It allows up to 96 files,
+96 KiB each and 896 KiB in total.
 The skill records which documentation examples were adapted, supported
 a recipe or were skipped. Changing the collection order can change source
 and example IDs. Review the citations and coverage before importing again.
 A compiled recipe passed Cargo checks. Run it separately to test behaviour.
 
-- `target/symposium/soapbox-0-3-0/` is the portable plugin. Keep its
+- `target/symposium/soapbox-0-4-0/` is the portable plugin. Keep its
   manifests, skill, evidence, lockfiles and licenses together.
-- `target/symposiast/soapbox-0.3.0-guide/` is the full local bundle. Its
+- `target/symposiast/soapbox-0.4.0-guide/` is the full local bundle. Its
   `verification` directory contains the generated Cargo projects.
 
 To run the bell example with its recorded dependency versions, use
 
 ```sh
-cd target/symposiast/soapbox-0.3.0-guide/verification/fixed-tick-cue
+cd target/symposiast/soapbox-0.4.0-guide/verification/fixed-tick-cue
 cargo run --locked
 ```
 
 If you set `CARGO_TARGET_DIR`, look there instead of `target`. To rebuild
 with cached sources and crates, choose a fresh destination from the
 repository root, for example
-`python3 tools/symposium.py --offline --output target/rebuilt/soapbox-0-3-0`.
+`python3 tools/symposium.py --offline --output target/rebuilt/soapbox-0-4-0`.
 When updating the guide for another release, collect that release and
 recheck each source range, feature set and recipe.
 
@@ -236,7 +238,7 @@ recheck each source range, feature set and recipe.
 If you're new to Symposium, run `cargo agents init` to configure your agent.
 Copy the portable plugin directory into a permanent registry folder outside
 `target`. For example, if the plugin is at
-`/home/me/game-skills/soapbox-0-3-0`, append the following to Symposium's
+`/home/me/game-skills/soapbox-0-4-0`, append the following to Symposium's
 `~/.symposium/config.toml` (or the file under `SYMPOSIUM_HOME`). Substitute
 your own absolute path to the parent folder.
 
@@ -262,7 +264,7 @@ For local MCP lookup and version warnings, you can instead install the full
 bundle from the Soapbox checkout and sync in the game.
 
 ```sh
-"${SYMPOSIAST:-symposiast}" install target/symposiast/soapbox-0.3.0-guide
+"${SYMPOSIAST:-symposiast}" install target/symposiast/soapbox-0.4.0-guide
 ```
 
 Keep the selected executable available. Choose one installation method

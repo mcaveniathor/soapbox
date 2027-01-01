@@ -16,18 +16,18 @@ test both without opening a window.
 | Make a level look and sound right | [Cameras and lighting](scene.md) and [sound](feedback.md) |
 | Take a solo game online | [Prediction and authority](multiplayer.md), then [follow a shot through Arena](shots.md) |
 | Give players something to carry or trade | [Items](items.md), [stockpiles](resources.md) and [trades](economy.md) |
-| Try the development games | [Gameplay in four games](gameplay.md) |
+| Try the example games | [Gameplay in four games](gameplay.md) |
 | Prepare a build | [Desktop and Steam](shipping.md) or [servers and browsers](servers.md) |
 | Work with a coding agent | [Agent guide](agents.md) |
 
 ## Versions and reference
 
-The tutorial and release examples use [Soapbox 0.3.0](https://github.com/mcaveniathor/soapbox/tree/v0.3.0)
+The tutorial and release examples use [Soapbox 0.4.0](https://github.com/mcaveniathor/soapbox/tree/v0.4.0)
 with Bevy 0.20.1. You should be comfortable reading Rust functions and Bevy
 queries. The [feature guide](features.md) explains which dependencies to turn on.
 
-Use the [0.3.0 API reference](https://docs.rs/soapbox/0.3.0/soapbox/) for exact
+Use the [0.4.0 API reference](https://docs.rs/soapbox/0.4.0/soapbox/) for exact
 signatures. The same site as this book also hosts the repository build of
 [soapbox](soapbox/index.html) and [soapbox-build](soapbox_build/index.html).
 Those can differ from the release. To read a complete game, open
-[Arena at the release tag](https://github.com/mcaveniathor/soapbox/tree/v0.3.0/examples/arena).
+[Arena at the release tag](https://github.com/mcaveniathor/soapbox/tree/v0.4.0/examples/arena).

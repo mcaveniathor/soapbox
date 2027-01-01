@@ -53,7 +53,7 @@ belt slot the crate cannot move out of their hands. Check that `give`
 returns false, the sender keeps the can, the receiver keeps the crate and
 no delivery sound plays. Then put down the crate and try again.
 
-The [item tests](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/crates/soapbox/tests/items.rs)
+The [item tests](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/crates/soapbox/tests/items.rs)
 exercise carrying and contention. For a can that still contains fuel after a
 handoff, run the resource cases with `items` active as well.
 

@@ -12,13 +12,15 @@ tools/package.sh
 On Windows use `tools/package.ps1`. The result is under `dist/linux`,
 `dist/macos` or `dist/windows`. If you set a different Cargo target
 directory, pass the directory containing the release executable to
-the script.
+the script. Build the client and server separately. Each has its own list
+of files, so packaging the client after the server still includes the font
+license when the client uses the bundled font.
 
 ## Check the package away from the checkout
 
 1. Look for the executable, required assets, the bundled font license
    if enabled and the Steam runtime if enabled. The game's `build.rs`
-   uses [soapbox-build](https://docs.rs/soapbox-build/0.3.0/soapbox_build/)
+   uses [soapbox-build](https://docs.rs/soapbox-build/0.4.0/soapbox_build/)
    to produce the file list the scripts read. Add extra files to the build
    setup so subsequent packages include them. For example, after adding
    a gate sound, use `soapbox_build::Files::new().with("assets").copy();`

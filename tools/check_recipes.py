@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     chapter = (ROOT / "docs/symposium.md").read_text()
-    guide = json.loads((ROOT / "docs/symposium/soapbox-0.3.0.json").read_text())
+    guide = json.loads((ROOT / "docs/symposium/soapbox-0.4.0.json").read_text())
     examples = re.findall(r"```toml\n([^`]+)```\n\n```rust\n{{#include symposium/([\w-]+)\.rs}}", chapter)
     recipes = {recipe["id"]: recipe for recipe in guide["recipes"]}
     if set(recipes) != {name for _, name in examples} or len(examples) != len(recipes) or not examples:
@@ -24,7 +24,7 @@ def main():
         recipe = recipes[name]
         expected = {
             "soapbox": {
-                "version": "=0.3.0",
+                "version": "=0.4.0",
                 "default_features": recipe["default_features"],
                 "features": recipe["features"],
             },

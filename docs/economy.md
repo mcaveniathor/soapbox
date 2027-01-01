@@ -58,7 +58,7 @@ from its treasury.
 
 Two calls to `transfer` can fail halfway through a sale. If payment succeeds
 and the buyer's shelf is full, the seller keeps both the money and the kit.
-Use one [`exchange`](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/crates/soapbox/src/resources.rs) for the whole sale.
+Use one [`exchange`](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/crates/soapbox/src/resources.rs) for the whole sale.
 
 Both stockpiles must accept every listed kind, including entries of zero.
 For a gift, pass an empty list on one side. Repeated entries add up, and
@@ -106,7 +106,7 @@ would give a player an advantage.
 ### Online play
 
 - Send an offer ID, revision and order number through a
-  [player message](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/crates/soapbox/src/multiplayer/messages.rs). Resolve
+  [player message](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/crates/soapbox/src/multiplayer/messages.rs). Resolve
   the buyer from `FromPlayer.player`. Look up the price and goods on the copy
   in charge and check access, range and stock there.
 - Process requests with `.run_if(in_charge)`. Remember processed order numbers
@@ -116,9 +116,9 @@ would give a player an advantage.
   instead of seven, decline an order quoting the old revision. Let the player
   accept the new price.
 - Register `replicate!(app; Stockpile<Supply>)` on every copy.
-  The [resource playtest](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/crates/soapbox/tests/resources.rs) shows a guest
+  The [resource playtest](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/crates/soapbox/tests/resources.rs) shows a guest
   request and a late arrival. Keep stock authoritative. Send private results
-  with `To::Player` and use [cues](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/crates/soapbox/src/cues.rs) for public
+  with `To::Player` and use [cues](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/crates/soapbox/src/cues.rs) for public
   effects after success. A late joiner needs current counts and offers.
 - Replication visibility applies to the whole stockpile. For a public shelf
   and a private till, use separate entities. That sale touches more than two
@@ -126,8 +126,8 @@ would give a player an advantage.
 
 ## Run the examples
 
-The [unit tests](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/crates/soapbox/src/resources.rs) check conservation,
-limits and failed exchanges. The [station playtests](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/crates/soapbox/tests/resources.rs)
+The [unit tests](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/crates/soapbox/src/resources.rs) check conservation,
+limits and failed exchanges. The [station playtests](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/crates/soapbox/tests/resources.rs)
 run the last-kit cases in both request orders, restock after barter and
 pay for salvage from a finite till. The online test checks that a guest
 pays once and a late arrival sees the result.
@@ -144,14 +144,14 @@ Consider a separate feature when two games need the same rules for offers,
 reservations or trade confirmation. Keep the following cases distinct.
 
 - **Unique items.** A particular tool with wear belongs to
-  [`Items`](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/crates/soapbox/src/items.rs). A sale must check payment
+  [`Items`](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/crates/soapbox/src/items.rs). A sale must check payment
   and the actual handoff together. A failed `Items::give` must leave the
   buyer's money intact. Counting a kit and handing over a unique object
   are different operations.
 - **Private or restricted funds.** Try a separate stockpile with its own
   visibility first. A wallet becomes useful if games need spending limits,
   holds or a payment history across several kinds of purchase.
-- **Persistent accounts.** The [service profile](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/crates/soapbox/src/service/profile.rs)
+- **Persistent accounts.** The [service profile](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/crates/soapbox/src/service/profile.rs)
   reports stats and unlocks. Spending across matches would require a service
   that records the charge and grant together and returns the same result
   across retries. Keep that work separate from match simulation.

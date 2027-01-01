@@ -1,6 +1,6 @@
 # Soapbox for coding agents
 
-> Use this guide when editing a game that depends on Soapbox 0.3.0
+> Use this guide when editing a game that depends on Soapbox 0.4.0
 > (Bevy 0.20.1). For changes to the library, read the checkout's root
 > AGENTS.md. A generated game's AGENTS.md describes its chosen features.
 
@@ -16,8 +16,8 @@ before adapting a recipe.
    and entry point. Inspect `git status --short` for work to preserve.
 2. Check `cargo tree -e features -i soapbox` with the same package and
    feature flags as the failing build. Use the resolved crate source for
-   signatures. [Release source](https://github.com/mcaveniathor/soapbox/tree/v0.3.0)
-   and [rustdoc](https://docs.rs/soapbox/0.3.0/soapbox/) cover 0.3.0.
+   signatures. [Release source](https://github.com/mcaveniathor/soapbox/tree/v0.4.0)
+   and [rustdoc](https://docs.rs/soapbox/0.4.0/soapbox/) cover 0.4.0.
    Check path and Git overrides before relying on either.
 3. Identify the owning entity, how long it should live, which copy can
    write it and what a late joiner should see. Preserve the game's
@@ -25,9 +25,8 @@ before adapting a recipe.
    Offline starters put the scene in `src/scene.rs` and omit the online
    rules, controls, tests and server files.
 
-For a checkout of `main`, see [the development games](gameplay.md) for
-fixed-tick input, interruptible work, saved checkpoints and grid placement.
-Verify the dependency revision before using those APIs in a released game.
+See [Gameplay in four games](gameplay.md) for fixed-tick input,
+interruptible work, saved checkpoints, grid placement and guard patrols.
 
 ## Find the right file
 

@@ -1,7 +1,7 @@
 # Controls and prompts
 
 Follow **Move slowly** through the
-[starter's controls](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/starter/src/controls.rs).
+[starter's controls](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/starter/src/controls.rs).
 A keyboard and a controller use different buttons. By the time a rule runs,
 both have produced the same short direction vector.
 
@@ -9,7 +9,7 @@ both have produced the same short direction vector.
 
 1. The `controls` feature supplies the settings page and the connection to
    `bevy_enhanced_input`. The game lists that crate directly as well.
-   For Soapbox 0.3.0 use version `0.27.2` with defaults disabled.
+   For Soapbox 0.4.0 use version `0.27.2` with defaults disabled.
 2. `app.add_controls::<InMatch>()` registers an action context. The
    starter spawns it once at startup. Its actions return to rest while a
    menu is open. This lets the player navigate without moving a runner.
@@ -25,8 +25,8 @@ both have produced the same short direction vector.
    the game's controls.
 
 A held direction can be read on every tick. For a one-time action, a
-press and release can fall between two fixed ticks. See how the development
-version of [Arena remembers a reload press](gameplay.md#from-a-press-to-a-reload)
+press and release can fall between two fixed ticks. See how
+[Arena remembers a reload press](gameplay.md#from-a-press-to-a-reload)
 and consumes it once.
 
 ## Add a brake to Relay
@@ -63,4 +63,4 @@ The prompt and the action should agree after a restart. Use
 Import specific enhanced input types. A second glob import can make
 `ActionState` ambiguous. For a push-to-talk action that should keep working
 in the lobby, see the separate context in
-[Arena's controls](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/examples/arena/src/controls.rs).
+[Arena's controls](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/examples/arena/src/controls.rs).

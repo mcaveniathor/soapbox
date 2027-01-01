@@ -2,7 +2,7 @@
 
 Choose features for each binary. A desktop client usually needs a window.
 The server and tests can use the same rules without opening one. Start by
-checking the [release manifest](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/crates/soapbox/Cargo.toml)
+checking the [release manifest](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/crates/soapbox/Cargo.toml)
 against your lockfile.
 
 ## Start with a working combination
@@ -24,19 +24,19 @@ it needs.
 ```toml
 [dependencies]
 bevy = { version = "0.20.1", default-features = false }
-soapbox = { version = "0.3.0", default-features = false, features = [
+soapbox = { version = "0.4.0", default-features = false, features = [
     "2d", "graphics", "audio", "default-font", "controls",
 ] }
 bevy_enhanced_input = { version = "0.27.2", default-features = false }
 
 [build-dependencies]
-soapbox-build = "0.3.0"
+soapbox-build = "0.4.0"
 ```
 
 Use the [build script](start.md#add-soapbox-to-a-bevy-app) for the font.
 When using both a client and a server, put the client-only entries behind a
 feature in the game's own manifest. See the
-[starter manifest](https://github.com/mcaveniathor/soapbox/blob/v0.3.0/starter/Cargo.toml.liquid)
+[starter manifest](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/starter/Cargo.toml.liquid)
 for how the game forwards its features to Soapbox.
 
 ## Add the parts you need
@@ -53,6 +53,11 @@ for how the game forwards its features to Soapbox.
 | Join by address on desktop | `direct-connect` | Enables multiplayer and UDP. |
 | Steam overlay and transport | `steam` | Set an app ID and use the build helper. Add multiplayer for online play. |
 | Talk during a match | `voice-chat` | Enables multiplayer. Add Steam to record and audio to listen. |
+| Choose nearby actions | `interactions` | Rank targets and explain why an action is unavailable. |
+| Save checkpoints | `save-games` | Validate saves and schedule autosaves. |
+| Generate rooms and find paths | `generation`, `navigation` | Use either independently. |
+| Patrol, see and hear | `patrol`, `perception` | Combine guard routes with sight and noise checks. |
+| Fight or use abilities | `combat`, `abilities` | Choose health and reload rules, limited charges or both. |
 | Carry unique objects | `items` | Enables multiplayer even for local play. |
 | Count, convert or trade supplies | `resources` | Can run alone. Add items for carried containers. |
 | Mark official servers | `server-list` | Supply a listing URL to the game. |

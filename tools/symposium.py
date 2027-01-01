@@ -1,4 +1,4 @@
-"""Build the book's recipes as a portable Symposium plugin for Soapbox 0.3.0."""
+"""Build the book's recipes as a portable Symposium plugin for Soapbox 0.4.0."""
 
 import argparse
 import json
@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / "docs/symposium"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 SYMPOSIAST = os.environ.get("SYMPOSIAST", "symposiast")
 # Priority order and limits determine the frozen source and example IDs.
 COLLECTION = [
@@ -21,11 +21,18 @@ COLLECTION = [
     "--focus", "tests/no_window.rs",
     "--focus", "tests/projectiles.rs",
     "--focus", "tests/nearby.rs",
+    "--focus", "src/cues.rs",
+    "--focus", "src/game.rs",
+    "--focus", "src/items.rs",
+    "--focus", "src/resources.rs",
+    "--focus", "src/rng.rs",
+    "--focus", "src/client/controls.rs",
+    "--focus", "src/client/settings.rs",
     "--max-files", "96",
     "--max-file-kib", "96",
     "--max-evidence-kib", "896",
 ]
-CHECKSUM = "d0e6f9cb72a1163d80ed4770837c6b7ebec8efcc34efc9cffea0d5346f1b2a8a"
+CHECKSUM = "65e357b2e7ae1e9c8a91dc7b7703b95995092e3aa55b820083a4f7e15437a190"
 
 
 def analysis(bundle):
@@ -67,7 +74,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline", action="store_true", help="Reuse collected evidence and cached crates")
     parser.add_argument(
-        "--output", type=Path, default=target / "symposium/soapbox-0-3-0",
+        "--output", type=Path, default=target / "symposium/soapbox-0-4-0",
         help="New directory for the portable plugin",
     )
     args = parser.parse_args()

@@ -1,5 +1,5 @@
 {
-  "summary": "Use Soapbox 0.3.0 to build a 2D settings menu, manage match lifetimes, run headless rules, predict movement, reply to a guest, test projectiles, hand off items and trade supplies. These native recipes disable default features. Steam, public server deployment and browser builds are outside their scope.",
+  "summary": "Use Soapbox 0.4.0 to build a 2D settings menu, manage match lifetimes, run headless rules, predict movement, reply to a guest, test projectiles, hand off items and trade supplies. These native recipes disable default features. Steam, public server deployment and browser builds are outside their scope.",
   "findings": [
     {
       "id": "app-entry",
@@ -8,9 +8,9 @@
       "basis": "documented",
       "features": [],
       "citations": [
-        {"source_id": "e0027", "start_line": 54, "end_line": 71},
-        {"source_id": "e0027", "start_line": 99, "end_line": 107},
-        {"source_id": "e0063", "start_line": 320, "end_line": 342}
+        {"source_id": "e0034", "start_line": 80, "end_line": 97},
+        {"source_id": "e0034", "start_line": 129, "end_line": 137},
+        {"source_id": "e0028", "start_line": 324, "end_line": 346}
       ]
     },
     {
@@ -20,11 +20,11 @@
       "basis": "documented",
       "features": ["client"],
       "citations": [
-        {"source_id": "e0027", "start_line": 116, "end_line": 120},
-        {"source_id": "e0030", "start_line": 50, "end_line": 50},
-        {"source_id": "e0063", "start_line": 76, "end_line": 85},
-        {"source_id": "e0063", "start_line": 154, "end_line": 164},
-        {"source_id": "e0063", "start_line": 252, "end_line": 274}
+        {"source_id": "e0034", "start_line": 146, "end_line": 150},
+        {"source_id": "e0038", "start_line": 69, "end_line": 69},
+        {"source_id": "e0028", "start_line": 76, "end_line": 85},
+        {"source_id": "e0028", "start_line": 154, "end_line": 164},
+        {"source_id": "e0028", "start_line": 252, "end_line": 274}
       ]
     },
     {
@@ -34,7 +34,7 @@
       "basis": "documented",
       "features": ["controls"],
       "citations": [
-        {"source_id": "e0027", "start_line": 164, "end_line": 206}
+        {"source_id": "e0034", "start_line": 194, "end_line": 238}
       ]
     },
     {
@@ -44,7 +44,7 @@
       "basis": "inferred",
       "features": ["playtest"],
       "citations": [
-        {"source_id": "e0048", "start_line": 28, "end_line": 45},
+        {"source_id": "e0067", "start_line": 28, "end_line": 45},
         {"source_id": "e0021", "start_line": 30, "end_line": 37},
         {"source_id": "e0021", "start_line": 73, "end_line": 85},
         {"source_id": "e0021", "start_line": 100, "end_line": 135},
@@ -58,9 +58,9 @@
       "basis": "documented",
       "features": [],
       "citations": [
-        {"source_id": "e0060", "start_line": 23, "end_line": 38},
-        {"source_id": "e0060", "start_line": 43, "end_line": 76},
-        {"source_id": "e0039", "start_line": 46, "end_line": 63}
+        {"source_id": "e0027", "start_line": 23, "end_line": 38},
+        {"source_id": "e0027", "start_line": 43, "end_line": 76},
+        {"source_id": "e0052", "start_line": 46, "end_line": 63}
       ]
     },
     {
@@ -70,10 +70,10 @@
       "basis": "documented",
       "features": ["multiplayer"],
       "citations": [
-        {"source_id": "e0027", "start_line": 208, "end_line": 213},
-        {"source_id": "e0027", "start_line": 336, "end_line": 366},
-        {"source_id": "e0039", "start_line": 46, "end_line": 75},
-        {"source_id": "e0064", "start_line": 22, "end_line": 32}
+        {"source_id": "e0034", "start_line": 240, "end_line": 245},
+        {"source_id": "e0034", "start_line": 647, "end_line": 682},
+        {"source_id": "e0052", "start_line": 46, "end_line": 75},
+        {"source_id": "e0029", "start_line": 22, "end_line": 32}
       ]
     },
     {
@@ -83,7 +83,7 @@
       "basis": "documented",
       "features": ["playtest", "direct-connect"],
       "citations": [
-        {"source_id": "e0027", "start_line": 274, "end_line": 319},
+        {"source_id": "e0034", "start_line": 584, "end_line": 630},
         {"source_id": "e0021", "start_line": 30, "end_line": 37},
         {"source_id": "e0022", "start_line": 20, "end_line": 31},
         {"source_id": "e0022", "start_line": 132, "end_line": 144}
@@ -96,11 +96,11 @@
       "basis": "documented",
       "features": ["items"],
       "citations": [
-        {"source_id": "e0064", "start_line": 6, "end_line": 38},
-        {"source_id": "e0042", "start_line": 29, "end_line": 40},
-        {"source_id": "e0042", "start_line": 72, "end_line": 85},
-        {"source_id": "e0027", "start_line": 269, "end_line": 272},
-        {"source_id": "e0064", "start_line": 129, "end_line": 171}
+        {"source_id": "e0029", "start_line": 6, "end_line": 38},
+        {"source_id": "e0058", "start_line": 29, "end_line": 40},
+        {"source_id": "e0058", "start_line": 72, "end_line": 85},
+        {"source_id": "e0034", "start_line": 305, "end_line": 308},
+        {"source_id": "e0029", "start_line": 153, "end_line": 195}
       ]
     },
     {
@@ -110,10 +110,10 @@
       "basis": "documented",
       "features": ["resources"],
       "citations": [
-        {"source_id": "e0065", "start_line": 145, "end_line": 179},
-        {"source_id": "e0033", "start_line": 44, "end_line": 50},
-        {"source_id": "e0033", "start_line": 56, "end_line": 71},
-        {"source_id": "e0065", "start_line": 205, "end_line": 231}
+        {"source_id": "e0030", "start_line": 179, "end_line": 213},
+        {"source_id": "e0051", "start_line": 45, "end_line": 51},
+        {"source_id": "e0051", "start_line": 57, "end_line": 72},
+        {"source_id": "e0030", "start_line": 311, "end_line": 337}
       ]
     },
     {
@@ -123,9 +123,9 @@
       "basis": "documented",
       "features": [],
       "citations": [
-        {"source_id": "e0030", "start_line": 71, "end_line": 72},
-        {"source_id": "e0028", "start_line": 159, "end_line": 172},
-        {"source_id": "e0018", "start_line": 5, "end_line": 16}
+        {"source_id": "e0038", "start_line": 90, "end_line": 91},
+        {"source_id": "e0036", "start_line": 225, "end_line": 238},
+        {"source_id": "e0018", "start_line": 5, "end_line": 18}
       ]
     },
     {
@@ -137,7 +137,7 @@
       "citations": [
         {"source_id": "e0023", "start_line": 3, "end_line": 38},
         {"source_id": "e0023", "start_line": 45, "end_line": 60},
-        {"source_id": "e0027", "start_line": 99, "end_line": 107}
+        {"source_id": "e0034", "start_line": 129, "end_line": 137}
       ]
     },
     {
@@ -160,9 +160,9 @@
       "basis": "documented",
       "features": ["physics-2d"],
       "citations": [
-        {"source_id": "e0019", "start_line": 68, "end_line": 93},
+        {"source_id": "e0019", "start_line": 68, "end_line": 107},
         {"source_id": "e0025", "start_line": 93, "end_line": 102},
-        {"source_id": "e0018", "start_line": 1, "end_line": 7}
+        {"source_id": "e0018", "start_line": 1, "end_line": 8}
       ]
     },
     {
@@ -184,8 +184,8 @@
       "basis": "documented",
       "features": ["playtest"],
       "citations": [
-        {"source_id": "e0066", "start_line": 1, "end_line": 25},
-        {"source_id": "e0048", "start_line": 67, "end_line": 77}
+        {"source_id": "e0031", "start_line": 1, "end_line": 25},
+        {"source_id": "e0067", "start_line": 67, "end_line": 77}
       ]
     }
   ],
@@ -193,7 +193,7 @@
     {
       "id": "saved-controls",
       "title": "Give a 2D game a saved preference and a rebindable action",
-      "description": "Open Settings to change the hint toggle and the Jump binding. Keep the camera alive from startup. When distributing the bundled font, add soapbox-build 0.3.0 as a build dependency and call soapbox_build::Files::new().copy() in build.rs.",
+      "description": "Open Settings to change the hint toggle and the Jump binding. Keep the camera alive from startup. When distributing the bundled font, add soapbox-build 0.4.0 as a build dependency and call soapbox_build::Files::new().copy() in build.rs.",
       "default_features": false,
       "features": ["2d", "controls", "default-font"],
       "dependencies": {
@@ -209,14 +209,17 @@
         }
       },
       "citations": [
-        {"source_id": "e0027", "start_line": 30, "end_line": 52},
-        {"source_id": "e0027", "start_line": 78, "end_line": 96},
-        {"source_id": "e0027", "start_line": 164, "end_line": 206},
-        {"source_id": "e0029", "start_line": 31, "end_line": 38},
-        {"source_id": "e0031", "start_line": 19, "end_line": 29},
-        {"source_id": "e0031", "start_line": 81, "end_line": 82},
-        {"source_id": "e0069", "start_line": 92, "end_line": 110},
-        {"source_id": "e0078", "start_line": 27, "end_line": 44}
+        {"source_id": "e0034", "start_line": 56, "end_line": 78},
+        {"source_id": "e0034", "start_line": 104, "end_line": 127},
+        {"source_id": "e0034", "start_line": 194, "end_line": 238},
+        {"source_id": "e0037", "start_line": 31, "end_line": 38},
+        {"source_id": "e0040", "start_line": 19, "end_line": 29},
+        {"source_id": "e0040", "start_line": 97, "end_line": 98},
+        {"source_id": "e0032", "start_line": 92, "end_line": 110},
+        {"source_id": "e0033", "start_line": 27, "end_line": 44},
+        {"source_id": "e0048", "start_line": 36, "end_line": 38},
+        {"source_id": "e0075", "start_line": 33, "end_line": 42},
+        {"source_id": "e0093", "start_line": 62, "end_line": 66}
       ]
     },
     {
@@ -233,11 +236,11 @@
         }
       },
       "citations": [
-        {"source_id": "e0027", "start_line": 30, "end_line": 38},
-        {"source_id": "e0060", "start_line": 23, "end_line": 38},
-        {"source_id": "e0048", "start_line": 10, "end_line": 35},
+        {"source_id": "e0034", "start_line": 56, "end_line": 64},
+        {"source_id": "e0027", "start_line": 23, "end_line": 38},
+        {"source_id": "e0067", "start_line": 10, "end_line": 35},
         {"source_id": "e0021", "start_line": 100, "end_line": 127},
-        {"source_id": "e0050", "start_line": 87, "end_line": 105},
+        {"source_id": "e0070", "start_line": 87, "end_line": 105},
         {"source_id": "e0021", "start_line": 4, "end_line": 28}
       ]
     },
@@ -260,11 +263,11 @@
         }
       },
       "citations": [
-        {"source_id": "e0027", "start_line": 302, "end_line": 319},
-        {"source_id": "e0027", "start_line": 336, "end_line": 366},
-        {"source_id": "e0039", "start_line": 46, "end_line": 53},
-        {"source_id": "e0046", "start_line": 7, "end_line": 16},
-        {"source_id": "e0046", "start_line": 25, "end_line": 40},
+        {"source_id": "e0034", "start_line": 613, "end_line": 630},
+        {"source_id": "e0034", "start_line": 647, "end_line": 682},
+        {"source_id": "e0052", "start_line": 46, "end_line": 53},
+        {"source_id": "e0064", "start_line": 7, "end_line": 16},
+        {"source_id": "e0064", "start_line": 25, "end_line": 40},
         {"source_id": "e0021", "start_line": 169, "end_line": 198},
         {"source_id": "e0006", "start_line": 17, "end_line": 50},
         {"source_id": "e0006", "start_line": 196, "end_line": 217},
@@ -279,12 +282,12 @@
       "features": ["resources"],
       "dependencies": {},
       "citations": [
-        {"source_id": "e0033", "start_line": 56, "end_line": 71},
-        {"source_id": "e0065", "start_line": 145, "end_line": 179},
-        {"source_id": "e0065", "start_line": 205, "end_line": 231},
-        {"source_id": "e0065", "start_line": 446, "end_line": 483},
-        {"source_id": "e0033", "start_line": 7, "end_line": 30},
-        {"source_id": "e0033", "start_line": 73, "end_line": 80}
+        {"source_id": "e0051", "start_line": 57, "end_line": 72},
+        {"source_id": "e0030", "start_line": 179, "end_line": 213},
+        {"source_id": "e0030", "start_line": 311, "end_line": 337},
+        {"source_id": "e0030", "start_line": 641, "end_line": 678},
+        {"source_id": "e0051", "start_line": 8, "end_line": 31},
+        {"source_id": "e0051", "start_line": 74, "end_line": 81}
       ]
     },
     {
@@ -322,8 +325,8 @@
       },
       "citations": [
         {"source_id": "e0024", "start_line": 4, "end_line": 29},
-        {"source_id": "e0063", "start_line": 320, "end_line": 327},
-        {"source_id": "e0027", "start_line": 69, "end_line": 71}
+        {"source_id": "e0028", "start_line": 324, "end_line": 331},
+        {"source_id": "e0034", "start_line": 95, "end_line": 97}
       ]
     },
     {
@@ -348,9 +351,9 @@
         {"source_id": "e0005", "start_line": 26, "end_line": 47},
         {"source_id": "e0005", "start_line": 56, "end_line": 68},
         {"source_id": "e0005", "start_line": 109, "end_line": 125},
-        {"source_id": "e0046", "start_line": 41, "end_line": 55},
-        {"source_id": "e0046", "start_line": 96, "end_line": 100},
-        {"source_id": "e0046", "start_line": 157, "end_line": 163},
+        {"source_id": "e0064", "start_line": 41, "end_line": 55},
+        {"source_id": "e0064", "start_line": 96, "end_line": 100},
+        {"source_id": "e0064", "start_line": 157, "end_line": 163},
         {"source_id": "e0022", "start_line": 39, "end_line": 55},
         {"source_id": "e0022", "start_line": 132, "end_line": 144}
       ]
@@ -369,10 +372,11 @@
         }
       },
       "citations": [
-        {"source_id": "e0064", "start_line": 6, "end_line": 38},
-        {"source_id": "e0064", "start_line": 129, "end_line": 171},
-        {"source_id": "e0042", "start_line": 4, "end_line": 27},
-        {"source_id": "e0042", "start_line": 72, "end_line": 85}
+        {"source_id": "e0029", "start_line": 6, "end_line": 38},
+        {"source_id": "e0029", "start_line": 153, "end_line": 195},
+        {"source_id": "e0058", "start_line": 4, "end_line": 27},
+        {"source_id": "e0058", "start_line": 72, "end_line": 85},
+        {"source_id": "e0066", "start_line": 15, "end_line": 17}
       ]
     },
     {
@@ -390,7 +394,7 @@
       },
       "citations": [
         {"source_id": "e0019", "start_line": 18, "end_line": 44},
-        {"source_id": "e0019", "start_line": 68, "end_line": 89},
+        {"source_id": "e0019", "start_line": 68, "end_line": 103},
         {"source_id": "e0025", "start_line": 3, "end_line": 45},
         {"source_id": "e0025", "start_line": 54, "end_line": 78}
       ]
@@ -407,71 +411,87 @@
     "e0024": "tests/no_window.rs",
     "e0025": "tests/projectiles.rs",
     "e0026": "tests/nearby.rs",
-    "e0027": "README.md",
-    "e0028": "src/lib.rs",
-    "e0029": "examples/looks.rs",
-    "e0030": "AGENTS.md",
-    "e0031": "Cargo.toml.orig",
-    "e0033": "docs/economy.md",
-    "e0039": "tests/cues.rs",
-    "e0042": "tests/items.rs",
-    "e0046": "tests/multiplayer.rs",
-    "e0048": "tests/playtest.rs",
-    "e0050": "tests/resources.rs",
-    "e0060": "src/cues.rs",
-    "e0063": "src/game.rs",
-    "e0064": "src/items.rs",
-    "e0065": "src/resources.rs",
-    "e0066": "src/rng.rs",
-    "e0069": "src/client/controls.rs",
-    "e0078": "src/client/settings.rs"
+    "e0027": "src/cues.rs",
+    "e0028": "src/game.rs",
+    "e0029": "src/items.rs",
+    "e0030": "src/resources.rs",
+    "e0031": "src/rng.rs",
+    "e0032": "src/client/controls.rs",
+    "e0033": "src/client/settings.rs",
+    "e0034": "README.md",
+    "e0036": "src/lib.rs",
+    "e0037": "examples/looks.rs",
+    "e0038": "AGENTS.md",
+    "e0040": "Cargo.toml.orig",
+    "e0048": "docs/controls.md",
+    "e0051": "docs/economy.md",
+    "e0052": "tests/cues.rs",
+    "e0058": "tests/items.rs",
+    "e0064": "tests/multiplayer.rs",
+    "e0066": "docs/items.md",
+    "e0067": "tests/playtest.rs",
+    "e0070": "tests/resources.rs",
+    "e0075": "docs/menus.md",
+    "e0093": "docs/start.md"
   },
   "example_coverage": [
     {"example_id": "doc-1a62a38631e53597-1", "disposition": "skipped", "recipe_ids": [], "reason": "Custom lobby UI requires a separate client example."},
     {"example_id": "doc-009efc5a9c870a09-2", "disposition": "supporting", "recipe_ids": ["guest-movement"], "reason": "Shared registration and ownership support the movement test."},
     {"example_id": "doc-009efc5a9c870a09-3", "disposition": "supporting", "recipe_ids": ["guest-movement"], "reason": "The example demonstrates ordered registration and prediction."},
     {"example_id": "doc-854177944eac1600-4", "disposition": "skipped", "recipe_ids": [], "reason": "Voice input requires a client and microphone setup."},
-    {"example_id": "doc-e326c78978725d5d-5", "disposition": "supporting", "recipe_ids": ["projectile-hit"], "reason": "The ignored fragment illustrates launch semantics. The test supplies its own shooter."},
+    {"example_id": "doc-e326c78978725d5d-5", "disposition": "supporting", "recipe_ids": ["projectile-hit"], "reason": "The test uses the same launch operation with a fixed direction."},
     {"example_id": "doc-53a6c173aa00e510-6", "disposition": "supporting", "recipe_ids": ["fixed-tick-cue", "match-cleanup"], "reason": "These tests reuse the fixed clock and match setup with different components."},
-    {"example_id": "doc-35d2c9a7dc79ef03-7", "disposition": "supporting", "recipe_ids": ["saved-controls"], "reason": "The build script is a separate packaging step for the bundled font."},
-    {"example_id": "doc-35d2c9a7dc79ef03-8", "disposition": "skipped", "recipe_ids": [], "reason": "The settings example uses a 2D camera."},
-    {"example_id": "doc-35d2c9a7dc79ef03-9", "disposition": "adapted", "recipe_ids": ["saved-controls"], "reason": "The saved group keeps a single toggle."},
-    {"example_id": "doc-35d2c9a7dc79ef03-10", "disposition": "adapted", "recipe_ids": ["saved-controls"], "reason": "The binding keeps only Jump and its two device defaults."},
-    {"example_id": "doc-35d2c9a7dc79ef03-11", "disposition": "skipped", "recipe_ids": [], "reason": "The countdown counts cues without client effects."},
-    {"example_id": "doc-35d2c9a7dc79ef03-12", "disposition": "skipped", "recipe_ids": [], "reason": "The sale uses exchange rather than crafting."},
-    {"example_id": "doc-35d2c9a7dc79ef03-13", "disposition": "skipped", "recipe_ids": [], "reason": "Movement here uses two copies instead of a solo input check."},
-    {"example_id": "doc-35d2c9a7dc79ef03-14", "disposition": "adapted", "recipe_ids": ["guest-movement"], "reason": "The test waits for a guest action on the host."},
-    {"example_id": "doc-35d2c9a7dc79ef03-15", "disposition": "adapted", "recipe_ids": ["guest-movement"], "reason": "The player piece tracks distance and receives a boolean input."},
-    {"example_id": "doc-6f445d44af831022-16", "disposition": "skipped", "recipe_ids": [], "reason": "This example requires the 3D renderer."},
-    {"example_id": "doc-535661876ca0e01d-17", "disposition": "supporting", "recipe_ids": ["stockpile-trade"], "reason": "The trade uses the same two-sided stock operation."},
-    {"example_id": "doc-535661876ca0e01d-18", "disposition": "adapted", "recipe_ids": ["stockpile-trade"], "reason": "The buyer checks the full-bag error before retrying."},
-    {"example_id": "doc-480453e72651f178-19", "disposition": "skipped", "recipe_ids": [], "reason": "The sale has no crafting step."},
-    {"example_id": "doc-480453e72651f178-20", "disposition": "skipped", "recipe_ids": [], "reason": "Conversion errors concern a single container."},
-    {"example_id": "doc-480453e72651f178-21", "disposition": "skipped", "recipe_ids": [], "reason": "The trade uses local inventories."},
-    {"example_id": "doc-3e5bcdab7a38c7db-22", "disposition": "skipped", "recipe_ids": [], "reason": "Room visibility needs a 3D scene."},
-    {"example_id": "doc-11a4d3f22a945b38-23", "disposition": "skipped", "recipe_ids": [], "reason": "The bell tests cue delivery without playback."},
-    {"example_id": "doc-9fd9f6d9b4af1ad4-24", "disposition": "adapted", "recipe_ids": ["fixed-tick-cue"], "reason": "The bell replaces the gun with a countdown."},
-    {"example_id": "doc-44fec11bccbb5d60-25", "disposition": "skipped", "recipe_ids": [], "reason": "Presentation effects need a client."},
-    {"example_id": "doc-1ead5c1d547662ae-26", "disposition": "supporting", "recipe_ids": ["item-handoff"], "reason": "The handoff uses Items directly in an authority fixture."},
-    {"example_id": "doc-a417518611aec850-27", "disposition": "skipped", "recipe_ids": [], "reason": "The trade exchanges goods between two containers."},
-    {"example_id": "doc-a417518611aec850-28", "disposition": "adapted", "recipe_ids": ["stockpile-trade"], "reason": "The sale adds a failure case to the exchange example."},
-    {"example_id": "doc-544d6bce9be627d4-29", "disposition": "skipped", "recipe_ids": [], "reason": "Seed setup is covered by a finding only."},
-    {"example_id": "doc-303796a174b3816b-30", "disposition": "skipped", "recipe_ids": [], "reason": "The settings example uses a fixed menu camera."},
-    {"example_id": "doc-b4e4ce299e49a415-31", "disposition": "skipped", "recipe_ids": [], "reason": "Sound synthesis is outside the cue test."},
-    {"example_id": "doc-4e931bc6330edbd3-32", "disposition": "skipped", "recipe_ids": [], "reason": "The controls example uses the buttons macro."},
-    {"example_id": "doc-4e931bc6330edbd3-33", "disposition": "supporting", "recipe_ids": ["saved-controls"], "reason": "The recipe uses this context and action declaration."},
-    {"example_id": "doc-305664e484d3deb8-34", "disposition": "skipped", "recipe_ids": [], "reason": "The menu uses generated settings rows."},
-    {"example_id": "doc-305664e484d3deb8-35", "disposition": "skipped", "recipe_ids": [], "reason": "The menu does not rebuild a live page."},
-    {"example_id": "doc-8b9bd33f79e09119-36", "disposition": "skipped", "recipe_ids": [], "reason": "No custom navigation is needed."},
-    {"example_id": "doc-8b9bd33f79e09119-37", "disposition": "skipped", "recipe_ids": [], "reason": "Restarting is tested through screen transitions."},
-    {"example_id": "doc-8b9bd33f79e09119-38", "disposition": "skipped", "recipe_ids": [], "reason": "The example keeps built-in menu items."},
-    {"example_id": "doc-9a688747946011e4-39", "disposition": "skipped", "recipe_ids": [], "reason": "The saved group uses the settings macro."},
-    {"example_id": "doc-c60bd9917b3610ad-40", "disposition": "skipped", "recipe_ids": [], "reason": "The recipe changes bindings without drawing a prompt."},
-    {"example_id": "doc-c60bd9917b3610ad-41", "disposition": "skipped", "recipe_ids": [], "reason": "The example has no custom HUD."},
-    {"example_id": "doc-8b89de4f5a8bb0bf-42", "disposition": "supporting", "recipe_ids": ["saved-controls"], "reason": "The recipe follows this group registration order."},
-    {"example_id": "doc-78491ba30e356621-43", "disposition": "skipped", "recipe_ids": [], "reason": "The settings menu uses the stock theme."},
-    {"example_id": "doc-78491ba30e356621-44", "disposition": "skipped", "recipe_ids": [], "reason": "The theme stays fixed."},
-    {"example_id": "doc-78491ba30e356621-45", "disposition": "skipped", "recipe_ids": [], "reason": "Button styling is outside the binding example."},
-    {"example_id": "doc-bda01e5611bf25c9-46", "disposition": "skipped", "recipe_ids": [], "reason": "Particles require presentation code."}
+    {"example_id": "doc-35d2c9a7dc79ef03-7", "disposition": "adapted", "recipe_ids": ["fixed-tick-cue"], "reason": "The bell replaces the gun with a countdown."},
+    {"example_id": "doc-0488c65d5a91dcaf-8", "disposition": "supporting", "recipe_ids": ["item-handoff"], "reason": "The handoff uses Items directly in an authority fixture."},
+    {"example_id": "doc-8803a58760042a28-9", "disposition": "skipped", "recipe_ids": [], "reason": "The trade exchanges goods between two containers."},
+    {"example_id": "doc-8803a58760042a28-10", "disposition": "adapted", "recipe_ids": ["stockpile-trade"], "reason": "The sale adds a failure case to the exchange example."},
+    {"example_id": "doc-b33efcf30bd60f28-11", "disposition": "skipped", "recipe_ids": [], "reason": "Seed setup is covered by a finding only."},
+    {"example_id": "doc-f7159b1d55fecb00-12", "disposition": "skipped", "recipe_ids": [], "reason": "The controls example uses the buttons macro."},
+    {"example_id": "doc-f7159b1d55fecb00-13", "disposition": "supporting", "recipe_ids": ["saved-controls"], "reason": "The recipe uses this context and action declaration."},
+    {"example_id": "doc-535661876ca0e01d-14", "disposition": "supporting", "recipe_ids": ["saved-controls"], "reason": "The recipe follows this group registration order."},
+    {"example_id": "doc-6744007019ea6219-15", "disposition": "supporting", "recipe_ids": ["saved-controls"], "reason": "The build script is a separate packaging step for the bundled font."},
+    {"example_id": "doc-6744007019ea6219-16", "disposition": "skipped", "recipe_ids": [], "reason": "The settings example uses a 2D camera."},
+    {"example_id": "doc-6744007019ea6219-17", "disposition": "adapted", "recipe_ids": ["saved-controls"], "reason": "The saved group keeps a single toggle."},
+    {"example_id": "doc-6744007019ea6219-18", "disposition": "adapted", "recipe_ids": ["saved-controls"], "reason": "The binding keeps only Jump and its two device defaults."},
+    {"example_id": "doc-6744007019ea6219-19", "disposition": "skipped", "recipe_ids": [], "reason": "The countdown counts cues without client effects."},
+    {"example_id": "doc-6744007019ea6219-20", "disposition": "skipped", "recipe_ids": [], "reason": "The sale uses exchange rather than crafting."},
+    {"example_id": "doc-6744007019ea6219-21", "disposition": "skipped", "recipe_ids": [], "reason": "Saving progress is outside the scope of these recipes."},
+    {"example_id": "doc-6744007019ea6219-22", "disposition": "skipped", "recipe_ids": [], "reason": "The recipes do not autosave."},
+    {"example_id": "doc-6744007019ea6219-23", "disposition": "skipped", "recipe_ids": [], "reason": "The handoff uses an explicit recipient."},
+    {"example_id": "doc-6744007019ea6219-24", "disposition": "skipped", "recipe_ids": [], "reason": "Movement here uses two copies instead of a solo input check."},
+    {"example_id": "doc-6744007019ea6219-25", "disposition": "adapted", "recipe_ids": ["guest-movement"], "reason": "The test waits for a guest action on the host."},
+    {"example_id": "doc-6744007019ea6219-26", "disposition": "adapted", "recipe_ids": ["guest-movement"], "reason": "The player piece tracks distance and receives a boolean input."},
+    {"example_id": "doc-24d8c0123ce15c1e-27", "disposition": "skipped", "recipe_ids": [], "reason": "This example requires the 3D renderer."},
+    {"example_id": "doc-39660c1518c4d948-28", "disposition": "skipped", "recipe_ids": [], "reason": "No recipe generates a map."},
+    {"example_id": "doc-39660c1518c4d948-29", "disposition": "skipped", "recipe_ids": [], "reason": "The projectile test controls aim directly."},
+    {"example_id": "doc-39660c1518c4d948-30", "disposition": "skipped", "recipe_ids": [], "reason": "The recipes do not manage ability charges."},
+    {"example_id": "doc-8fd3e520712a8e92-31", "disposition": "supporting", "recipe_ids": ["saved-controls"], "reason": "The recipe binds Jump in the same way as Brake."},
+    {"example_id": "doc-8fd3e520712a8e92-32", "disposition": "skipped", "recipe_ids": [], "reason": "The recipe configures Jump without implementing steering."},
+    {"example_id": "doc-8fd3e520712a8e92-33", "disposition": "skipped", "recipe_ids": [], "reason": "The settings example has no in-game prompts."},
+    {"example_id": "doc-b0c86210c1f504c7-34", "disposition": "supporting", "recipe_ids": ["stockpile-trade"], "reason": "The trade uses the same two-sided stock operation."},
+    {"example_id": "doc-b0c86210c1f504c7-35", "disposition": "adapted", "recipe_ids": ["stockpile-trade"], "reason": "The buyer checks the full-bag error before retrying."},
+    {"example_id": "doc-7a9d314b0856b131-36", "disposition": "skipped", "recipe_ids": [], "reason": "The cue test counts events without playing audio."},
+    {"example_id": "doc-544d6bce9be627d4-37", "disposition": "supporting", "recipe_ids": ["item-handoff"], "reason": "Both inventories use numbered carriers."},
+    {"example_id": "doc-9a688747946011e4-38", "disposition": "skipped", "recipe_ids": [], "reason": "The controls recipe uses the built-in menu."},
+    {"example_id": "doc-9a688747946011e4-39", "disposition": "supporting", "recipe_ids": ["saved-controls"], "reason": "Both examples register settings before building the app."},
+    {"example_id": "doc-9a688747946011e4-40", "disposition": "skipped", "recipe_ids": [], "reason": "The settings recipe does not draw a scoreboard."},
+    {"example_id": "doc-78491ba30e356621-41", "disposition": "skipped", "recipe_ids": [], "reason": "This include points to the standalone Relay tutorial."},
+    {"example_id": "doc-78491ba30e356621-42", "disposition": "skipped", "recipe_ids": [], "reason": "Relay presentation is outside the headless recipes."},
+    {"example_id": "doc-b832c0fa0c1e1df4-43", "disposition": "skipped", "recipe_ids": [], "reason": "The sale has no crafting step."},
+    {"example_id": "doc-b832c0fa0c1e1df4-44", "disposition": "skipped", "recipe_ids": [], "reason": "Conversion errors concern a single container."},
+    {"example_id": "doc-b832c0fa0c1e1df4-45", "disposition": "skipped", "recipe_ids": [], "reason": "The trade uses local inventories."},
+    {"example_id": "doc-45e02304f70d63e0-46", "disposition": "skipped", "recipe_ids": [], "reason": "The examples do not require a 3D room."},
+    {"example_id": "doc-344eeabf254b14f0-47", "disposition": "skipped", "recipe_ids": [], "reason": "The projectile test measures impact without muzzle effects."},
+    {"example_id": "doc-89520a228d9b25ab-48", "disposition": "supporting", "recipe_ids": ["saved-controls"], "reason": "The build script is a separate packaging step for the bundled font."},
+    {"example_id": "doc-89520a228d9b25ab-49", "disposition": "skipped", "recipe_ids": [], "reason": "The controls recipe uses a 2D camera."},
+    {"example_id": "doc-8b4dfaadb42ec74d-50", "disposition": "skipped", "recipe_ids": [], "reason": "This mdBook include points back to the saved-controls recipe and contains no Rust source."},
+    {"example_id": "doc-8b4dfaadb42ec74d-51", "disposition": "skipped", "recipe_ids": [], "reason": "This mdBook include points back to the match-cleanup recipe and contains no Rust source."},
+    {"example_id": "doc-8b4dfaadb42ec74d-52", "disposition": "skipped", "recipe_ids": [], "reason": "This mdBook include points back to the dedicated-loop recipe and contains no Rust source."},
+    {"example_id": "doc-8b4dfaadb42ec74d-53", "disposition": "skipped", "recipe_ids": [], "reason": "This mdBook include points back to the fixed-tick-cue recipe and contains no Rust source."},
+    {"example_id": "doc-8b4dfaadb42ec74d-54", "disposition": "skipped", "recipe_ids": [], "reason": "This mdBook include points back to the guest-movement recipe and contains no Rust source."},
+    {"example_id": "doc-8b4dfaadb42ec74d-55", "disposition": "skipped", "recipe_ids": [], "reason": "This mdBook include points back to the guest-reply recipe and contains no Rust source."},
+    {"example_id": "doc-8b4dfaadb42ec74d-56", "disposition": "skipped", "recipe_ids": [], "reason": "This mdBook include points back to the projectile-hit recipe and contains no Rust source."},
+    {"example_id": "doc-8b4dfaadb42ec74d-57", "disposition": "skipped", "recipe_ids": [], "reason": "This mdBook include points back to the item-handoff recipe and contains no Rust source."},
+    {"example_id": "doc-8b4dfaadb42ec74d-58", "disposition": "skipped", "recipe_ids": [], "reason": "This mdBook include points back to the stockpile-trade recipe and contains no Rust source."}
   ]
 }

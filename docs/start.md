@@ -11,7 +11,7 @@ so the imports in the next chapter work unchanged.
 
 ```sh
 cargo install cargo-generate --locked
-cargo generate --git https://github.com/mcaveniathor/soapbox --tag v0.3.0 starter \
+cargo generate --git https://github.com/mcaveniathor/soapbox --tag v0.4.0 starter \
     --name relay --define dimensions=2D --define steam=false \
     --define online=true --define web=false
 cd relay
@@ -50,10 +50,10 @@ plugins need before disabling defaults.
 ```toml
 [dependencies]
 bevy = { version = "0.20.1", default-features = false }
-soapbox = "0.3.0"
+soapbox = "0.4.0"
 
 [build-dependencies]
-soapbox-build = "0.3.0"
+soapbox-build = "0.4.0"
 ```
 
 Call the helper in `build.rs`. It puts the bundled font license and, when
