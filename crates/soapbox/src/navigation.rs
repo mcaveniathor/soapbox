@@ -18,9 +18,17 @@ use std::hash::Hash;
 /// The reachable part of a map, with one shortest route to each destination.
 #[derive(Debug, Clone)]
 pub struct Routes<N> {
-    order: Vec<N>,
-    // Predecessor and number of steps. Only the starting node has no predecessor.
-    steps: HashMap<N, (Option<N>, usize)>,
+    order: Vec<Step<N>>,
+    indices: HashMap<N, usize>,
+}
+
+#[derive(Debug, Clone)]
+struct Step<N> {
+    node: N,
+    distance: usize,
+    // Indices in discovery order. The start points to itself.
+    parent: usize,
+    first: usize,
 }
 
 /// Search breadth first from `start`, which is always reachable.
@@ -30,34 +38,36 @@ pub fn routes_from<N: Copy + Eq + Hash, I: IntoIterator<Item = N>>(
     start: N,
     mut exits: impl FnMut(N) -> I,
 ) -> Routes<N> {
-    let mut steps = HashMap::default();
-    steps.insert(start, (None, 0));
+    let mut indices = HashMap::default();
+    indices.insert(start, 0);
     // Keep the work queue as the stable discovery order for callers.
-    let mut order = vec![start];
+    let mut order = vec![Step { node: start, distance: 0, parent: 0, first: 0 }];
     let mut cursor = 0;
-    while let Some(&at) = order.get(cursor) {
-        cursor += 1;
-        let distance = steps[&at].1 + 1;
-        for next in exits(at) {
-            steps.entry(next).or_insert_with(|| {
-                order.push(next);
-                (Some(at), distance)
+    while let Some(&Step { node, distance, first, .. }) = order.get(cursor) {
+        for next in exits(node) {
+            indices.entry(next).or_insert_with(|| {
+                let index = order.len();
+                // Every descendant takes the same first exit from the start.
+                let first = if cursor == 0 { index } else { first };
+                order.push(Step { node: next, distance: distance + 1, parent: cursor, first });
+                index
             });
         }
+        cursor += 1;
     }
-    Routes { order, steps }
+    Routes { order, indices }
 }
 
 impl<N: Copy + Eq + Hash> Routes<N> {
     /// Reachable nodes and their minimum step counts, starting with the origin
     /// at zero. Equal distances follow discovery order. Each node appears once.
     pub fn reachable(&self) -> impl ExactSizeIterator<Item = (N, usize)> + DoubleEndedIterator + '_ {
-        self.order.iter().map(|&node| (node, self.steps[&node].1))
+        self.order.iter().map(|step| (step.node, step.distance))
     }
 
     /// Fewest steps from the start, or `None` if the destination is unreachable.
     pub fn distance_to(&self, destination: N) -> Option<usize> {
-        self.steps.get(&destination).map(|step| step.1)
+        self.indices.get(&destination).map(|&i| self.order[i].distance)
     }
 
     /// Choose the target reachable in the fewest steps. For each candidate
@@ -80,26 +90,25 @@ impl<N: Copy + Eq + Hash> Routes<N> {
     }
 
     /// First node after the start on the same route as [`Self::path_to`],
-    /// without allocating a path. Returns `None` at the destination or
+    /// with one map lookup and no allocation. Returns `None` at the destination or
     /// when it is unreachable.
     pub fn next_step_to(&self, destination: N) -> Option<N> {
-        let mut at = destination;
-        loop {
-            let &(parent, steps) = self.steps.get(&at)?;
-            if steps == 1 {
-                return Some(at);
-            }
-            at = parent?;
+        let step = &self.order[*self.indices.get(&destination)?];
+        match step.distance {
+            0 => None,
+            1 => Some(destination),
+            _ => Some(self.order[step.first].node),
         }
     }
 
     /// A shortest path including both endpoints, or `None` if unreachable.
     pub fn path_to(&self, destination: N) -> Option<Vec<N>> {
-        let mut path = Vec::with_capacity(self.distance_to(destination)? + 1);
-        let mut next = Some(destination);
-        while let Some(at) = next {
-            path.push(at);
-            next = self.steps[&at].0;
+        let mut index = *self.indices.get(&destination)?;
+        let mut path = Vec::with_capacity(self.order[index].distance + 1);
+        path.push(destination);
+        while index != 0 {
+            index = self.order[index].parent;
+            path.push(self.order[index].node);
         }
         path.reverse();
         Some(path)
@@ -132,6 +141,19 @@ mod tests {
         });
         assert_eq!(expanded, [0, 1, 2]);
         assert_eq!(routes.reachable().next_back(), Some((2, 2)));
+    }
+
+    #[test]
+    fn first_steps_follow_the_winning_branch_after_routes_merge() {
+        let exits: &[&[usize]] = &[&[2, 1], &[3, 4], &[3], &[5], &[6], &[7], &[8], &[], &[]];
+        let routes = routes_from(0, |i: usize| exits[i].iter().copied());
+        assert_eq!(routes.path_to(7), Some(vec![0, 2, 3, 5, 7]));
+        assert_eq!(routes.path_to(8), Some(vec![0, 1, 4, 6, 8]));
+        for (node, distance) in routes.reachable() {
+            let path = routes.path_to(node).unwrap();
+            assert_eq!(path.len(), distance + 1);
+            assert_eq!(routes.next_step_to(node), path.get(1).copied());
+        }
     }
 
     #[test]

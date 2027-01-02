@@ -111,12 +111,16 @@ impl Areas {
     /// area don't count.
     pub fn seen_from(&self, eyes: Vec3) -> Vec<bool> {
         let mut seen = vec![false; self.areas.len()];
+        self.mark_seen(eyes, &mut seen);
+        seen
+    }
+
+    fn mark_seen(&self, eyes: Vec3, seen: &mut [bool]) {
         let start = self.nearest(eyes);
         if let Some(area) = start {
             seen[area] = true;
         }
-        self.look(eyes, start, None, &mut vec![start], &mut seen);
-        seen
+        self.look(eyes, start, None, &mut vec![start], seen, &mut Vec::new());
     }
 
     /// For each area, whether light in it can get to one that is seen: those
@@ -150,7 +154,7 @@ impl Areas {
             return straight((1.0, 0.0));
         }
         let mut best = straight(WALL);
-        self.listen(ears, source, from, to, &mut vec![from], &mut Vec::new(), &mut best);
+        self.listen(ears, source, from, to, &mut vec![from], SoundPath::new(ears), &mut best);
         best
     }
 
@@ -162,16 +166,9 @@ impl Areas {
         from: Option<usize>,
         to: Option<usize>,
         way: &mut Vec<Option<usize>>,
-        through: &mut Vec<Opening>,
+        path: SoundPath,
         best: &mut Heard,
     ) {
-        if from == to {
-            let heard = along(ears, source, through);
-            if heard.loudness() > best.loudness() {
-                *best = heard;
-            }
-            return;
-        }
         for opening in &self.openings {
             let next = match opening.between {
                 [a, b] if a == from => b,
@@ -181,14 +178,18 @@ impl Areas {
             if way.contains(&next) {
                 continue;
             }
-            way.push(next);
-            through.push(*opening);
-            // Not on ways that are too quiet already.
-            if along(ears, source, through).loudness() > best.loudness() {
-                self.listen(ears, source, next, to, way, through, best);
+            let branch = path.through(ears, source, opening);
+            // The straight last leg bounds how loud any continuation can be.
+            let heard = branch.finish(ears, source);
+            if heard.loudness() > best.loudness() {
+                if next == to {
+                    *best = heard;
+                } else {
+                    way.push(next);
+                    self.listen(ears, source, next, to, way, branch, best);
+                    way.pop();
+                }
             }
-            through.pop();
-            way.pop();
         }
     }
 
@@ -209,6 +210,7 @@ impl Areas {
         view: Option<&[Vec3]>,
         way: &mut Vec<Option<usize>>,
         seen: &mut [bool],
+        scratch: &mut Vec<Vec3>,
     ) {
         for opening in self.openings.iter().filter(|o| o.open > 0.0) {
             let to = match opening.between {
@@ -219,15 +221,16 @@ impl Areas {
             if way.contains(&to) {
                 continue;
             }
+            let clipped;
             let part = if distance(opening.at, eyes) < IN_IT {
                 // It fills the view, so that it doesn't narrow it.
-                view.map(<[Vec3]>::to_vec)
+                view
             } else {
-                let part = clip(corners(opening.at), eyes, view.unwrap_or_default());
-                if part.len() < 3 {
+                clipped = clip(corners(opening.at), eyes, view.unwrap_or_default(), scratch);
+                if clipped.len() < 3 {
                     continue;
                 }
-                Some(part)
+                Some(clipped.as_slice())
             };
             if let Some(area) = to
                 && let Some(seen) = seen.get_mut(area)
@@ -235,17 +238,26 @@ impl Areas {
                 *seen = true;
             }
             way.push(to);
-            self.look(eyes, to, part.as_deref(), way, seen);
+            self.look(eyes, to, part, way, seen, scratch);
             way.pop();
         }
     }
 }
 
-/// From ears through these openings to a source, around their edges.
-fn along(ears: Vec3, source: Vec3, through: &[Opening]) -> Heard {
-    let mut heard = Heard { towards: Vec3::ZERO, distance: 0.0, gain: 1.0, muffled: 0.0 };
-    let mut at = ears;
-    for opening in through {
+/// Sound up to the last opening, shared by all routes that continue from it.
+#[derive(Clone, Copy)]
+struct SoundPath {
+    at: Vec3,
+    heard: Heard,
+}
+
+impl SoundPath {
+    fn new(ears: Vec3) -> Self {
+        Self { at: ears, heard: Heard { towards: Vec3::ZERO, distance: 0.0, gain: 1.0, muffled: 0.0 } }
+    }
+
+    fn through(self, ears: Vec3, source: Vec3, opening: &Opening) -> Self {
+        let Self { at, mut heard } = self;
         // As straight on as the opening allows.
         let half = Vec3::from(opening.at.max - opening.at.min) / 2.0;
         let middle = Vec3::from(opening.at.max + opening.at.min) / 2.0;
@@ -258,17 +270,21 @@ fn along(ears: Vec3, source: Vec3, through: &[Opening]) -> Heard {
             heard.towards = (next - ears).normalize_or_zero();
         }
         heard.distance += at.distance(next);
-        at = next;
         // A door that is a little open lets most of it through.
         let open = if opening.glass { 0.0 } else { opening.open.clamp(0.0, 1.0).sqrt() };
         heard.gain *= SHUT.0.lerp(1.0, open);
         heard.muffled = both(heard.muffled, SHUT.1 * (1.0 - open));
+        Self { at: next, heard }
     }
-    if heard.towards == Vec3::ZERO {
-        heard.towards = (source - ears).normalize_or_zero();
+
+    fn finish(self, ears: Vec3, source: Vec3) -> Heard {
+        let Self { at, mut heard } = self;
+        if heard.towards == Vec3::ZERO {
+            heard.towards = (source - ears).normalize_or_zero();
+        }
+        heard.distance += at.distance(source);
+        heard
     }
-    heard.distance += at.distance(source);
-    heard
 }
 
 fn distance(of: Aabb3d, at: Vec3) -> f32 {
@@ -287,7 +303,7 @@ fn corners(of: Aabb3d) -> Vec<Vec3> {
 }
 
 /// What is left of a shape when it is seen through another one.
-fn clip(mut shape: Vec<Vec3>, eyes: Vec3, through: &[Vec3]) -> Vec<Vec3> {
+fn clip(mut shape: Vec<Vec3>, eyes: Vec3, through: &[Vec3], scratch: &mut Vec<Vec3>) -> Vec<Vec3> {
     if through.is_empty() {
         return shape;
     }
@@ -300,18 +316,27 @@ fn clip(mut shape: Vec<Vec3>, eyes: Vec3, through: &[Vec3]) -> Vec<Vec3> {
         }
         // A little generous, as this must never hide what can be seen.
         let inside = |at: Vec3| side.dot(at - eyes) + 0.01;
-        let mut left = Vec::with_capacity(shape.len() + 1);
-        for (i, from) in shape.iter().enumerate() {
-            let to = shape[(i + 1) % shape.len()];
-            let (here, there) = (inside(*from), inside(to));
+        if shape.iter().all(|&point| inside(point) >= 0.0) {
+            continue;
+        }
+        scratch.clear();
+        let mut from = shape[0];
+        let mut here = inside(from);
+        for &to in shape[1..].iter().chain(&shape[..1]) {
+            let there = inside(to);
             if here >= 0.0 {
-                left.push(*from);
+                scratch.push(from);
             }
             if (here < 0.0) != (there < 0.0) {
-                left.push(from.lerp(to, here / (here - there)));
+                scratch.push(from.lerp(to, here / (here - there)));
             }
+            from = to;
+            here = there;
         }
-        shape = left;
+        std::mem::swap(&mut shape, scratch);
+        if shape.is_empty() {
+            break;
+        }
     }
     shape
 }
@@ -321,13 +346,15 @@ pub(crate) mod lamps {
     use super::*;
     use crate::scene::{Lamp, MainCamera};
 
+    type Buildings = bevy::ecs::entity::EntityHashMap<(bevy::math::Affine3A, Vec<bool>)>;
+
     /// Hides the lamps whose light nobody can see.
     pub(crate) fn light_up(
         buildings: Query<(&Areas, &GlobalTransform)>,
         cameras: Query<&GlobalTransform, With<MainCamera>>,
         mut lamps: Query<(Entity, &GlobalTransform, &mut Visibility), With<Lamp>>,
         parents: Query<&ChildOf>,
-        mut known: Local<bevy::platform::collections::HashMap<Entity, Vec<bool>>>,
+        mut known: Local<Buildings>,
     ) {
         known.clear();
         for (lamp, at, mut visible) in &mut lamps {
@@ -336,17 +363,16 @@ pub(crate) mod lamps {
             else {
                 continue;
             };
-            let inside = |at: &GlobalTransform| place.affine().inverse().transform_point3(at.translation());
-            let lit = known.entry(building).or_insert_with(|| {
+            let (inside, lit) = known.entry(building).or_insert_with(|| {
+                let inside = place.affine().inverse();
                 let mut seen = vec![false; areas.areas.len()];
                 for camera in &cameras {
-                    let more = areas.seen_from(inside(camera));
-                    seen.iter_mut().zip(more).for_each(|(seen, more)| *seen |= more);
+                    areas.mark_seen(inside.transform_point3(camera.translation()), &mut seen);
                 }
-                areas.lights_up(&seen)
+                (inside, areas.lights_up(&seen))
             });
             // One that hangs in no area shines everywhere.
-            let shines = areas.at(inside(at)).is_none_or(|area| lit[area]);
+            let shines = areas.at(inside.transform_point3(at.translation())).is_none_or(|area| lit[area]);
             visible.set_if_neq(if shines { Visibility::Inherited } else { Visibility::Hidden });
         }
     }
@@ -495,5 +521,49 @@ mod tests {
             }
             before = Some(heard);
         }
+    }
+
+    #[test]
+    fn a_blocked_branch_does_not_muffle_or_hide_an_open_route() {
+        let mut areas = row(0.0);
+        let ears = Vec3::new(1.0, 1.6, 0.0);
+        let source = Vec3::new(10.0, 1.6, 0.0);
+        let sound = areas.heard_from(ears, source);
+        let seen = areas.seen_from(ears);
+        let mut side = row(1.6).openings[1];
+        side.glass = true;
+        areas.openings.insert(1, side);
+        assert_eq!(areas.heard_from(ears, source), sound);
+        assert_eq!(areas.seen_from(ears), seen);
+        areas.openings.swap(1, 2);
+        assert_eq!(areas.heard_from(ears, source), sound);
+        assert_eq!(areas.seen_from(ears), seen);
+    }
+
+    #[cfg(feature = "graphics")]
+    #[test]
+    fn lamps_follow_moving_buildings_and_all_cameras() {
+        use crate::scene::{Lamp, MainCamera};
+
+        let mut app = App::new();
+        app.add_systems(Update, lamps::light_up);
+        let mut areas = row(0.0);
+        areas.openings.clear();
+        let at = |x| GlobalTransform::from_translation(Vec3::new(x, 1.0, 0.0));
+        let building = app.world_mut().spawn((areas, GlobalTransform::IDENTITY)).id();
+        app.world_mut().spawn((MainCamera, at(6.0)));
+        let lamps = [2.0, 6.0, 10.0]
+            .map(|x| app.world_mut().spawn((Lamp, at(x), Visibility::Inherited, ChildOf(building))).id());
+        let lights = |app: &App| lamps.map(|id| *app.world().get::<Visibility>(id).unwrap());
+        app.update();
+        assert_eq!(lights(&app), [Visibility::Hidden, Visibility::Inherited, Visibility::Hidden]);
+
+        app.world_mut().entity_mut(building).insert(GlobalTransform::from_translation(Vec3::X * 4.1));
+        app.update();
+        assert_eq!(lights(&app), [Visibility::Inherited, Visibility::Inherited, Visibility::Hidden]);
+
+        app.world_mut().spawn((MainCamera, at(10.0)));
+        app.update();
+        assert_eq!(lights(&app), [Visibility::Inherited; 3]);
     }
 }
