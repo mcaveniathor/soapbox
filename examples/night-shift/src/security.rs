@@ -88,12 +88,14 @@ impl Disturbance {
 
 #[derive(Component)]
 pub(super) struct Mind {
+    threat: Threat<usize>,
     awareness: Awareness,
     duty: Duty,
 }
 
 impl Mind {
     pub(super) fn knock_out(&mut self, watch: &mut Watch) {
+        self.threat = default();
         self.awareness = Awareness::new(96);
         watch.suspicion = 0.;
         watch.investigating = None;
@@ -173,7 +175,7 @@ pub(super) fn spawn(floor: &Floor, commands: &mut Commands) {
     let mut add = |sensor, at, facing, duty| {
         let mut observer = commands.spawn_playing((
             Watch { sensor, at, facing, suspicion: 0., investigating: None },
-            Mind { awareness: Awareness::new(96), duty },
+            Mind { threat: default(), awareness: Awareness::new(96), duty },
             Replicate::to_clients(NetworkTarget::All),
         ));
         if sensor == Sensor::Guard {
@@ -276,14 +278,19 @@ pub(super) fn scan(
             Sensor::Guard => Role::Scout,
             Sensor::Camera => Role::Tech,
         };
-        let seen = crew
+        let visible = crew
             .iter()
             .filter_map(|(r, kit)| (!kit.health.is_dead() && kit.protection(counter) == 0).then_some(r))
             .filter(|runner| {
                 room_at(runner.at) != BAY
                     && watch.sensor.cone().sees(watch.at, watch.facing, runner.at, |a, b| walls.clear(a, b))
             })
-            .min_by_key(|p| p.slot);
+            .collect::<Vec<_>>();
+        mind.threat.decay(1);
+        for r in &visible {
+            mind.threat.add(r.slot, 2);
+        }
+        let seen = mind.threat.select(visible, |r| r.slot);
         if mind.awareness.tick(seen.is_some()) {
             if !job.alarmed {
                 job.alarmed = true;
@@ -519,7 +526,7 @@ mod tests {
                     suspicion: 0.,
                     investigating: None,
                 },
-                Mind { awareness: Awareness::new(96), duty: Duty::Walk { patrol, next: room } },
+                Mind { threat: default(), awareness: Awareness::new(96), duty: Duty::Walk { patrol, next: room } },
                 Guard::new(room),
             ))
             .id();

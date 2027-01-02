@@ -209,7 +209,7 @@ fn status(
             "Relay online!  Waiting for the host"
         }
     } else if let Some((slot, _)) = mission.action() {
-        if slot == mine.slot { "Keep the spanner near the relay" } else { "Your crewmate is repairing the relay" }
+        if slot == mine.slot { "Keep the spanner near the relay" } else { "Move near the relay to help" }
     } else if held == Some(Kind::Can) {
         "Heavy load • Bring the fuel can to the relay"
     } else if next == Some(Step::Collect) {
@@ -232,7 +232,14 @@ fn status(
     if goal.0 != task {
         goal.0 = task.into();
     }
-    let values = if mission.action().is_some() {
+    let values = if mine.frost.0 > 0 || mine.air.0 < AIR {
+        format!(
+            "FROST {}%   AIR {}%   {}",
+            mine.frost.0 * 100 / 64,
+            mine.air.0 * 100 / AIR,
+            if mine.at.y < LEAK_EDGE { "Move up" } else { "Refilling" }
+        )
+    } else if mission.action().is_some() {
         format!("REPAIR   {}%", (action_progress(&**mission) * 100.) as u32)
     } else {
         format!("SCRAP   {scrap}/2       PATCH   {patch}/1       FUEL   {fuel}/1")

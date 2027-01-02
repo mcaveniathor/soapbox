@@ -13,6 +13,8 @@ pub const CELLS: usize = WIDTH * HEIGHT;
 pub const HALL: usize = 3 * WIDTH + 6;
 /// Simulation ticks between tax payments.
 pub const DAY: u32 = 5 * 64;
+/// Four seasons of seven days each.
+pub const CALENDAR: Calendar = Calendar { ticks_per_day: DAY, days_per_season: 7, seasons: 4 };
 /// The manual save slot.
 pub const SLOT: u32 = 0;
 
@@ -184,8 +186,15 @@ pub struct Town {
     pub pace: Pace,
     /// Whether the town has ever earned its charter.
     pub chartered: bool,
+    #[serde(default = "building_queue")]
+    construction: ProductionQueue<(usize, Lot)>,
     elapsed: u32,
     seed: u64,
+}
+
+const BUILD_LIMIT: usize = 16;
+fn building_queue() -> ProductionQueue<(usize, Lot)> {
+    ProductionQueue::new(BUILD_LIMIT)
 }
 
 /// Services and upkeep calculated from the current road network.
@@ -271,6 +280,7 @@ impl Town {
             day: 1,
             pace: Pace::Normal,
             chartered: false,
+            construction: building_queue(),
             elapsed: 0,
             seed,
         }
@@ -331,39 +341,78 @@ impl Town {
 
     /// First reason a plan cannot be carried out, in the order shown to the player.
     pub fn check(&self, index: usize, tool: Lot) -> Result<(), &'static str> {
+        if self.construction.jobs().any(|j| j.output.0 == index) {
+            return if tool == Grass { Ok(()) } else { Err("Under construction") };
+        }
+        if !matches!(tool, Grass | Road) && self.construction.jobs().len() >= BUILD_LIMIT {
+            return Err("Builders are busy");
+        }
         let plan = Plan { town: self, index, tool };
         first_failure(&[Permit::Site, Permit::Access, Permit::Funds], &plan).map_or(Ok(()), Err)
     }
 
+    /// Reserved sites, in build order.
+    pub fn projects(&self) -> impl ExactSizeIterator<Item = &WorkOrder<(usize, Lot)>> + Clone {
+        self.construction.jobs()
+    }
+
     fn build(&mut self, index: usize, tool: Lot) -> Result<(), &'static str> {
+        let queued = self.projects().position(|j| j.output.0 == index);
+        if tool == Grass
+            && let Some(index) = queued
+        {
+            let (_, kind) = self.construction.cancel(index).unwrap();
+            let (coins, wood) = kind.cost();
+            self.coins = self.coins.saturating_add(coins);
+            self.lumber.replenish(wood);
+            return Ok(());
+        }
         self.check(index, tool)?;
-        let old = self.lots[index];
         let (cost, wood) = tool.cost();
         self.coins -= cost;
         self.lumber.try_consume(wood);
+        if !matches!(tool, Grass | Road) {
+            self.construction.enqueue((index, tool), 64).expect("capacity checked");
+        } else {
+            self.finish(index, tool);
+        }
+        Ok(())
+    }
+
+    // Keep room for reservations so cancelling a job always returns its timber.
+    fn free_storage(&self) -> u32 {
+        self.lumber.capacity().saturating_sub(self.projects().map(|j| j.output.1.cost().1).sum())
+    }
+
+    fn finish(&mut self, index: usize, tool: Lot) {
+        let old = self.lots[index];
         if tool == Grass {
             self.coins = self.coins.saturating_add(old.cost().0 / 2);
         } else if old == Grove {
             // The yield belongs to this site, even across save and load.
             for (_, logs) in roll_loot(&Clearing, &mut Rng::new(self.seed ^ index as u64)) {
-                self.lumber.replenish(logs);
+                self.lumber.replenish(logs.min(self.free_storage().saturating_sub(self.lumber.amount)));
             }
         }
         self.lots[index] = tool;
         self.lumber.mills = self.network().economy.mills;
-        Ok(())
     }
 
     fn tick(&mut self) {
+        if let Some((index, tool)) = self.construction.advance(1, |_| true) {
+            self.finish(index, tool);
+        }
         regenerate(&mut self.lumber);
-        self.elapsed += 1;
-        if self.elapsed < DAY {
+        self.lumber.amount = self.lumber.amount.min(self.free_storage());
+        if !CALENDAR.tick(&mut self.day, &mut self.elapsed) {
             return;
         }
-        self.elapsed = 0;
-        self.day = self.day.saturating_add(1);
         let economy = self.network().economy;
         self.coins = self.coins.saturating_add_signed(economy.net);
+        // Autumn market fair, once a year.
+        if CALENDAR.scheduled(self.day, 15, 28) {
+            self.coins = self.coins.saturating_add(5 * economy.markets);
+        }
         let cap = economy.capacity();
         self.residents = if cap > self.residents {
             (self.residents + 2).min(cap)
@@ -418,7 +467,22 @@ impl SaveGame for Town {
         {
             return Err("Invalid coastline or town hall".into());
         }
-        if self.day == 0
+        let mut sites = std::collections::HashSet::new();
+        if self.construction.capacity() != BUILD_LIMIT
+            || self.projects().len() > BUILD_LIMIT
+            || self.projects().any(|j| {
+                let (i, t) = j.output;
+                !sites.insert(i)
+                    || !matches!(self.lots.get(i), Some(Grass | Grove))
+                    || !matches!(t, Home | Mill | Market | Farm | Park)
+                    || j.duration != 64
+                    || !(1..=64).contains(&j.remaining)
+            })
+        {
+            return Err("Invalid building queue".into());
+        }
+        if self.lumber.amount > self.free_storage()
+            || self.day == 0
             || self.elapsed >= DAY
             || self.residents > CELLS as u32 * 6
             || self.lumber.amount > self.lumber.capacity()

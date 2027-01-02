@@ -34,7 +34,8 @@ Solid red bars mark locked doors. Furniture is decorative.
 3. Pick up a bag. Each player can carry one. Drop it for a friend if needed.
 4. Use the marked loading area beside the van to secure the bag. Return for
    the second bag or split the work with a crewmate.
-5. The second delivery ends the job. The host presses Use to return to the
+5. Load both bags and gather everyone in the bay for one second.
+   The host presses Use after extraction to return to the
    lobby. In solo play, Use returns to the menu.
 
 ## Choosing your crew
@@ -108,7 +109,8 @@ cameras, teammates or anyone through the getaway shutters.
   same runner to fire. **INCOMING** shows the shortest countdown for the
   whole crew. Break sight to interrupt the shot.
 - Four hits down a runner and leave their bag where they fell. Get close
-  and press Use to revive a teammate with two health points. A revive
+  and press Use. Stay in reach with a clear line of sight for half a second
+  to revive a teammate with two health points. A revive
   takes priority over every other Use action, including the keycard, vault
   doors, bag pickup and loading the van. If nobody is left standing, the
   crew loses even the bags already loaded. The host can press Use to leave

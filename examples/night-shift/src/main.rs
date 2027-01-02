@@ -197,6 +197,13 @@ fn guide(
         }
         Stage::Open if job.complete() => ("Job complete", BAY, center(BAY)),
         Stage::Open if carrying => ("Carry the bag to the van", BAY, center(BAY)),
+        Stage::Open if job.stowed == [true; 2] => {
+            if let Some((_, r, _)) = crew.iter().find(|(_, r, k)| k.health.is_dead() && room_at(r.at) != BAY) {
+                ("Revive your crew", room_at(r.at), r.at)
+            } else {
+                ("Meet your crew at the van", BAY, center(BAY))
+            }
+        }
         Stage::Open => {
             let loose = bags
                 .iter()
@@ -223,8 +230,12 @@ fn guide(
             Session::Local => format!("[{use_key}]   Return to menu"),
             _ => "Waiting for the host".into(),
         }
+    } else if job.extraction.elapsed > 0 {
+        format!("Stay in the bay   {}%", job.extraction.elapsed * 100 / 64)
     } else if kit.health.is_dead() {
         "A teammate can revive you nearby".into()
+    } else if let Some(work) = kit.revive {
+        format!("Reviving P{}   {:.0}%   Stay close", work.target() + 1, 100. * work.progress())
     } else if let Some(id) = rescue(mine.at, &floor.walls(job.stage), crew.iter()) {
         format!("[{use_key}]   Revive P{}", crew.get(id).unwrap().1.slot + 1)
     } else if let Some(choice) = job.action(floor, mine, bags.iter()) {

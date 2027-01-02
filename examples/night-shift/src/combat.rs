@@ -18,6 +18,8 @@ pub const RECOVERY: u32 = 8 * 64;
 pub struct Gear {
     /// Zero means the runner needs a teammate's help.
     pub health: HitPoints,
+    /// Teammate being revived while the rescuer remains in reach.
+    pub revive: Option<Channel<usize>>,
     /// Six rounds with a timed reload.
     pub gun: Magazine,
     /// Fresh magazines left outside the bay.
@@ -28,7 +30,7 @@ pub struct Gear {
 
 impl Default for Gear {
     fn default() -> Self {
-        Self { health: HitPoints::new(4), gun: Magazine::new(6), spares: SPARES, effects: Vec::new() }
+        Self { revive: None, health: HitPoints::new(4), gun: Magazine::new(6), spares: SPARES, effects: Vec::new() }
     }
 }
 
@@ -69,16 +71,14 @@ pub fn target<'a>(
     if room_at(at) == BAY {
         return None;
     }
-    guards
-        .filter(|(_, w, g)| {
-            !g.health.is_dead() && at.distance(w.at) <= Sensor::Guard.cone().range && walls.clear(at, w.at)
-        })
-        .min_by(|(_, a, ga), (_, b, gb)| {
-            at.distance_squared(a.at)
-                .total_cmp(&at.distance_squared(b.at))
-                .then_with(|| ga.start.to_array().cmp(&gb.start.to_array()))
-        })
-        .map(|(id, _, _)| id)
+    nearest_visible(
+        at,
+        Sensor::Guard.cone().range,
+        guards.filter(|(_, _, g)| !g.health.is_dead()),
+        |(_, w, g)| (w.at, g.start.to_array()),
+        |a, b| walls.clear(a, b),
+    )
+    .map(|v| v.0)
 }
 
 /// Closest downed teammate within reach and clear of walls.
@@ -87,11 +87,14 @@ pub fn rescue<'a>(
     walls: &Walls,
     crew: impl Iterator<Item = (Entity, &'a Runner, &'a Gear)>,
 ) -> Option<Entity> {
-    crew.filter(|(_, r, g)| g.health.is_dead() && at.distance(r.at) <= REACH && walls.clear(at, r.at))
-        .min_by(|(_, a, _), (_, b, _)| {
-            at.distance_squared(a.at).total_cmp(&at.distance_squared(b.at)).then_with(|| a.slot.cmp(&b.slot))
-        })
-        .map(|(id, _, _)| id)
+    nearest_visible(
+        at,
+        REACH,
+        crew.filter(|(_, _, g)| g.health.is_dead()),
+        |(_, r, _)| (r.at, r.slot),
+        |a, b| walls.clear(a, b),
+    )
+    .map(|v| v.0)
 }
 
 pub(super) fn weapons(

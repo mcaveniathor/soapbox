@@ -28,15 +28,25 @@ enum Location {
 #[derive(Resource, Serialize, Deserialize)]
 pub(super) struct Checkpoint {
     host: Vec2,
+    #[serde(default)]
+    frost: Exposure,
+    #[serde(default = "full_air")]
+    air: Need,
     wrecks: [bool; 2],
     traded: bool,
     can: Option<Location>,
     spanner: Location,
 }
 
+fn full_air() -> Need {
+    Need(AIR)
+}
 impl SaveGame for Checkpoint {
     const VERSION: u32 = 1;
     fn validate(&self) -> Result<(), String> {
+        if self.frost.0 > 64 || self.air.0 > AIR {
+            return Err("Invalid suit readings".into());
+        }
         for location in [Some(Location::Deck(self.host)), self.can, Some(self.spanner)] {
             if let Some(Location::Deck(at)) = location
                 && !at.abs().cmple(EDGE).all()
@@ -94,6 +104,8 @@ fn capture(world: &mut World) -> Result<Option<Checkpoint>, SaveError> {
     }
     let checkpoint = Checkpoint {
         host: position(host).ok_or_else(invalid)?,
+        frost: pilots.iter(world).find(|p| p.slot == host).ok_or_else(invalid)?.frost,
+        air: pilots.iter(world).find(|p| p.slot == host).ok_or_else(invalid)?.air,
         wrecks,
         traded,
         can,
@@ -131,6 +143,8 @@ fn resume_from(world: &mut World, slot: u32) -> Result<(), SaveError> {
 
 #[derive(Resource)]
 pub(super) struct HostStart {
+    frost: Exposure,
+    air: Need,
     pub at: Vec2,
     gear: Option<Kind>,
 }
@@ -146,23 +160,29 @@ fn spawn_gear(commands: &mut Commands, kind: Kind, at: Vec2, item: Item) {
 
 pub(super) fn enter(enters: On<PlayerEnters>, mut commands: Commands, start: Option<Res<HostStart>>) {
     let slot = enters.player.slot;
+    let mut frost = Exposure(0);
+    let mut air = full_air();
     let mut at = Vec2::new((slot / 2) as f32 * 20., if slot.is_multiple_of(2) { -8. } else { 10. });
     if enters.player.host
         && let Some(start) = start
     {
         at = start.at;
+        frost = start.frost;
+        air = start.air;
         // Spawn held gear with its carrier so cleanup never finds it orphaned.
         if let Some(kind) = start.gear {
             spawn_gear(&mut commands, kind, at, Item { held: Some(Held { by: slot, place: HANDS }), ..default() });
         }
         commands.remove_resource::<HostStart>();
     }
-    commands.spawn_for_player(&enters.player, (Pilot { slot, at }, Carrier { number: slot, places: 1 }));
+    commands.spawn_for_player(&enters.player, (Pilot { slot, at, frost, air }, Carrier { number: slot, places: 1 }));
 }
 
 pub(super) fn setup(mut commands: Commands, saved: Option<Res<Checkpoint>>) {
     let fresh = Checkpoint {
         host: Vec2::new(0., -8.),
+        frost: default(),
+        air: full_air(),
         wrecks: [true; 2],
         traded: false,
         can: Some(Location::Deck(Vec2::new(-112., -8.))),
@@ -196,7 +216,7 @@ pub(super) fn setup(mut commands: Commands, saved: Option<Res<Checkpoint>>) {
     }
     commands.spawn_playing((Mission { cargo, shop, repair: None, phase: RoundPhase::Playing }, public()));
     if saved.is_some() {
-        commands.insert_resource(HostStart { at: state.host, gear });
+        commands.insert_resource(HostStart { at: state.host, gear, frost: state.frost, air: state.air });
         commands.remove_resource::<Checkpoint>();
     }
 }

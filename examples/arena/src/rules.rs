@@ -349,16 +349,106 @@ pub struct Struck {
     pub absorbed: bool,
 }
 
+/// Choose on the host before the round starts.
+#[derive(Resource, Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
+pub enum Mode {
+    #[default]
+    Skirmish,
+    Domination,
+    Survival,
+}
+/// Square half-width of the central control point.
+pub const POINT: f32 = 80.;
+/// Half-width of a telegraphed strike.
+pub const BLAST: f32 = 72.;
+
+fn objectives(
+    mut rounds: Query<&mut Round>,
+    mut fighters: Query<(Entity, &Fighter, &Position, &mut Points, &mut Health)>,
+    mut commands: Commands,
+) {
+    let Ok(mut round) = rounds.single_mut() else { return };
+    if round.phase != RoundPhase::Playing || fighters.is_empty() {
+        return;
+    }
+    match round.mode {
+        Mode::Skirmish => {}
+        Mode::Domination => {
+            let inside = |p: Vec2| p.abs().max_element() <= POINT;
+            let sides = fighters.iter().filter(|(_, _, p, _, _)| inside(p.0)).map(|(_, f, _, _, _)| (f.slot, 1));
+            round.point.advance(sides, 96, 1);
+            let owner = round.point.owner;
+            if let Some((_, _, _, mut points, _)) = fighters
+                .iter_mut()
+                .find(|(_, f, p, _, _)| Some(f.slot) == owner && inside(p.0) && !round.point.contested)
+            {
+                round.hold += 1;
+                if round.hold == 64 {
+                    points.0 += 1;
+                    round.hold = 0;
+                }
+            } else {
+                round.hold = 0;
+            }
+        }
+        Mode::Survival => {
+            let alive = round.strikes.len();
+            if let Some(budget) = round.waves.advance(&[1, 2, 3, 4, 5, 6], alive, 64) {
+                round.warning = 64;
+                for (_, _, p, _, _) in &fighters {
+                    for n in 0..budget {
+                        let offset = if n == 0 { Vec2::ZERO } else { Vec2::from_angle(n as f32 * 2.4) * 145. };
+                        round.strikes.push(p.0 + offset);
+                    }
+                }
+            } else if round.warning > 0 {
+                round.warning -= 1;
+                if round.warning == 0 {
+                    let mut lost = false;
+                    for (id, _, p, _, mut health) in &mut fighters {
+                        if round.strikes.iter().any(|at| (*at - p.0).abs().max_element() <= BLAST) {
+                            let down = damage(&mut *health, 1).killed;
+                            commands.play_cue(id, Struck { at: p.0, down, absorbed: false });
+                            lost |= down;
+                        }
+                    }
+                    round.strikes.clear();
+                    if lost {
+                        round.winner = Some("Barrage".into());
+                    }
+                }
+            } else if round.waves.finished {
+                round.winner = Some("Squad".into());
+            }
+        }
+    }
+}
+
 /// How the round stands. There is one on every copy.
 #[derive(Component, Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct Round {
+    pub mode: Mode,
+    pub point: CapturePoint<usize>,
+    hold: u32,
+    pub strikes: Vec<Vec2>,
+    pub warning: u32,
+    pub waves: Encounter,
     pub winner: Option<String>,
     pub phase: RoundPhase,
 }
 
 impl Default for Round {
     fn default() -> Self {
-        Self { winner: None, phase: RoundPhase::Playing }
+        Self {
+            winner: None,
+            phase: RoundPhase::Playing,
+            mode: default(),
+            point: default(),
+            hold: 0,
+            strikes: vec![],
+            warning: 0,
+            waves: default(),
+        }
     }
 }
 
@@ -418,6 +508,13 @@ pub struct RoundOver {
 }
 
 pub fn plugin(app: &mut App) {
+    if !app.world().contains_resource::<Mode>() {
+        app.insert_resource(match std::env::var("ARENA_MODE").as_deref() {
+            Ok("domination") => Mode::Domination,
+            Ok("survival") => Mode::Survival,
+            _ => Mode::Skirmish,
+        });
+    }
     replicate!(app; Fighter, Health, Shield, Points, Round, Pickup, Gun => predict(), Boosts => predict());
     cues!(app; Shot, Struck, Supplies);
     app.add_player_input::<Steer>()
@@ -445,6 +542,7 @@ pub fn plugin(app: &mut App) {
                     .chain()
                     .run_if(in_charge),
                 shoot,
+                objectives.run_if(in_charge),
                 finish_round.run_if(in_charge),
             )
                 .chain(),
@@ -475,8 +573,9 @@ fn build_walls(mut commands: Commands) {
 #[derive(Component)]
 pub struct Wall(pub Vec2);
 
-fn start_round(mut commands: Commands) {
-    commands.spawn_playing((Round::default(), Replicate::to_clients(NetworkTarget::All)));
+fn start_round(mut commands: Commands, mode: Res<Mode>, ranked: Option<Res<RankedMatch>>) {
+    let mode = if ranked.is_some() { Mode::Skirmish } else { *mode };
+    commands.spawn_playing((Round { mode, ..default() }, Replicate::to_clients(NetworkTarget::All)));
     commands.spawn_playing(Clinic::default());
     for (at, kind) in [
         (Vec2::new(-480., 0.), PickupKind::Rack),
@@ -732,7 +831,7 @@ fn hurt(
     mut commands: Commands,
 ) {
     // Some are still in the air when the round is over.
-    if rounds.iter().any(|r| r.phase != RoundPhase::Playing) {
+    if rounds.iter().any(|r| r.phase != RoundPhase::Playing || r.mode == Mode::Survival) {
         return;
     }
     let Ok((victim, mut health, _, mut weapon)) = everyone.get_mut(hit.target) else { return };
@@ -759,7 +858,9 @@ fn hurt(
     }
     let (who, slot) = (victim.name.clone(), victim.slot);
     let Ok((fighter, _, mut points, gun)) = everyone.get_mut(hit.shooter) else { return };
-    points.0 += 1;
+    if rounds.iter().all(|r| r.mode == Mode::Skirmish) {
+        points.0 += 1;
+    }
     let threats: Vec<_> = positions.iter().filter(|(f, _)| f.slot != slot).map(|(_, at)| at.0).collect();
     commands.entity(hit.target).insert(Position(starting_place(slot, gun.shots, &threats)));
     commands.send_to(To::All, Down { who, by: fighter.name.clone() });
@@ -859,8 +960,14 @@ fn finish_round(
 ) {
     let Ok(mut round) = rounds.single_mut() else { return };
     if round.phase == RoundPhase::Playing {
-        let Some(winner) = winning_player(&FirstToScore(POINTS_TO_WIN), fighters.iter()) else { return };
-        round.winner = Some(winner.name.clone());
+        if round.mode == Mode::Survival {
+            if round.winner.is_none() {
+                return;
+            }
+        } else {
+            let Some(winner) = winning_player(&FirstToScore(POINTS_TO_WIN), fighters.iter()) else { return };
+            round.winner = Some(winner.name.clone());
+        }
         let standings = standings(fighters.iter());
         commands.end_ranked(ranked_result(&standings, ranked.as_deref(), &players));
         over.write(RoundOver { standings });
@@ -869,7 +976,7 @@ fn finish_round(
     let Some(next) = advance_round(&mut round.phase, &rules) else {
         return;
     };
-    *round = Round::default();
+    *round = Round { mode: round.mode, ..default() };
     gear.reset();
     for (_, mut points) in &mut fighters {
         points.0 = 0;

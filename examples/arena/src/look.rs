@@ -32,6 +32,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(
             Update,
             (
+                draw_objectives,
                 draw_walls,
                 draw_fighters,
                 draw_pickups,
@@ -428,6 +429,46 @@ fn read_news(mut downs: MessageReader<FromServer<Down>>, mut feed: ResMut<Feed>,
     feed.0.retain(|(_, left)| *left > 0.0);
 }
 
+#[derive(Component)]
+struct AreaMarker;
+fn draw_objectives(
+    rounds: Query<&Round>,
+    markers: Query<Entity, With<AreaMarker>>,
+    mut commands: Commands,
+    mut shown: Local<Vec<(Vec2, f32, Color)>>,
+) {
+    use crate::rules::{BLAST, Mode, POINT};
+    let mut zones = Vec::new();
+    if let Ok(round) = rounds.single() {
+        if round.mode == Mode::Domination {
+            let tint = if round.point.contested {
+                Color::srgb(1., 0.4, 0.2)
+            } else {
+                round.point.owner.map(color).unwrap_or(ICE)
+            };
+            zones.push((Vec2::ZERO, POINT, tint.with_alpha(0.35)));
+        }
+        for &at in &round.strikes {
+            zones.push((at, BLAST, Color::srgba(1., 0.17, 0.1, 0.55)));
+        }
+    }
+    if zones == *shown && markers.iter().count() == zones.len() {
+        return;
+    }
+    for id in &markers {
+        commands.entity(id).despawn();
+    }
+    for &(at, half, tint) in &zones {
+        commands.spawn((
+            AreaMarker,
+            DespawnOnExit(Screen::Playing),
+            Sprite::from_color(tint, Vec2::splat(half * 2.)),
+            Transform::from_translation(at.extend(-6.)),
+        ));
+    }
+    *shown = zones;
+}
+
 fn write_score(
     fighters: Query<(&Fighter, &Points)>,
     rounds: Query<&Round>,
@@ -437,6 +478,33 @@ fn write_score(
 ) {
     let mut text: String =
         scoreboard(fighters).into_iter().take(8).map(|(f, p)| format!("{p}  {}\n", f.name)).collect();
+    if let Ok(round) = rounds.single() {
+        use crate::rules::Mode;
+        match round.mode {
+            Mode::Domination => {
+                text = format!(
+                    "Hold center • {}\n{text}",
+                    if round.point.contested {
+                        "Contested".into()
+                    } else if let Some(side) = round.point.challenger {
+                        format!("P{}  {}%", side + 1, round.point.progress * 100 / 96)
+                    } else {
+                        round.point.owner.map_or("Neutral".into(), |s| format!("P{} controls", s + 1))
+                    }
+                )
+            }
+            Mode::Survival => {
+                let wave = round.waves.issued;
+                let next = if round.warning > 0 {
+                    format!("Impact in {:.1}s", round.warning as f32 / 64.)
+                } else {
+                    "Regroup".into()
+                };
+                text = format!("Dodge red zones • Wave {wave}/6\n{next}");
+            }
+            _ => {}
+        }
+    }
     if let Some(winner) = rounds.iter().find_map(|r| r.winner.as_ref()) {
         text = format!("{winner} wins!\n\n{text}");
     }

@@ -438,3 +438,22 @@ fn ranked_play_starts_without_warmup_damage_or_shots() {
     assert_eq!(play.one::<Health>().0, hp);
     assert_eq!(place(&mut play), start);
 }
+
+#[test]
+fn holding_the_point_scores_and_standing_in_every_barrage_loses() {
+    for mode in [rules::Mode::Domination, rules::Mode::Survival] {
+        let mut p = Playtest::new(arena::game(), move |app| {
+            app.insert_resource(mode).add_plugins(rules::plugin);
+        });
+        p.start();
+        let w = p.world_mut();
+        w.query_filtered::<&mut Position, With<Fighter>>().single_mut(w).unwrap().0 = Vec2::ZERO;
+        if mode == rules::Mode::Domination {
+            p.ticks(160);
+            assert_eq!(p.one::<Points>().0, 1);
+        } else {
+            p.ticks(600);
+            assert_eq!(p.one::<rules::Round>().winner.as_deref(), Some("Barrage"));
+        }
+    }
+}

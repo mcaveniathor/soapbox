@@ -59,6 +59,11 @@ impl HitPoints {
         self.max
     }
 
+    /// Restore a downed actor once. Returns false for living actors or no recovery.
+    pub fn revive(&mut self, points: u32) -> bool {
+        self.current == 0 && self.heal(points) > 0
+    }
+
     /// Restore up to the maximum, even from zero. Return the points restored.
     pub fn heal(&mut self, points: u32) -> u32 {
         let added = points.min(self.max.saturating_sub(self.current));

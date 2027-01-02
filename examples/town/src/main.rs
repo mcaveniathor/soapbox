@@ -65,7 +65,7 @@ struct Plan {
 }
 
 #[derive(Component)]
-struct Board(Vec<Lot>);
+struct Board(Vec<Lot>, Vec<usize>);
 
 #[derive(Component)]
 struct Preview;
@@ -130,7 +130,11 @@ fn layout(mut commands: Commands, ui: Res<Ui>, mut images: ResMut<Assets<Image>>
     }
     let mid = MAP + SIZE / 2.;
     commands.spawn_playing(rect(mid.x, mid.y, SIZE.x + 8., SIZE.y + 8., 0., ROW));
-    commands.spawn_playing((Board(vec![]), Sprite { custom_size: Some(SIZE), ..default() }, at(mid.x, mid.y, 1.)));
+    commands.spawn_playing((
+        Board(vec![], vec![]),
+        Sprite { custom_size: Some(SIZE), ..default() },
+        at(mid.x, mid.y, 1.),
+    ));
     commands.spawn_playing((Preview, rect(0., 0., TILE - 3., TILE - 3., 2., MINT)));
 
     commands.spawn_playing(rect(1120., 311., 280., 438., 0., PANEL));
@@ -234,7 +238,9 @@ fn paint(
     mut captions: Query<(&Choice, &Caption, &mut TextColor)>,
     mut labels: Query<(&Readout, &mut Text2d, &mut TextColor), Without<Choice>>,
 ) {
-    if board.0.0 != town.lots() {
+    let sites = town.projects().map(|j| j.output.0);
+    if board.0.0 != town.lots() || !board.0.1.iter().copied().eq(sites.clone()) {
+        board.0.1 = sites.collect();
         board.1.image = images.add(art::map(&town));
         board.0.0 = town.lots().to_vec();
     }
@@ -264,6 +270,9 @@ fn paint(
         let name = if lot == Lot::Grass { "Meadow" } else { lot.name() };
         tint = if reason.is_some() { RED } else { MINT };
         status = match reason {
+            _ if town.projects().any(|j| j.output.0 == i) && plan.tool == Lot::Grass => {
+                "Cancel construction and refund materials".into()
+            }
             _ if placed && town.network().active[i] => {
                 tint = MINT;
                 format!("{name}  ·  Connected")
@@ -281,7 +290,10 @@ fn paint(
     }
     for (field, mut text, mut color) in &mut labels {
         let value = match field {
-            Readout::Date => format!("DAY {:02}", town.day),
+            Readout::Date => {
+                let (year, season, day) = town::CALENDAR.date(town.day);
+                format!("Y{year}  {} {day}", ["SPR", "SUM", "AUT", "WIN"][(season - 1) as usize])
+            }
             Readout::Coins => format!("{}  {:+}/day", town.coins, e.net),
             Readout::Wood => format!("{} / {}", town.lumber.charges(), town.lumber.capacity()),
             Readout::Residents => format!("{} / {}", town.residents, e.beds),
@@ -291,7 +303,18 @@ fn paint(
                 "{} / 32 residents\n{} / 3 markets      {} / 2 parks\nDaily profit   {:+}",
                 town.residents, e.markets, e.parks, e.net
             ),
-            Readout::Help => plan.tool.help().into(),
+            Readout::Help => {
+                if let Some(j) = town.projects().next() {
+                    format!(
+                        "{}  {}%   •   {} queued   •   Remove to cancel",
+                        j.output.1.name(),
+                        100 - j.remaining * 100 / 64,
+                        town.projects().len() - 1
+                    )
+                } else {
+                    plan.tool.help().into()
+                }
+            }
             Readout::Status => {
                 color.0 = ink(tint);
                 status.clone()

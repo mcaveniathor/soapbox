@@ -69,11 +69,15 @@ pub(super) fn recover(
             regenerate(&mut *shield);
         }
     }
+    // A stationary squad should not be able to survive every wave here.
+    if round.mode == Mode::Survival {
+        return;
+    }
     // A full second inside buys one point. Leaving interrupts treatment.
     let events = clinic.0.update(&TreatmentArea, fighters.iter().map(|(id, at)| (id, at.0)));
     for event in events {
         if let ZoneEvent::Stayed(id) = event
-            && clinic.0.ticks_inside(id).is_multiple_of(64)
+            && periodic(clinic.0.ticks_inside(id), 64)
             && let Ok(mut hp) = health.get_mut(id)
             && hp.0 < HEALTH
         {

@@ -24,6 +24,6 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Clients and servers need the same inputs and replicated weapon state.
 pub fn game() -> soapbox::Game {
     soapbox::Game::new(ID, "Arena", VERSION)
-        .online_version(concat!(env!("CARGO_PKG_VERSION"), "-supplies"))
+        .online_version(concat!(env!("CARGO_PKG_VERSION"), "-objectives"))
         .max_players(16)
 }

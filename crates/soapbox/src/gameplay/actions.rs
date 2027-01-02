@@ -38,14 +38,7 @@ pub fn cancel_action<T: TimedAction>(state: &mut T) -> Option<T::Action> {
 /// Advance one fixed tick. Return the completed action exactly once and
 /// clear it before the caller applies the result. Check interruptions first.
 pub fn tick_action<T: TimedAction>(state: &mut T) -> Option<T::Action> {
-    let (action, left) = state.action()?;
-    if left <= 1 {
-        state.set_action(None);
-        Some(action)
-    } else {
-        state.set_action(Some((action, left - 1)));
-        None
-    }
+    super::contribute(state, [1])
 }
 
 /// Fraction of the current action elapsed. Idle actors return zero.
@@ -76,6 +69,17 @@ mod tests {
         fn set_action(&mut self, action: Option<(u32, u32)>) {
             self.0 = action;
         }
+    }
+
+    #[test]
+    fn several_contributors_can_finish_one_action_only_once() {
+        use crate::gameplay::contribute;
+        let mut work = Work(Some((5, 5)));
+        assert_eq!(contribute(&mut work, []), None);
+        assert_eq!(contribute(&mut work, [1, 2]), None);
+        assert_eq!(work.action(), Some((5, 2)));
+        assert_eq!(contribute(&mut work, [u32::MAX, 1]), Some(5));
+        assert_eq!(contribute(&mut work, [1]), None);
     }
 
     #[test]

@@ -122,10 +122,48 @@ pub fn lowest_health_ally<'a, T: Targetable, M: TeamMember + 'a, H: HasHealth + 
         .map(|(target, _, _)| target)
 }
 
+/// Select the closest eligible candidate in range with a clear line of sight.
+/// Supply a stable unique key for ties. Filter out ineligible actors first.
+pub fn nearest_visible<P: NormedVectorSpace<Scalar = f32>, T, K: Ord>(
+    origin: P,
+    radius: f32,
+    candidates: impl IntoIterator<Item = T>,
+    describe: impl Fn(&T) -> (P, K),
+    clear: impl Fn(P, P) -> bool,
+) -> Option<T> {
+    if !radius.is_finite() || radius < 0. {
+        return None;
+    }
+    candidates
+        .into_iter()
+        .filter_map(|t| {
+            let (at, key) = describe(&t);
+            let d = origin.distance(at);
+            (d <= radius && clear(origin, at)).then_some((t, d, key))
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.2.cmp(&b.2)))
+        .map(|v| v.0)
+}
 #[cfg(test)]
 mod tests {
     use super::*;
     use bevy::math::{Vec2, Vec3};
+
+    #[test]
+    fn visibility_checks_skip_distant_candidates_and_break_ties_by_key() {
+        let targets = [(Vec2::X, 9), (Vec2::Y, 2), (Vec2::ZERO, 1), (Vec2::X * 2., 0)];
+        let chosen = nearest_visible(
+            Vec2::ZERO,
+            1.,
+            targets,
+            |t| *t,
+            |_, p| {
+                assert!(p.length() <= 1.);
+                p != Vec2::ZERO
+            },
+        );
+        assert_eq!(chosen, Some((Vec2::Y, 2)));
+    }
 
     struct Stick(Vec3);
 

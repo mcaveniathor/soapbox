@@ -17,13 +17,19 @@
 //! ```
 
 mod catalog;
+mod chest;
+mod orders;
 mod properties;
-pub use catalog::ItemSpec;
-pub use properties::{Durable, InventoryFilter, SortableItem, Valuable, Weighable};
+mod vendor;
 
 use InventoryError::*;
 use bevy::prelude::Component;
+pub use catalog::ItemSpec;
+pub use chest::LootContainer;
+pub use orders::OrderIssue;
+pub use properties::{Durable, InventoryFilter, SortableItem, Valuable, Weighable};
 use serde::{Deserialize, Serialize};
+pub use vendor::Offer;
 
 /// Equal values must be interchangeable and have the same stable limit.
 /// Include condition, quality or an object's unique ID in equality when it matters.

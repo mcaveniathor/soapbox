@@ -16,7 +16,7 @@ use soapbox::prelude::*;
 /// A solo job or a crew of up to four.
 pub fn game() -> Game {
     Game::new("night_shift", "Night Shift", env!("CARGO_PKG_VERSION"))
-        .online_version(concat!(env!("CARGO_PKG_VERSION"), "-night-shift-4"))
+        .online_version(concat!(env!("CARGO_PKG_VERSION"), "-night-shift-5"))
         .max_players(4)
 }
 
@@ -105,15 +105,51 @@ pub enum Stage {
     Open,
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+enum Approach {
+    Quiet,
+    Loud,
+}
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+struct Contract(Quest<Approach>);
+impl Default for Contract {
+    fn default() -> Self {
+        Self(Quest::Active(Approach::Quiet))
+    }
+}
+
+// Resolve after detection and hits so a wipe forfeits even the quiet bonus.
+fn settle(mut job: Single<&mut Job>) {
+    let (failed, complete, alarm) = (job.failed, job.complete(), job.alarmed);
+    let mut contract = job.contract;
+    let bonus = contract.0.advance(|step| match step {
+        _ if failed => Decision::Fail,
+        Approach::Quiet if complete && !alarm => Decision::Award(5000),
+        _ if complete => Decision::Award(0),
+        Approach::Quiet if alarm => Decision::Next(Approach::Loud),
+        _ => Decision::Wait,
+    });
+    if contract != job.contract {
+        job.contract = contract;
+    }
+    if let Some(n) = bonus {
+        job.bonus = n
+    }
+}
+
 /// Mutable progress for this job.
 #[derive(Component, Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
 pub struct Job {
+    contract: Contract,
+    bonus: u32,
     /// Crew access to the vault.
     pub stage: Stage,
     /// The crew has lost its quiet-job bonus.
     pub alarmed: bool,
     /// All crew members are down and the job is over.
     pub failed: bool,
+    /// Time spent together in the van after loading both bags.
+    pub extraction: Extraction,
     /// Which bags are safely in the van.
     pub stowed: [bool; 2],
 }
@@ -124,8 +160,7 @@ impl Job {
         if self.failed {
             return 0;
         }
-        self.stowed.iter().filter(|&&bag| bag).count() as u32 * 10_000
-            + if self.complete() && !self.alarmed { 5_000 } else { 0 }
+        self.stowed.iter().filter(|&&bag| bag).count() as u32 * 10_000 + self.bonus
     }
 
     /// A successful delivery or a crew wipe ends play.
@@ -133,9 +168,9 @@ impl Job {
         self.failed || self.complete()
     }
 
-    /// Both deliveries are in.
+    /// The crew has escaped with both bags.
     pub fn complete(&self) -> bool {
-        self.stowed == [true; 2]
+        self.extraction.escaped
     }
 
     /// Use the same reach and priority checks for prompts and authoritative actions.
@@ -261,7 +296,7 @@ pub fn rules(app: &mut App) {
             FixedUpdate,
             (
                 walk,
-                (crew::support, security::footsteps, combat::weapons, interact, security::scan, combat::hits)
+                (crew::support, security::footsteps, combat::weapons, interact, security::scan, combat::hits, settle)
                     .chain()
                     .run_if(in_charge),
             )
@@ -371,8 +406,11 @@ fn interact(
         }
         let crew = runners.iter().filter_map(|(id, r)| Some((id, r, gear.get(id).ok()?)));
         if let Some(id) = rescue(runner.at, &floor.walls(job.stage), crew) {
-            gear.get_mut(id).unwrap().health.heal(2);
-            commands.play_cue(id, Signal::Revived(runners.get(id).unwrap().1.at));
+            let slot = runners.get(id).unwrap().1.slot;
+            let mut kit = gear.get_mut(actor).unwrap();
+            if kit.revive.is_none_or(|c| *c.target() != slot) {
+                kit.revive = Some(Channel::new(slot, 32));
+            }
             continue;
         }
         let choice = job.action(floor, runner, bags.p0().iter());
@@ -393,6 +431,32 @@ fn interact(
             }
             None => {}
         }
+    }
+    for (actor, runner) in &runners {
+        let Ok(kit) = gear.get(actor) else { continue };
+        let Some(channel) = kit.revive else { continue };
+        let mut active = Some(channel);
+        let target = channel.target();
+        let other = runners.iter().find(|(_, r)| r.slot == *target);
+        let valid = !job.finished()
+            && !kit.health.is_dead()
+            && other.is_some_and(|(id, r)| {
+                gear.get(id).is_ok_and(|k| k.health.is_dead())
+                    && r.at.distance(runner.at) <= REACH
+                    && floor.walls(job.stage).clear(runner.at, r.at)
+            });
+        let done = Channel::advance(&mut active, |_| valid);
+        gear.get_mut(actor).unwrap().revive = active;
+        if done.is_some()
+            && let Some((id, r)) = other
+            && gear.get_mut(id).unwrap().health.revive(2)
+        {
+            commands.play_cue(id, Signal::Revived(r.at));
+        }
+    }
+    if !job.finished() && job.stowed == [true; 2] {
+        let present = runners.iter().filter(|(_, r)| room_at(r.at) == BAY).count();
+        job.extraction.advance(present, runners.iter().count(), true, false, 64);
     }
     // Consume the whole batch and queue at most one transition.
     if confirmed {
