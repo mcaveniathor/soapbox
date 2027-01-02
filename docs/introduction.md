@@ -4,6 +4,8 @@ Soapbox takes a Bevy game from its first menu to a match on a dedicated
 server. You still write Bevy systems. The useful question, especially once
 there's a second player, is **which copy of the game should run each system?**
 
+[Play the example games](https://mcaveniathor.github.io/soapbox/#games) with a keyboard and mouse.
+
 In [Relay](start.md) you'll steer a square across a track. Each crossing
 scores a point and changes the direction you need to go. You'll see why
 movement can respond immediately, why the host awards the point and how to

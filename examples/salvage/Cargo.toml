@@ -7,15 +7,19 @@ license.workspace = true
 publish = false
 
 [features]
+browser = ["client", "soapbox/browser"]
 default = ["client"]
 client = ["soapbox/2d", "soapbox/controls", "soapbox/default-font", "dep:bevy_enhanced_input"]
 dev-tools = ["soapbox/dev-tools"]
 
 [dependencies]
-soapbox = { path = "../../crates/soapbox", default-features = false, features = ["save-games", "interactions", "items", "resources", "direct-connect"] }
+soapbox = { path = "../../crates/soapbox", default-features = false, features = ["save-games", "interactions", "items", "resources", "multiplayer"] }
 bevy = { version = "0.20.1", default-features = false }
 bevy_enhanced_input = { version = "0.27.2", optional = true, default-features = false }
 serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+soapbox = { path = "../../crates/soapbox", default-features = false, features = ["direct-connect"] }
 
 [dev-dependencies]
 tempfile = "3"

@@ -79,6 +79,7 @@
 //! | `server-list` | Marks your own servers in the list, from a file you host ([`Game::official_servers`]) |
 //! | `service` | Finds servers, ranks, unlocks and ranked matches through your own service ([`service`]) |
 //! | `service-host` | That service, as a mode of the server program |
+//! | `browser` | WebGL2 rendering for static browser games |
 //! | `web` | Browser builds that play online, and servers for them |
 //! | `default-font` (default) | Fira Sans for all text that doesn't pick a font |
 //! | `dev-tools` | Scripted input and screenshots ([`dev_tools`]) |

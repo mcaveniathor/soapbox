@@ -125,7 +125,30 @@ Copies in `backups/` still have them until those are deleted.
 
 ## Browser games
 
-Browser builds are an extra, and tested less than desktop. These need a game made
+### Solo games on a static site
+
+The [five examples](https://mcaveniathor.github.io/soapbox/#games) run locally
+with WebGL2. The `browser` feature leaves out the online service. Alder Bay
+saves in this browser's local storage. Clearing site data removes those saves.
+
+To build just one example from the repository, use Python 3.11 or newer and run
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --locked --version "=$(python3 tools/browser.py --version)"
+python3 tools/browser.py town
+python3 -m http.server --bind 127.0.0.1 --directory target/play
+```
+
+Open <http://127.0.0.1:8000/town/>. Omit `town` from the build to package
+all five. The full site also needs mdBook 0.5.4, Node.js 24 and Chrome.
+Run `npm ci --prefix site --ignore-scripts` and then `tools/site.sh` to build
+the book, generate the homepage with Stucco and play each game in Chrome.
+The Pages workflow publishes `target/book/html` after a successful build on main.
+
+### Online browser games
+
+Online builds need a game made
 from the starter with "Also build for browsers?". Its server program then has the
 `web` feature too, which others leave out.
 

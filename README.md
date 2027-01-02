@@ -9,7 +9,8 @@ comes first. Browser builds have fewer effects and get less testing.
 See [what changed in 0.4.0](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/CHANGELOG.md)
 for upgrade notes.
 
-[The Soapbox Book](https://mcaveniathor.github.io/soapbox/) ·
+[Play the five games](https://mcaveniathor.github.io/soapbox/#games) ·
+[The Soapbox Book](https://mcaveniathor.github.io/soapbox/introduction.html) ·
 [Guide for coding agents](https://mcaveniathor.github.io/soapbox/agents.html) ·
 [API reference](https://docs.rs/soapbox/0.4.0/soapbox/) · [Features](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/README.md#features) ·
 [Arena example](https://github.com/mcaveniathor/soapbox/tree/v0.4.0/examples/arena) ·
@@ -818,6 +819,7 @@ everything that can do is still available.
 | `server-list` | | Marks your own servers in the list, from a file you host |
 | `service` | | Finds servers, ranks, unlocks and ranked matches through your own service |
 | `service-host` | | That service, as a mode of the server program |
+| `browser` | | WebGL2 for static games without network transports |
 | `web` | | Browser builds that play online, and servers for them |
 | `default-font` | yes | Fira Sans, built into the program |
 | `dev-tools` | | Scripted input and screenshots, for testing |

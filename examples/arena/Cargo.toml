@@ -9,6 +9,7 @@ publish = false
 default-run = "arena"
 
 [features]
+browser = ["client", "soapbox/browser"]
 default = ["client", "direct-connect"]
 # The game with a window. Without it, the rules still build.
 client = [
@@ -37,6 +38,9 @@ soapbox = { path = "../../crates/soapbox", default-features = false, features = 
 bevy = { version = "0.20.1", default-features = false }
 bevy_enhanced_input = { version = "0.27.2", optional = true, default-features = false }
 serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+web-sys = { version = "0.3", features = ["Window", "Location", "UrlSearchParams"] }
 
 [dev-dependencies]
 soapbox = { path = "../../crates/soapbox", default-features = false, features = ["playtest"] }

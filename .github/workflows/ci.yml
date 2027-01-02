@@ -75,7 +75,7 @@ jobs:
         run: python3 tools/check_recipes.py
 
   docs:
-    name: Documentation
+    name: Website and playable examples
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     runs-on: ubuntu-latest
     steps:
@@ -86,17 +86,29 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
       - uses: Swatinem/rust-cache@v2
       - name: Install mdBook
         run: cargo install mdbook --version 0.5.4 --locked --debug
-      - run: tools/docs.sh
+      - name: Install browser build and test tools
+        run: |
+          cargo install wasm-bindgen-cli --locked --version "=$(python3 tools/browser.py --version)"
+          npm ci --prefix site --ignore-scripts --no-audit --no-fund
+      - run: cargo fmt --manifest-path site/Cargo.toml --check
+      - run: cargo clippy --manifest-path site/Cargo.toml --locked -- -D warnings
+      - run: tools/site.sh
       - uses: actions/upload-pages-artifact@v5
         with:
           path: target/book/html
 
   # Needs "GitHub Actions" as the source in the repository's Pages settings.
   publish-docs:
-    name: Publish documentation
+    name: Publish website
     needs: docs
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
