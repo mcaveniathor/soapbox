@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>@TITLE@ · Soapbox</title>
+  <link rel="icon" href="data:," />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #10141e;
+      color: #f8f3e6;
+      font: 16px system-ui;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 10px 3%;
+      background: #191f2c;
+      font-weight: 700;
+    }
+    a {
+      color: #ffc75c;
+      text-decoration: none;
+    }
+    button {
+      font: inherit;
+      border: none;
+      color: inherit;
+      background: #343c50;
+      border-radius: 6px;
+      padding: 0.55em 1em;
+      cursor: pointer;
+    }
+    #full {
+      margin-left: auto;
+    }
+    main {
+      flex: 1;
+      position: relative;
+      min-height: 0;
+    }
+    canvas {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+      touch-action: none;
+    }
+    section {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      text-align: center;
+      justify-items: center;
+      background: #111723;
+      padding: 24px;
+    }
+    progress {
+      width: min(300px, 80vw);
+      accent-color: #ffc75c;
+    }
+    h1 {
+      font-size: clamp(2rem, 6vw, 5rem);
+      letter-spacing: -0.05em;
+      margin: 0 0 24px;
+    }
+    #play {
+      background: #ffca5c;
+      color: #121721;
+      font-weight: 750;
+      padding: 14px 32px;
+    }
+    p {
+      color: #bec8d9;
+      max-width: 44ch;
+    }
+    [hidden] {
+      display: none;
+    }
+    nav span {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+  </style>
+  <nav><a href="../../#games">← Soapbox</a><span>@TITLE@</span><button id="full">Full screen</button></nav>
+  <main>
+    <canvas id="game" tabindex="0" aria-label="@TITLE@"></canvas>
+    <section id="cover">
+      <h1>@TITLE@</h1>
+      <progress max="@SIZE@" value="0" aria-label="Download"></progress>
+      <button id="play" hidden>Launch game</button>
+      <p role="status">Checking WebGL2…</p>
+    </section>
+  </main>
+  <script type="module">
+    const find = (s) => document.querySelector(s);
+    const canvas = find("canvas"),
+      cover = find("#cover"),
+      play = find("#play"),
+      bar = find("progress"),
+      status = find("p");
+    const full = find("#full");
+    full.hidden = !document.fullscreenEnabled;
+    full.onclick = async () => {
+      try {
+        await find("main").requestFullscreen();
+        canvas.focus();
+      } catch {
+        full.textContent = "Full screen unavailable";
+      }
+    };
+    function fail(message) {
+      cover.hidden = false;
+      play.hidden = bar.hidden = true;
+      status.textContent = message;
+    }
+    try {
+      if (!document.createElement("canvas").getContext("webgl2"))
+        throw Error("This game needs WebGL2. Enable hardware acceleration or try another browser.");
+      const { default: start } = await import("./game.js?v=@BUILD@");
+      const response = await fetch("./game.bin?v=@BUILD@");
+      if (!response.ok) throw Error("Download failed. Refresh to retry.");
+      if (!globalThis.DecompressionStream)
+        throw Error("Update your browser to support streaming decompression.");
+      const progress = new TransformStream({
+        transform(value, controller) {
+          bar.value += value.byteLength;
+          status.textContent =
+            bar.value === bar.max
+              ? "Preparing game…"
+              : "Loading " + Math.round((bar.value / bar.max) * 100) + "%";
+          controller.enqueue(value);
+        },
+      });
+      const stream = response.body.pipeThrough(progress).pipeThrough(new DecompressionStream("gzip"));
+      const program = await WebAssembly.compileStreaming(
+        new Response(stream, { headers: { "Content-Type": "application/wasm" } }),
+      );
+      bar.hidden = true;
+      play.hidden = false;
+      status.textContent = "Use a keyboard and mouse. Press Esc in the game to pause.";
+      play.focus();
+      play.onclick = async () => {
+        play.disabled = true;
+        cover.hidden = true;
+        canvas.focus();
+        try {
+          await start({ module_or_path: program });
+        } catch (error) {
+          // winit 0.30 exits the synchronous runner this way on the web.
+          if (!String(error.message).startsWith("Using exceptions for control flow"))
+            fail("Could not start the game. " + error.message);
+        }
+      };
+    } catch (error) {
+      fail(error.message);
+    }
+  </script>
+</html>

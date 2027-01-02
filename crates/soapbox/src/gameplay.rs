@@ -35,6 +35,9 @@ use bevy::ecs::{component::Mutable, query::QueryFilter};
 use bevy::prelude::{Commands, Component, Entity, Query};
 
 mod actions;
+mod campaign;
+mod channel;
+mod encounters;
 mod equipment;
 mod intercept;
 mod loot;
@@ -49,8 +52,14 @@ mod spawns;
 mod stats;
 mod status;
 mod steering;
+mod time;
+mod work;
 mod zones;
+
 pub use actions::{TimedAction, action_progress, cancel_action, start_action, tick_action};
+pub use campaign::{Decision, Experience, Quest, Relation, Reputation, Threat};
+pub use channel::{Channel, periodic};
+pub use encounters::{CapturePoint, Encounter, Exposure, Extraction};
 pub use equipment::{Equipment, Equippable};
 pub use intercept::{MovingTarget, intercept_direction, intercept_time, predicted_position};
 pub use loot::{LootEntry, LootTable, roll_loot};
@@ -59,11 +68,15 @@ pub use pickups::{PickupMode, PickupRule, can_pick_up, pickup_winner};
 pub use regeneration::{Regenerating, regenerate};
 pub use requirements::{Requirement, all_of, any_of, first_failure, unmet_requirements};
 pub use rounds::{RoundPhase, RoundRules, advance_round};
-pub use spatial::{MovementInput, Targetable, lowest_health_ally, nearest_enemy, nearest_target, targets_in_range};
+pub use spatial::{
+    MovementInput, Targetable, lowest_health_ally, nearest_enemy, nearest_target, nearest_visible, targets_in_range,
+};
 pub use spawns::{SpawnPoint, nearest_spawn, random_spawn, safest_spawn, team_spawn};
 pub use stats::{Modifier, StatModifier, modified_stat};
 pub use status::{Stacking, StatusEffect, apply_effect, tick_effects};
 pub use steering::{SteeringAgent, arrive, evade, flee, orbit, pursue, seek, steer_towards};
+pub use time::{Calendar, Need};
+pub use work::{ProductionQueue, WorkOrder, contribute};
 pub use zones::{TriggerZone, ZoneEvent, ZoneOccupants};
 
 #[cfg(feature = "multiplayer")]

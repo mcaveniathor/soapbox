@@ -16,6 +16,12 @@ lint() {
 
 # Browser builds are an extra, so the usual checks don't wait for them.
 if [[ "${1:-}" == web ]]; then
+    lint -p soapbox --no-default-features --features browser
+    cargo clippy -p soapbox --target wasm32-unknown-unknown --lib --no-default-features --features browser,save-games -- -D warnings
+    for game in arena town night-shift salvage outfitter; do
+        cargo clippy -p "$game" --bin "$game" --target wasm32-unknown-unknown \
+            --no-default-features --features browser -- -D warnings
+    done
     lint -p soapbox --no-default-features --features web
     lint -p soapbox --no-default-features --features dedicated-server,service,web
     lint -p arena --no-default-features --features web

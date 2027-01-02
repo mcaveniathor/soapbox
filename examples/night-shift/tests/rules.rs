@@ -99,7 +99,11 @@ fn a_solo_runner_can_unlock_drop_recover_and_deliver_both_bags_then_play_a_new_f
         press(&mut play, Order::Use);
         play.ticks(2);
         assert_eq!(play.all::<Bag>().len(), remaining);
-        assert_eq!(play.one::<Job>().complete(), remaining == 0);
+        assert!(!play.one::<Job>().complete());
+        if remaining == 0 {
+            play.ticks(64);
+            assert!(play.one::<Job>().complete());
+        }
     }
     press(&mut play, Order::Use);
     press(&mut play, Order::Use);
@@ -424,6 +428,7 @@ fn take_on_seed_zero(wait_for_alarm: bool) -> u32 {
             assert_eq!(play.one::<Job>().payout(), 10_000);
         }
     }
+    play.ticks(64);
     assert!(play.one::<Job>().complete());
     play.one::<Job>().payout()
 }

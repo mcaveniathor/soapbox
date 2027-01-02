@@ -31,7 +31,9 @@
 mod autosave;
 pub use autosave::{AppAutosaveExt, AutosaveFailed, AutosaveRequested, AutosaveSettings, AutosaveTrigger};
 
-use std::{fs, io, path::PathBuf};
+#[cfg(not(target_family = "wasm"))]
+use std::fs;
+use std::{io, path::PathBuf};
 
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -51,8 +53,8 @@ pub trait SaveGame: Serialize + DeserializeOwned {
 /// Why a checkpoint could not be read or written.
 #[derive(Debug, thiserror::Error)]
 pub enum SaveError {
-    /// This platform has no default preferences folder.
-    #[error("No save directory is available")]
+    /// No preferences folder or browser storage is available.
+    #[error("No save storage is available")]
     Unavailable,
     /// The slot has never been saved or was removed.
     #[error("No saved game in slot {0}")]
@@ -71,18 +73,23 @@ pub enum SaveError {
     /// JSON encoding or decoding failed.
     #[error("Cannot process save data: {0}")]
     Format(#[from] serde_json::Error),
-    /// The operating system rejected a file operation.
+    /// The operating system or browser rejected a storage operation.
     #[error("Cannot access save file: {0}")]
     Io(#[from] io::Error),
 }
 
 /// Numbered files under the game's preferences folder, in `saves`.
+/// In browsers each slot uses one localStorage entry scoped to the game ID.
+/// The player can clear these saves by removing site data.
 /// Installed by [`Game`](crate::Game) on clients and servers.
 #[derive(Resource, Debug)]
 pub struct SaveGames(Option<PathBuf>);
 
 pub(crate) fn plugin(app: &mut App) {
     let id = &app.world().resource::<crate::GameInfo>().id;
+    #[cfg(target_family = "wasm")]
+    let directory = Some(PathBuf::from(format!("soapbox/{id}/saves")));
+    #[cfg(not(target_family = "wasm"))]
     let directory = bevy::platform::dirs::preferences_dir().map(|root| root.join(id).join("saves"));
     app.insert_resource(SaveGames(directory));
 }
@@ -94,7 +101,13 @@ struct File<T> {
 }
 
 impl SaveGames {
+    #[cfg(target_family = "wasm")]
+    fn storage() -> Result<web_sys::Storage, SaveError> {
+        web_sys::window().and_then(|w| w.local_storage().ok().flatten()).ok_or(SaveError::Unavailable)
+    }
+
     /// Use a different directory, for instance for a test or a dedicated server.
+    /// In a browser the directory is the key prefix in localStorage.
     pub fn in_dir(directory: impl Into<PathBuf>) -> Self {
         Self(Some(directory.into()))
     }
@@ -105,6 +118,12 @@ impl SaveGames {
 
     /// Check for a file without decoding it. Loading can still fail.
     pub fn exists(&self, slot: u32) -> Result<bool, SaveError> {
+        #[cfg(target_family = "wasm")]
+        return Ok(Self::storage()?
+            .get_item(&self.path(slot)?.to_string_lossy())
+            .map_err(|_| SaveError::Unavailable)?
+            .is_some());
+        #[cfg(not(target_family = "wasm"))]
         Ok(self.path(slot)?.try_exists()?)
     }
 
@@ -112,11 +131,21 @@ impl SaveGames {
     pub fn save<T: SaveGame>(&self, slot: u32, data: &T) -> Result<(), SaveError> {
         let path = self.path(slot)?;
         data.validate().map_err(SaveError::Invalid)?;
-        let bytes = serde_json::to_vec(&File { version: T::VERSION, data })?;
+        let json = serde_json::to_string(&File { version: T::VERSION, data })?;
+        #[cfg(target_family = "wasm")]
+        return Self::storage()?
+            .set_item(&path.to_string_lossy(), &json)
+            .map_err(|_| SaveError::Io(io::Error::other("Check available browser storage and site permissions")));
+        #[cfg(not(target_family = "wasm"))]
+        Self::replace(path, json.as_bytes())
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    fn replace(path: PathBuf, bytes: &[u8]) -> Result<(), SaveError> {
         let directory = path.parent().unwrap();
         fs::create_dir_all(directory)?;
         let mut temp = tempfile::NamedTempFile::new_in(directory)?;
-        io::Write::write_all(&mut temp, &bytes)?;
+        io::Write::write_all(&mut temp, bytes)?;
         temp.as_file().sync_all()?;
         temp.persist(path).map_err(|e| e.error)?;
         Ok(())
@@ -124,6 +153,13 @@ impl SaveGames {
 
     /// Check the version before decoding the game's data, then validate it.
     pub fn load<T: SaveGame>(&self, slot: u32) -> Result<T, SaveError> {
+        #[cfg(target_family = "wasm")]
+        let bytes = Self::storage()?
+            .get_item(&self.path(slot)?.to_string_lossy())
+            .map_err(|_| SaveError::Unavailable)?
+            .ok_or(SaveError::Missing(slot))?
+            .into_bytes();
+        #[cfg(not(target_family = "wasm"))]
         let bytes = fs::read(self.path(slot)?).map_err(|e| match e.kind() {
             io::ErrorKind::NotFound => SaveError::Missing(slot),
             _ => SaveError::Io(e),

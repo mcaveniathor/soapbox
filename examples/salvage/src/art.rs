@@ -176,6 +176,12 @@ pub fn deck(mut commands: Commands, ui: Res<Ui>) {
             strip(x - 6., y + 6., -4., 1., 1., 0x375069);
         }
     }
+    // Broken ice line marks the start of the leaking deck plates.
+    for i in -8..=8 {
+        let x = i as f32 * 16.;
+        strip(x, -49., -3.8, 15.5, 13., 0x214764);
+        strip(x, salvage::LEAK_EDGE, -3.5, 8., 0.55, 0x81c7ef);
+    }
     for side in [-1., 1.] {
         for n in -4..=4 {
             let x = n as f32 * 32.;

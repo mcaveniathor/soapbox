@@ -18,6 +18,8 @@ targets = ["x86_64-unknown-linux-gnu"]
 
 [features]
 default = ["client", "graphics", "3d", "audio", "default-font"]
+# WebGL2 rendering for a game served from static files. No transport required.
+browser = ["bevy/webgl2"]
 # A window, saved settings, menus, pause and gamepad support.
 client = ["bevy/ui", "bevy/bevy_settings", "bevy/system_clipboard"]
 # Actions from bevy_enhanced_input, a page where players change their keys, and
@@ -61,8 +63,8 @@ navigation = []
 perception = []
 # Waypoint routes with pauses and temporary investigations.
 patrol = []
-# Versioned game checkpoints and optional automatic saves in local files.
-save-games = ["dep:serde", "dep:serde_json", "serde_json/raw_value", "dep:tempfile", "dep:thiserror"]
+# Versioned game checkpoints and optional automatic saves in files or browser storage.
+save-games = ["dep:web-sys", "dep:serde", "dep:serde_json", "serde_json/raw_value", "dep:tempfile", "dep:thiserror"]
 # Things that people pick up, carry, hand over and put down.
 items = ["multiplayer"]
 # Slotted storage with bounded stacks and checked transfers.
@@ -84,7 +86,7 @@ service = ["multiplayer", "lightyear/netcode", "dep:ehttp", "ehttp/json", "dep:s
 # hearing needs `audio`; a server only needs this.
 voice-chat = ["multiplayer", "dep:ringbuf"]
 # Browser builds, and servers that browsers can join.
-web = ["service", "lightyear/webtransport", "lightyear/webtransport_self_signed", "bevy/webgl2", "dep:tokio"]
+web = ["service", "lightyear/webtransport", "lightyear/webtransport_self_signed", "browser", "dep:tokio"]
 # The service itself, as another mode of the server program.
 service-host = [
     "service",
@@ -149,7 +151,6 @@ bevy_enhanced_input = { version = "0.27.2", optional = true, default-features = 
 bevy_framegen = { version = "0.2", optional = true, default-features = false, features = ["fsr"] }
 ehttp = { version = "0.8", optional = true }
 ed25519-dalek = { version = "3", optional = true }
-tempfile = { version = "3", optional = true }
 thiserror = { version = "2", optional = true }
 serde_json = { version = "1", optional = true }
 serde = { version = "1", optional = true, features = ["derive"] }
@@ -160,6 +161,7 @@ toml = { version = "1", optional = true }
 ctrlc = { version = "3.4", optional = true, features = ["termination"] }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+tempfile = { version = "3", optional = true }
 axum = { version = "0.8.9", optional = true }
 rusqlite = { version = "0.44", optional = true, features = ["bundled", "fallible_uint"] }
 sha2 = { version = "0.11", optional = true }
@@ -170,6 +172,9 @@ tower-http = { version = "0.6", optional = true, features = ["cors", "fs"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 # Already part of Rust's standard library on Linux; used to ask X11 for the monitor's size.
 libc = { version = "0.2", optional = true }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+web-sys = { version = "0.3", optional = true, features = ["Window", "Storage"] }
 
 [dev-dependencies]
 serde_json = "1"

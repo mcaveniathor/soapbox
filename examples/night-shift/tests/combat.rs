@@ -179,6 +179,15 @@ fn a_guest_can_fight_drop_a_bag_when_downed_and_get_revived_by_the_host() {
     world.query::<&mut Runner>().iter_mut(world).find(|r| r.slot == 0).unwrap().at = at - Vec2::X * 8.;
     online[1].input(Walk::default());
     press(&mut online[0], Order::Use);
+    online.until("reviving", 2., |all| all[0].mine::<Gear>().unwrap().revive.is_some());
+    let world = online[0].world_mut();
+    world.query::<&mut Runner>().iter_mut(world).find(|r| r.slot == 0).unwrap().at = at - Vec2::X * 30.;
+    online.run(0.6);
+    assert!(online[0].mine::<Gear>().unwrap().revive.is_none());
+    assert!(online[1].mine::<Runner>().unwrap().down);
+    let world = online[0].world_mut();
+    world.query::<&mut Runner>().iter_mut(world).find(|r| r.slot == 0).unwrap().at = at - Vec2::X * 8.;
+    press(&mut online[0], Order::Use);
     online.until("revive takes priority over the loose bag", 5., |all| {
         all.iter_mut().all(|p| {
             p.all::<Gear>().iter().any(|g| g.health.current() == 2) && p.all::<Item>().iter().all(|i| i.held.is_none())

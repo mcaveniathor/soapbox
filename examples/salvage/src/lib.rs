@@ -10,7 +10,7 @@ use soapbox::prelude::*;
 /// Configure the same four seats for local and online games.
 pub fn game() -> Game {
     Game::new("drift_salvage", "Drift Salvage", env!("CARGO_PKG_VERSION"))
-        .online_version(concat!(env!("CARGO_PKG_VERSION"), "-escort"))
+        .online_version(concat!(env!("CARGO_PKG_VERSION"), "-hazards"))
         .max_players(4)
 }
 
@@ -18,17 +18,30 @@ pub fn game() -> Game {
 pub const EXCHANGE: Vec2 = Vec2::new(-112., 32.);
 /// The damaged antenna on the right.
 pub const RELAY: Vec2 = Vec2::new(112., 8.);
+/// Ticks of oxygen in a full suit.
+pub const AIR: u32 = 64 * 5;
+/// Below this deck coordinate a coolant leak drains suit air.
+pub const LEAK_EDGE: f32 = -42.;
 const REACH: f32 = 19.;
 
 /// A player in deck coordinates. Only the owner predicts movement.
-#[derive(Component, Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
+#[derive(Component, Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct Pilot {
     /// The player's carrier number.
     pub slot: usize,
     /// Position on the deck.
     pub at: Vec2,
+    /// Frost buildup along the leaking lower edge of the deck.
+    pub frost: Exposure,
+    /// Breathable air remaining in the suit.
+    pub air: Need,
 }
 
+impl Default for Pilot {
+    fn default() -> Self {
+        Self { slot: 0, at: Vec2::ZERO, frost: default(), air: Need(AIR) }
+    }
+}
 player_owned!(Pilot, slot);
 
 impl Targetable for Pilot {
@@ -58,7 +71,7 @@ impl Interactor for Pilot {
 
 impl Ease for Pilot {
     fn interpolating_curve_unbounded(from: Self, to: Self) -> impl Curve<Self> {
-        FunctionCurve::new(Interval::EVERYWHERE, move |t| Pilot { slot: to.slot, at: from.at.lerp(to.at, t) })
+        FunctionCurve::new(Interval::EVERYWHERE, move |t| Pilot { at: from.at.lerp(to.at, t), ..to.clone() })
     }
 }
 
@@ -357,7 +370,19 @@ fn fly(mut pilots: Query<(&mut Pilot, &ActionState<Fly>), Simulated>, gear: Quer
         let held =
             gear.iter().filter(|(_, item)| item.in_hands_of() == Some(pilot.slot)).map(|(object, _)| &object.kind);
         let speed = modified_stat(FlightSpeed, 64., held, 0.0..=64.);
-        let step = input.0.displacement(speed, time.delta_secs());
+        let leak = pilot.at.y < LEAK_EDGE;
+        pilot.air.advance(u32::from(leak), if leak { 0 } else { 3 }, AIR);
+        let frozen = pilot.frost.advance(if leak { 2 } else { 0 }, 1, 2, 64);
+        let step = input.0.displacement(
+            if pilot.air.0 == 0 {
+                speed * 0.25
+            } else if frozen {
+                speed * 0.5
+            } else {
+                speed
+            },
+            time.delta_secs(),
+        );
         pilot.at = (pilot.at + step).clamp(-EDGE, EDGE);
     }
 }
@@ -620,7 +645,9 @@ fn interact(
         let operator = pilots.iter().find(|(_, pilot)| pilot.slot == slot && all_of(&REPAIR_NEEDS, &(*pilot, &relay)));
         let bench = relay.bench();
         if let Some((actor, _)) = operator {
-            if !started && tick_action(mission).is_some() && bench.craft_at(0, &mut mission.cargo).is_ok() {
+            // The operator must keep the tool. Nearby crew can steady the relay.
+            let crew = pilots.iter().filter(|(_, p)| RepairZone.contains(p.at)).map(|_| 1);
+            if !started && contribute(mission, crew).is_some() && bench.craft_at(0, &mut mission.cargo).is_ok() {
                 commands.play_cue(actor, Notice::Repaired);
             }
         } else {

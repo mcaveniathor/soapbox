@@ -60,7 +60,10 @@ struct Draft {
 }
 
 pub(super) fn plugin(app: &mut App) {
-    add_items(&mut app.world_mut().get_resource_or_init::<MenuItems>());
+    // Static demos still run a local session, without an online transport.
+    if cfg!(not(target_family = "wasm")) || cfg!(feature = "web") {
+        add_items(&mut app.world_mut().get_resource_or_init::<MenuItems>());
+    }
     #[cfg(feature = "voice-chat")]
     voice_rows(app);
     app.init_resource::<Draft>()

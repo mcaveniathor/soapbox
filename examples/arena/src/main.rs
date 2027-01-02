@@ -15,11 +15,24 @@ fn main() -> AppExit {
         None => game,
     };
     let after = |name: &str| std::env::args().skip_while(|a| a != name).nth(1);
+    #[cfg(any(not(target_family = "wasm"), feature = "web"))]
     let game = game.service(&after("--service").unwrap_or_default());
     let mut app = game.unlocks(UNLOCKS).settings::<controls::HintSettings>().build();
     // Without Steam, on a service with test_accounts.
     if let Some(name) = after("--account") {
         app.world_mut().commands().sign_in_for_testing(&name);
+    }
+    #[cfg(all(target_family = "wasm", feature = "browser", not(feature = "web")))]
+    if let Some(window) = web_sys::window()
+        && let Ok(search) = window.location().search()
+        && let Ok(params) = web_sys::UrlSearchParams::new_with_str(&search)
+    {
+        let mode = match params.get("mode").as_deref() {
+            Some("domination") => rules::Mode::Domination,
+            Some("skirmish") => rules::Mode::Skirmish,
+            _ => rules::Mode::Survival,
+        };
+        app.insert_resource(mode);
     }
     app.add_plugins((rules::plugin, look::plugin));
     // A hum instead of the microphone, and everyone hears it.

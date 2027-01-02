@@ -8,10 +8,11 @@ license.workspace = true
 publish = false
 
 [features]
+browser = ["soapbox/browser"]
 dev-tools = ["soapbox/dev-tools"]
 
 [dependencies]
-soapbox = { path = "../../crates/soapbox", default-features = false, features = ["inventory-ui", "2d", "default-font"] }
+soapbox = { path = "../../crates/soapbox", default-features = false, features = ["inventory-ui", "resources", "2d", "default-font"] }
 bevy = { version = "0.20.1", default-features = false }
 
 [build-dependencies]

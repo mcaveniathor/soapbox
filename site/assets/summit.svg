@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 320 144" shape-rendering="crispEdges">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1">
+  <stop stop-color="#121a39"/><stop offset=".36" stop-color="#424b91"/><stop offset=".64" stop-color="#ba6891"/><stop offset=".83" stop-color="#ffa367"/><stop offset="1" stop-color="#ffd682"/>
+ </linearGradient>
+ <radialGradient id="glow"><stop stop-color="#fff3bd" stop-opacity=".55"/><stop offset="1" stop-color="#ffc18a" stop-opacity="0"/></radialGradient>
+ <radialGradient id="fire"><stop stop-color="#ff962d" stop-opacity=".68"/><stop offset="1" stop-color="#fc573b" stop-opacity="0"/></radialGradient>
+ <path id="star" fill="#fff0c7" d="M0 -1H1V0H2V1H1V2H0V1H-1V0H0Z"/>
+ <path id="tree" d="M0 0V-5H-6V-6H-4V-8H-3V-9H-5V-10H-3V-12H-2V-13H-4V-14H-2V-16H-1V-19H0V-22H1V-18H2V-15H3V-14H4V-13H3V-11H4V-10H5V-9H4V-7H6V-6H7V-5H2V0Z"/>
+ <g id="ridge"><use xlink:href="#tree" x="2"/><use xlink:href="#tree" x="8" y="3"/><use xlink:href="#tree" x="14" y="-3"/><use xlink:href="#tree" x="21" y="2"/><use xlink:href="#tree" x="26" y="5"/><use xlink:href="#tree" x="32" y="-4"/><path d="M0 -5H35V14H0Z"/></g>
+ <g id="cloud"><path d="M0 0H8V-2H14V-4H18V-5H29V-3H33V-1H42V0H52V1H0Z"/><path d="M-5 3H12V4H-5Z"/></g>
+ <g id="crate">
+ <path fill="#120f24" d="M0 0H17V16H0Z"/><path fill="#a64b30" d="M1 1H16V15H1Z"/><path fill="#e88b3e" d="M1 1H13V15H1Z"/>
+ <path fill="#8b392f" d="M3 3H11V13H3Z"/><path fill="#b95628" d="M4 4H11V7H4ZM4 8H11V12H4Z"/>
+ <path fill="#ffd170" d="M1 1H13V2H1ZM1 3H2V14H1ZM3 11H5V9H7V7H9V5H11V3H9V4H7V6H5V8H3Z"/>
+ <path fill="#5c2530" d="M13 2H14V15H13ZM15 4H16V12H15ZM3 4H4V5H3ZM10 11H11V12H10Z"/>
+ </g>
+</defs>
+<path fill="url(#sky)" d="M0 0H320V144H0Z"/>
+<circle cx="230" cy="59" r="65" fill="url(#glow)"/>
+<path fill="#fff5bf" d="M224 37H236V38H239V40H243V42H245V44H247V47H249V51H251V56H252V63H251V67H249V71H247V74H244V77H240V79H236V80H224V79H220V77H217V75H214V72H212V69H210V65H209V54H210V50H212V47H214V44H216V42H219V40H222V38H224Z"/>
+<path fill="#ffe2a3" d="M215 50H220V53H216V57H212V54H215ZM239 58H244V61H247V65H241V63H239ZM224 70H231V73H226Z"/>
+<g fill="#ffd697">
+ <use xlink:href="#star" x="184" y="20"/><use xlink:href="#star" x="271" y="30"/><use xlink:href="#star" x="142" y="45"/><use xlink:href="#star" x="248" y="10"/><use xlink:href="#star" x="301" y="16"/>
+ <path d="M113 14h1v1h-1zM122 32h1v1h-1zM139 9h1v1h-1zM166 29h1v1h-1zM184 46h1v1h-1zM199 11h1v1h-1zM215 24h1v1h-1zM238 15h1v1h-1zM262 20h1v1h-1zM288 8h1v1h-1zM303 33h1v1h-1zM312 25h1v1h-1zM155 17h1v1h-1zM176 8h1v1h-1zM158 53h1v1h-1zM203 35h1v1h-1zM286 46h1v1h-1z"/>
+</g>
+<path fill="#8d91d1" d="M191 40h3v-2h4v-2h4v-2h3v-1h3v1h-2v1h-3v1h-2v2h-3v2h-3v1h-4z"/>
+<use xlink:href="#star" x="191" y="41"/>
+<g fill="#e788a2"><use xlink:href="#cloud" x="149" y="67"/><use xlink:href="#cloud" x="275" y="59"/><use xlink:href="#cloud" x="238" y="68"/></g>
+<g fill="#ffb594"><use xlink:href="#cloud" x="175" y="78"/><use xlink:href="#cloud" x="223" y="82"/></g>
+<path fill="#62528c" d="M80 118L145 60L173 90L192 74L214 91L225 84L243 95L281 56L320 89V144H80Z"/>
+<path fill="#ac6491" d="M192 74L218 94H204L196 83L198 90L187 81ZM281 56L316 86L292 74L288 78L283 64L278 72L275 64Z"/>
+<path fill="#383d73" d="M60 91L132 60L151 83L158 80L195 106L218 98L244 113L271 83L281 77L299 58L320 74V144H60Z"/>
+<path fill="#242b56" d="M100 89L170 98L209 117L246 119L320 87V144H100Z"/>
+<g fill="#242b56" transform="translate(153 104) scale(.57)"><use xlink:href="#ridge"/><use xlink:href="#ridge" x="34" y="11"/><use xlink:href="#ridge" x="68" y="20"/><use xlink:href="#ridge" x="176" y="9"/><use xlink:href="#ridge" x="210" y="-5"/><use xlink:href="#ridge" x="244" y="-17"/></g>
+<g fill="#161e3d"><use xlink:href="#ridge" x="119" y="111"/><use xlink:href="#ridge" x="149" y="122"/><use xlink:href="#ridge" x="181" y="137"/><use xlink:href="#ridge" x="274" y="114"/><use xlink:href="#ridge" x="305" y="103"/><use xlink:href="#tree" transform="translate(290 109) scale(2.2)"/></g>
+<g fill="#0f1424"><use xlink:href="#tree" transform="translate(148 137) scale(2.7)"/><use xlink:href="#tree" transform="translate(166 150) scale(2.3)"/><use xlink:href="#tree" transform="translate(310 117) scale(4.1)"/><use xlink:href="#tree" transform="translate(283 124) scale(1.6)"/>
+<path d="M0 121H124V117H144V124H152V131H166V137H179V144H0ZM189 144V138H199V134H204V125H207V119H202V114H198V109H231V106H276V103H305V99H320V144Z"/></g>
+<path fill="#49416a" d="M198 109H227V107H281V106H304V110H259V112H221V114H212V117H203V113H198ZM218 119H225V124H218ZM211 128H217V132H211ZM247 117H258V120H247ZM269 111H279V114H269Z"/>
+<path fill="#6fb7a3" d="M197 108H214V106H232V104H269V102H292V104H277V107H249V109H219V111H201V110H197Z"/>
+<path fill="#bdde92" d="M197 108H214V106H226V107H221V108H209V109H197ZM230 104H258V105H230ZM269 102H284V103H269Z"/>
+<path fill="#599793" d="M204 108V104H205V106H207V103H208V108ZM259 105V98H260V101H262V99H263V105ZM278 103V97H279V101H281V99H282V103Z"/>
+<use xlink:href="#crate" x="264" y="86"/>
+<use xlink:href="#crate" x="280" y="91" transform="translate(58 21) scale(.8)"/>
+<!-- A traveller in a square helmet, with a scarf trailing in the wind. -->
+<path fill="#101029" d="M214 106V100H216V96H213V94H211V85H213V82H216V80H226V82H229V86H231V94H229V100H226V106H222V103H219V106Z"/>
+<path fill="#ffb94c" d="M213 85H215V83H217V82H225V83H228V86H223V92H216V94H213ZM217 96H224V101H217Z"/>
+<path fill="#fff4ad" d="M214 85H216V84H223V85H218V87H214ZM217 97H219V100H217Z"/>
+<path fill="#b06738" d="M225 83H227V86H225ZM223 89H228V94H223ZM221 98H225V101H221Z"/>
+<path fill="#142248" d="M213 87H224V93H213Z"/><path fill="#87ffea" d="M214 88H216V91H214ZM219 88H221V91H219Z"/>
+<path fill="#e74c44" d="M214 94H227V93H232V94H236V92H241V94H237V96H232V97H222V96H214Z"/>
+<path fill="#ff9972" d="M215 94H225V95H215ZM231 94H235V95H231Z"/>
+<circle cx="247" cy="99" r="23" fill="url(#fire)"/>
+<path fill="#422233" d="M239 102H253V104H239Z"/><path fill="#ff6b2d" d="M241 101V95H243V96H244V92H246V88H247V92H249V94H251V97H253V101Z"/>
+<path fill="#ffcf4a" d="M243 101V98H245V95H246V93H247V96H249V98H251V101ZM247 84H248V86H247ZM252 88H253V90H252ZM242 90H243V91H242Z"/>
+<path fill="#fff9ad" d="M245 101V99H246V97H248V99H249V101Z"/>
+</svg>

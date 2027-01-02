@@ -8,6 +8,7 @@ license.workspace = true
 publish = false
 
 [features]
+browser = ["client", "soapbox/browser"]
 default = ["client"]
 client = ["soapbox/2d", "soapbox/default-font"]
 dev-tools = ["soapbox/dev-tools"]

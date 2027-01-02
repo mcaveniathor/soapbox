@@ -465,3 +465,31 @@ fn the_drone_catches_up_and_brakes_beside_the_pilot() {
     assert!(drone.at.distance(dock) < 0.1);
     assert!(drone.velocity().length() < 0.1);
 }
+
+#[test]
+fn idle_pilots_lose_air_in_the_leak_and_can_still_escape() {
+    let mut play = Playtest::new(game(), rules);
+    play.start();
+    play.input(Fly(Vec2::NEG_Y));
+    play.ticks(48);
+    play.input(Fly::default());
+    play.ticks(salvage::AIR);
+    let pilot = play.one::<Pilot>();
+    assert_eq!((pilot.air.0, pilot.frost.0), (0, 64));
+    play.input(Fly(Vec2::Y));
+    play.ticks(160);
+    let pilot = play.one::<Pilot>();
+    assert_eq!(pilot.air.0, salvage::AIR);
+    assert_eq!(pilot.frost.0, 0);
+}
+
+#[test]
+fn original_checkpoints_load_with_full_air_and_no_frost() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut p = with_saves(&dir);
+    std::fs::write(dir.path().join("0.json"),r#"{"version":1,"data":{"host":[0,-8],"wrecks":[true,true],"traded":false,"can":{"Deck":[-112,-8]},"spanner":{"Deck":[0,40]}}}"#).unwrap();
+    salvage::resume_mission(p.world_mut()).unwrap();
+    p.ticks(4);
+    let pilot = p.one::<Pilot>();
+    assert_eq!((pilot.air.0, pilot.frost.0), (salvage::AIR, 0));
+}

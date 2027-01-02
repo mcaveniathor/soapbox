@@ -1,8 +1,6 @@
-# Gameplay in four games
+# Gameplay in five games
 
-Run these examples from a checkout of
-[Soapbox 0.4.0](https://github.com/mcaveniathor/soapbox/tree/v0.4.0).
-The [Relay tutorial](start.md) uses the same release.
+Use a checkout of the workspace for these examples.
 
 Pick a game by the rule you want to try. Run the command from the workspace
 root and choose **Play**.
@@ -14,9 +12,31 @@ root and choose **Play**.
 | [Alder Bay](https://github.com/mcaveniathor/soapbox/tree/v0.4.0/examples/town) | `cargo run -p town` | Extend the long road one tile to the right. Build a cottage above it, remove the road and watch the bed count. |
 | [Night Shift](https://github.com/mcaveniathor/soapbox/tree/v0.4.0/examples/night-shift) | `cargo run -p night-shift` | Whistle behind a wall and watch a guard investigate. Sneak back through an open door. |
 
+The fifth game, [Summit Supply](inventory.md), combines exact orders,
+crafting, trading and guild rewards. Run `cargo run -p outfitter`.
+
 The [gameplay module](soapbox/gameplay/index.html) works without a window.
 Implement a trait on the type that already holds the state. Each game
 chooses which systems run the rule and where to store the result.
+
+## Try a different Arena mode
+
+Set the mode on the host. Guests learn it from the replicated round.
+Ranked games and the default mode use the usual takedown scoring.
+
+| Run | Objective |
+| --- | --- |
+| `ARENA_MODE=domination cargo run -p arena` | Hold the center square alone for 96 ticks to capture it. Stay for one point per second. First to ten wins. |
+| `ARENA_MODE=survival cargo run -p arena` | Move out of the red squares before impact. Survive six waves together. A single knockout ends the round. |
+
+Call `CapturePoint::advance` once per fixed tick with a side and a rate
+for every eligible occupant. Arena gives each player a separate side.
+Use a team ID instead to let teammates add their rates. Opposing sides
+freeze progress. The game awards points separately from ownership.
+
+For waves, pass the number of active dangers to `Encounter::advance`.
+When it returns a budget, spawn that wave once. Arena spends the budget
+on warning squares around each fighter. A cleared wave starts the break.
 
 ## From a press to a reload
 
@@ -54,7 +74,19 @@ must fail before spending any coins.
 use `Requirement` for the site, road access and funds, in that order.
 `Town::check` returns the first failure for the pointer hint. `Town::build`
 checks the same plan again when it reaches the front of the queue.
-The **Pause** button stops the town clock while still allowing construction.
+Roads go down immediately. Buildings reserve their site and materials in a
+`ProductionQueue`. The **Pause** button lets you plan while work stops.
+Each building takes 64 simulation steps. Clear a reserved site to refund
+the job. The queue survives a save, including work already done.
+
+For a factory, put a recipe ID in each job. Spend the inputs when accepting
+the job. Pass a capacity check to `advance` and add the returned output
+immediately. A full destination leaves the finished job at the front.
+On cancellation, use the returned ID to refund the reserved inputs.
+
+`Calendar::tick` advances the day after 320 steps. Fast speed runs three
+steps per tick. Seasons last seven days. The autumn fair on day 15 and
+every 28 days thereafter pays five coins per connected market.
 
 [Drift Salvage](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/examples/salvage/src/lib.rs)
 has the same problem with two players. The client uses
@@ -62,6 +94,11 @@ has the same problem with two players. The client uses
 The host resolves the sender's pilot, repeats the search and checks reach,
 supplies and the spanner throughout the repair. A handoff on the final
 tick cancels the work before the recipe consumes the fuel and patch.
+Each nearby pilot contributes one unit of work per tick via `contribute`.
+
+Fly below the wrecks and stay near the lower edge. The leak builds up
+`Exposure` and drains the suit's air (`Need`). Frost halves thrust after
+a second. Empty air reduces thrust to a quarter. Fly up to recover.
 
 ## What a guard can see and hear
 
@@ -85,6 +122,17 @@ fire. The [Scout ability](soapbox/abilities/index.html) can hide several
 players for one charge. Losing sight clears the guard's
 [`AimLock`](soapbox/combat/struct.AimLock.html) on that tick. The host
 decides who was hidden before it resolves the shot.
+
+Each observer keeps a `Threat` table. Visible runners gain threat while
+old threat decays. Only visible candidates can be selected. A stable slot
+breaks ties. For shots and rescues, `nearest_visible` tests range and cover.
+
+Press Use beside a downed runner. The host advances a `Channel` for 32 ticks
+while both stay in reach and sight. Completion calls `HitPoints::revive`.
+Load both bags and gather the crew in the bay for 64 uninterrupted ticks
+to finish `Extraction`. The optional quiet contract is a `Quest`. An alarm
+branches to a loud escape, a wipe fails it, and a quiet escape pays a
+one-time $5,000 bonus.
 
 ## Reusing rules across games
 

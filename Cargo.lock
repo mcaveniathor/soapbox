@@ -407,6 +407,7 @@ dependencies = [
  "serde",
  "soapbox",
  "soapbox-build",
+ "web-sys",
 ]
 
 [[package]]
@@ -8533,6 +8534,7 @@ dependencies = [
  "tokio",
  "toml",
  "tower-http",
+ "web-sys",
 ]
 
 [[package]]

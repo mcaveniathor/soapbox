@@ -26,6 +26,23 @@ fn paused() -> Playtest {
     play
 }
 
+fn build_for(play: &mut Playtest, ticks: u32) {
+    send(play, [Speed(Pace::Normal)]);
+    play.ticks(ticks - 1);
+    send(play, [Speed(Pace::Paused)]);
+}
+
+#[test]
+fn clearing_a_paused_project_refunds_the_reservation() {
+    let mut play = paused();
+    let before = play.one::<Town>().clone();
+    send(&mut play, [Build(at(10, 4), Home)]);
+    play.ticks(80);
+    assert_eq!(play.one::<Town>().projects().len(), 1);
+    send(&mut play, [Build(at(10, 4), Grass)]);
+    assert_eq!(*play.one::<Town>(), before);
+}
+
 #[test]
 fn invalid_orders_leave_the_map_and_both_balances_untouched() {
     let mut play = paused();
@@ -56,6 +73,7 @@ fn two_valid_previews_cannot_spend_the_same_timber() {
     assert_eq!(town.check(second, Home), Ok(()));
     let before = town.lots()[second];
     send(&mut play, [Build(first, Home), Build(second, Home)]);
+    build_for(&mut play, 64);
     let town = play.one::<Town>();
     assert_eq!((town.lots()[first], town.lots()[second]), (Home, before));
     assert_eq!((town.coins, town.lumber.charges()), (117, 0));
@@ -68,6 +86,7 @@ fn a_broken_road_takes_its_houses_offline_until_reconnected() {
     let road = at(10, 4);
     let home = at(10, 3);
     send(&mut play, [Build(road, Road), Build(home, Home)]);
+    build_for(&mut play, 64);
     let town = play.one::<Town>();
     assert_eq!((town.coins, town.lumber.charges(), town.network().economy.beds), (114, 37, 16));
     send(&mut play, [Build(road, Grass)]);
@@ -86,9 +105,11 @@ fn a_broken_road_takes_its_houses_offline_until_reconnected() {
 fn a_park_improves_only_nearby_cottages_and_bonuses_do_not_stack() {
     let mut play = paused();
     send(&mut play, [Build(at(5, 5), Park)]);
+    build_for(&mut play, 64);
     // One home is two blocks north and another is one block east.
     assert_eq!(play.one::<Town>().network().economy.beds, 16);
     send(&mut play, [Build(at(4, 3), Park)]);
+    build_for(&mut play, 64);
     assert_eq!(play.one::<Town>().network().economy.beds, 16);
 }
 
@@ -125,7 +146,7 @@ fn a_saved_town_resumes_with_the_same_map_and_production_clock() {
     let dir = tempfile::tempdir().unwrap();
     let mut play = paused();
     send(&mut play, [Build(at(10, 4), Mill), Speed(Pace::Normal)]);
-    play.ticks(66);
+    play.ticks(30);
     send(&mut play, [Speed(Pace::Paused)]);
     let saves = SaveGames::in_dir(dir.path());
     saves.save(SLOT, play.one::<Town>()).unwrap();
@@ -168,6 +189,7 @@ fn the_town_can_earn_its_charter_and_keep_playing() {
         plans.push(Build(at(x, y), lot));
     }
     send(&mut play, plans);
+    build_for(&mut play, 640);
     let town = play.one::<Town>();
     assert!(!town.chartered);
     assert_eq!(town.network().economy.capacity(), 32);

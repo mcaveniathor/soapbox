@@ -9,7 +9,8 @@ comes first. Browser builds have fewer effects and get less testing.
 See [what changed in 0.4.0](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/CHANGELOG.md)
 for upgrade notes.
 
-[The Soapbox Book](https://mcaveniathor.github.io/soapbox/) ·
+[Play the five games](https://mcaveniathor.github.io/soapbox/#games) ·
+[The Soapbox Book](https://mcaveniathor.github.io/soapbox/introduction.html) ·
 [Guide for coding agents](https://mcaveniathor.github.io/soapbox/agents.html) ·
 [API reference](https://docs.rs/soapbox/0.4.0/soapbox/) · [Features](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/README.md#features) ·
 [Arena example](https://github.com/mcaveniathor/soapbox/tree/v0.4.0/examples/arena) ·
@@ -33,7 +34,7 @@ Run these commands from the [v0.4.0 checkout](https://github.com/mcaveniathor/so
 | [Alder Bay](https://github.com/mcaveniathor/soapbox/tree/v0.4.0/examples/town) | `cargo run -p town` | Connect homes to roads, balance taxes and upkeep, then save mid-day. |
 | [Night Shift](https://github.com/mcaveniathor/soapbox/tree/v0.4.0/examples/night-shift) | `cargo run -p night-shift` | Pair a Scout with a Tech to slip past guards and cameras, or take both bags out solo. |
 
-[Gameplay in four games](https://mcaveniathor.github.io/soapbox/gameplay.html)
+[Gameplay in five games](https://mcaveniathor.github.io/soapbox/gameplay.html)
 follows the rules from player input to the host's decision and includes
 commands for testing them without a window.
 
@@ -327,11 +328,20 @@ it changes hands.
 See [resource management](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/docs/resources.md) for handling shortages, shared
 stock and online play.
 
+## Gameplay examples
+
+Try `ARENA_MODE=domination cargo run -p arena` to capture the center or
+`ARENA_MODE=survival cargo run -p arena` to dodge six waves. The host
+chooses the mode. [Gameplay in five games](docs/gameplay.md) also covers
+cooperative repairs, suit hazards, timed rescues, extraction, guard threat,
+branching rewards, construction queues and seasonal events.
+
 ## Inventories and hotbars
 
 In a checkout with the inventory features, run `cargo run -p outfitter`
 to play **Summit Supply**. Split a stack of eight rations and send four
-to the expedition pack. Sort the depot by name and the hotbar keeps its order.
+to the expedition pack. Cut cloth into bandages for the second party.
+Trade flasks and spend level points on parcels from the guild.
 
 Use `inventory` for an `Inventory<T>` on a player, chest or carried bag.
 Implement `Stackable` to set limits. Add `inventory-ui` and implement
@@ -809,6 +819,7 @@ everything that can do is still available.
 | `server-list` | | Marks your own servers in the list, from a file you host |
 | `service` | | Finds servers, ranks, unlocks and ranked matches through your own service |
 | `service-host` | | That service, as a mode of the server program |
+| `browser` | | WebGL2 for static games without network transports |
 | `web` | | Browser builds that play online, and servers for them |
 | `default-font` | yes | Fira Sans, built into the program |
 | `dev-tools` | | Scripted input and screenshots, for testing |

@@ -79,6 +79,7 @@
 //! | `server-list` | Marks your own servers in the list, from a file you host ([`Game::official_servers`]) |
 //! | `service` | Finds servers, ranks, unlocks and ranked matches through your own service ([`service`]) |
 //! | `service-host` | That service, as a mode of the server program |
+//! | `browser` | WebGL2 rendering for static browser games |
 //! | `web` | Browser builds that play online, and servers for them |
 //! | `default-font` (default) | Fira Sans for all text that doesn't pick a font |
 //! | `dev-tools` | Scripted input and screenshots ([`dev_tools`]) |
@@ -155,17 +156,19 @@ pub mod prelude {
     pub use crate::combat::{AimLock, HitPoints, Magazine};
     pub use crate::cues::{AppCueExt, Cue, CueCommands};
     pub use crate::gameplay::{
-        AllObjectivesComplete, DamageOutcome, Damageable, Equipment, Equippable, FirstToScore, HasCharges, HasCooldown,
-        HasHealth, HasLifetime, HasProgress, LootEntry, LootTable, Modifier, MovementInput, MovingTarget, Objective,
-        PickupMode, PickupRule, PlayerOwned, Regenerating, Requirement, RoundPhase, RoundRules, Scored, SpawnPoint,
-        Stacking, StatModifier, StatusEffect, SteeringAgent, Targetable, TeamMember, TimedAction, TriggerZone,
-        WinCondition, ZoneEvent, ZoneOccupants, action_progress, active_objectives, advance_round, all_of, any_of,
-        apply_effect, arrive, can_damage, can_pick_up, cancel_action, damage, despawn_expired, evade, first_failure,
-        flee, intercept_direction, intercept_time, last_team_standing, lowest_health_ally, modified_stat,
-        nearest_enemy, nearest_spawn, nearest_target, objective_progress, orbit, pickup_winner, predicted_position,
-        pursue, random_spawn, regenerate, roll_loot, safest_spawn, scoreboard, seek, standings, start_action,
-        steer_towards, targets_in_range, team_score, team_spawn, tick_action, tick_cooldowns, tick_cooldowns_filtered,
-        tick_effects, tick_lifetimes, unmet_requirements, winning_player,
+        AllObjectivesComplete, Calendar, CapturePoint, Channel, DamageOutcome, Damageable, Decision, Encounter,
+        Equipment, Equippable, Experience, Exposure, Extraction, FirstToScore, HasCharges, HasCooldown, HasHealth,
+        HasLifetime, HasProgress, LootEntry, LootTable, Modifier, MovementInput, MovingTarget, Need, Objective,
+        PickupMode, PickupRule, PlayerOwned, ProductionQueue, Quest, Regenerating, Relation, Reputation, Requirement,
+        RoundPhase, RoundRules, Scored, SpawnPoint, Stacking, StatModifier, StatusEffect, SteeringAgent, Targetable,
+        TeamMember, Threat, TimedAction, TriggerZone, WinCondition, WorkOrder, ZoneEvent, ZoneOccupants,
+        action_progress, active_objectives, advance_round, all_of, any_of, apply_effect, arrive, can_damage,
+        can_pick_up, cancel_action, contribute, damage, despawn_expired, evade, first_failure, flee,
+        intercept_direction, intercept_time, last_team_standing, lowest_health_ally, modified_stat, nearest_enemy,
+        nearest_spawn, nearest_target, nearest_visible, objective_progress, orbit, periodic, pickup_winner,
+        predicted_position, pursue, random_spawn, regenerate, roll_loot, safest_spawn, scoreboard, seek, standings,
+        start_action, steer_towards, targets_in_range, team_score, team_spawn, tick_action, tick_cooldowns,
+        tick_cooldowns_filtered, tick_effects, tick_lifetimes, unmet_requirements, winning_player,
     };
     #[cfg(feature = "generation")]
     pub use crate::generation::{RoomGrid, RoomLayout};
@@ -219,8 +222,8 @@ pub mod prelude {
     pub use crate::interactions::{Interactable, InteractionChoice, Interactions, Interactor, within_reach};
     #[cfg(feature = "inventory")]
     pub use crate::inventory::{
-        Durable, Inventory, InventoryError, InventoryFilter, ItemSpec, ItemStack, SortableItem, Stackable, Valuable,
-        Weighable,
+        Durable, Inventory, InventoryError, InventoryFilter, ItemSpec, ItemStack, LootContainer, Offer, OrderIssue,
+        SortableItem, Stackable, Valuable, Weighable,
     };
     #[cfg(feature = "inventory-ui")]
     pub use crate::inventory_ui::{

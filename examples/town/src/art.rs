@@ -281,5 +281,20 @@ pub fn map(town: &Town) -> Image {
             c.rect(x + 18, y + 8, 2, 2, IVORY);
         }
     }
+    // Mark reserved sites even while construction is paused.
+    for job in town.projects() {
+        let i = job.output.0;
+        let (x, y) = ((i % WIDTH) as i32 * N, (i / WIDTH) as i32 * N);
+        for dx in [5, 16] {
+            c.rect(x + dx, y + 11, 3, 8, 0x584532);
+        }
+        c.rect(x + 3, y + 8, 18, 6, 0x584532);
+        c.rect(x + 3, y + 7, 18, 5, 0xffc557);
+        for n in 0..4 {
+            for row in 0..5 {
+                c.rect(x + 5 + n * 4 - row / 2, y + 7 + row, 2, 1, 0x584532);
+            }
+        }
+    }
     c.image()
 }

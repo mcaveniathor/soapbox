@@ -5,6 +5,40 @@ In Summit Supply, choose **Play** and pack for Pine Pass. Shift-click the rope.
 Right-click the rations to halve the stack, then Shift-click one half. Do
 the same for the flasks. The team leaves when its order matches exactly.
 
+For Icefall, click **Cut cloth** or use the cloth in the depot. Split the
+six bandages into two stacks and pack three. Buy and sell flasks from
+the depot with the shop buttons. Dispatching a team earns a level and
+guild standing. Spend a point on a guild parcel for an extra flask.
+
+## Check a shipment and craft supplies
+
+Use `bag.check_order(&lines, true)` to preview the exact shipment. Its
+`OrderIssue` names the first shortage or surplus. Repeat the check with
+`bag.fulfill(&lines, true)` in the authoritative rules to consume everything
+together. Pass `false` to allow spare goods. Locked slots are excluded.
+
+```rust,ignore
+let order = [(Supply::Rations, 4), (Supply::Flask, 2)];
+if pack.fulfill(&order, true).is_ok() {
+    rank.gain(100, &[100, 200, 300]);
+    guild.change(10);
+}
+```
+
+`Inventory::craft_batch` takes ingredients and products as slices of
+item/count pairs. With `resources` enabled, `Inventory::craft` accepts the
+same `Recipe` as a stockpile. Space freed by ingredients counts toward the
+result. A failed batch leaves every slot unchanged. Wrap the operation
+in `try_update` for limits such as pack weight.
+
+An `Offer` has finite stock and separate unit prices for buying and selling.
+The game schedules restocks. Use `Experience` for levels and skill points
+and one `Reputation` per faction for allies, enemies and neutral contacts.
+Summit Supply checks the guild relationship before taking a parcel from
+a `LootContainer`. Access and space are checked before the point is spent.
+For a shared chest, process each request on the host against the latest
+contents, including a check that the item in the requested slot still matches.
+
 ## Choose what owns the slots
 
 Enable `inventory` for rules, including servers. Put `Inventory<Supply>` on a
