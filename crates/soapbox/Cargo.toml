@@ -175,6 +175,18 @@ libc = { version = "0.2", optional = true }
 serde_json = "1"
 
 [[example]]
+name = "gyroscope"
+required-features = ["3d", "graphics"]
+
+[[example]]
+name = "lanterns"
+required-features = ["3d", "graphics"]
+
+[[example]]
+name = "afterglow"
+required-features = ["ray-tracing"]
+
+[[example]]
 name = "room"
 required-features = ["3d", "graphics"]
 

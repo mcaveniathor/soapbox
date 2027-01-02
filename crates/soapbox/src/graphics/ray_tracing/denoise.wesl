@@ -20,7 +20,8 @@
 // other glossy pixels of very similar brightness, in the finest pass only:
 // the reflection stays sharp.
 
-import bevy_pbr::deferred::types::unpack_24bit_normal;
+import bevy_pbr::deferred::types::{unpack_24bit_normal, unpack_flags, DEFERRED_FLAGS_FOG_ENABLED_BIT, DEFERRED_FLAGS_UNLIT_BIT};
+import bevy_pbr::render::{fog, mesh_view_types};
 import bevy_pbr::render::rgb9e5::rgb9e5_to_vec3_;
 import bevy_render::utils::octahedral_decode;
 import bevy_render::view::View;
@@ -47,6 +48,29 @@ struct Params {
 @group(0) @binding(8) var output_aux: texture_storage_2d<rgba32float, write>;
 @group(0) @binding(9) var<uniform> params: Params;
 
+@group(0) @binding(10) var<uniform> mist: mesh_view_types::Fog;
+@group(0) @binding(11) var<uniform> lights: mesh_view_types::Lights;
+
+// Solari skips the forward pass. Apply distance fog once, outside the lighting history.
+fn distance_fog(color: vec4<f32>, s: Surface) -> vec4<f32> {
+    var scattering = vec3(0.0);
+    if mist.directional_light_color.a > 0.0 {
+        let direction = normalize(s.position - view.world_position);
+        for (var i = 0u; i < lights.n_directional_lights; i++) {
+            let light = lights.directional_lights[i];
+            let alignment = max(dot(direction, light.direction_to_light), 0.0);
+            scattering += pow(alignment, mist.directional_light_exponent) * light.color.rgb * view.exposure;
+        }
+    }
+    switch mist.mode {
+        case mesh_view_types::FOG_MODE_LINEAR: { return fog::linear_fog(mist, color, s.distance, scattering); }
+        case mesh_view_types::FOG_MODE_EXPONENTIAL: { return fog::exponential_fog(mist, color, s.distance, scattering); }
+        case mesh_view_types::FOG_MODE_EXPONENTIAL_SQUARED: { return fog::exponential_squared_fog(mist, color, s.distance, scattering); }
+        case mesh_view_types::FOG_MODE_ATMOSPHERIC: { return fog::atmospheric_fog(mist, color, s.distance, scattering); }
+        default: { return color; }
+    }
+}
+
 const MAX_HISTORY: f32 = 32.0;
 const GLOSSY_HISTORY: f32 = 8.0;
 // Perceptual roughness below which a surface counts as glossy.
@@ -60,6 +84,7 @@ struct Surface {
     distance: f32,
     albedo: vec3<f32>,
     emissive: vec3<f32>,
+    flags: u32,
 }
 
 fn view_size() -> vec2<u32> {
@@ -85,6 +110,7 @@ fn load_surface(px: vec2<u32>, depth: f32) -> Surface {
         length(position - view.world_position),
         max(albedo, vec3(MIN_ALBEDO)),
         rgb9e5_to_vec3_(g.g),
+        unpack_flags(g.a),
     );
 }
 
@@ -200,7 +226,13 @@ fn atrous(@builtin(global_invocation_id) id: vec3<u32>) {
     if params.final_pass == 1u {
         let s = load_surface(px, depth);
         let old = textureLoad(view_target, px);
-        textureStore(view_target, px, vec4(filtered * s.albedo + s.emissive, old.a));
+        // Bevy stores an unlit material's base colour in the emissive channel.
+        let unlit = (s.flags & DEFERRED_FLAGS_UNLIT_BIT) != 0u;
+        var color = vec4(select(filtered * s.albedo + s.emissive, s.emissive, unlit), old.a);
+        if mist.mode != mesh_view_types::FOG_MODE_OFF && (s.flags & DEFERRED_FLAGS_FOG_ENABLED_BIT) != 0u {
+            color = distance_fog(color, s);
+        }
+        textureStore(view_target, px, color);
     } else {
         textureStore(output, px, vec4(filtered, center.a));
     }

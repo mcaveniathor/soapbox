@@ -16,6 +16,7 @@ use bevy::core_pipeline::core_3d::{main_opaque_pass_3d, main_transparent_pass_3d
 use bevy::core_pipeline::prepass::ViewPrepassTextures;
 use bevy::core_pipeline::schedule::{Core3d, Core3dSystems};
 use bevy::diagnostic::FrameCount;
+use bevy::pbr::{FogMeta, GpuFog, GpuLights, LightMeta, ViewFogUniformOffset, ViewLightsUniformOffset};
 use bevy::prelude::*;
 use bevy::render::camera::ExtractedCamera;
 use bevy::render::render_resource::binding_types::{
@@ -24,8 +25,8 @@ use bevy::render::render_resource::binding_types::{
 use bevy::render::render_resource::{
     BindGroupEntries, BindGroupLayoutDescriptor, BindGroupLayoutEntries, Buffer, BufferInitDescriptor, BufferUsages,
     CachedComputePipelineId, ComputePassDescriptor, ComputePipelineDescriptor, Extent3d, PipelineCache, ShaderStages,
-    StorageTextureAccess, TextureDescriptor, TextureDimension, TextureFormat, TextureSampleType, TextureUsages,
-    TextureView, TextureViewDescriptor,
+    ShaderType, StorageTextureAccess, TextureDescriptor, TextureDimension, TextureFormat, TextureSampleType,
+    TextureUsages, TextureView, TextureViewDescriptor,
 };
 use bevy::render::renderer::{RenderContext, RenderDevice, ViewQuery};
 use bevy::render::view::{ViewTarget, ViewUniform, ViewUniformOffset, ViewUniforms};
@@ -70,6 +71,7 @@ struct DenoisePipelines {
     atrous: CachedComputePipelineId,
     /// One `Params` uniform per blur pass.
     params: Vec<Buffer>,
+    no_fog: Buffer,
 }
 
 fn init_pipelines(
@@ -94,6 +96,8 @@ fn init_pipelines(
                 texture_storage_2d(LIGHTING_FORMAT, StorageTextureAccess::WriteOnly),
                 texture_storage_2d(SURFACE_FORMAT, StorageTextureAccess::WriteOnly),
                 uniform_buffer_sized(false, None),
+                uniform_buffer::<GpuFog>(true),
+                uniform_buffer::<GpuLights>(true),
             ),
         ),
     );
@@ -121,6 +125,12 @@ fn init_pipelines(
         })
         .collect();
     commands.insert_resource(DenoisePipelines {
+        // Bevy only allocates fog uniforms for cameras with DistanceFog. Mode zero is off.
+        no_fog: render_device.create_buffer_with_data(&BufferInitDescriptor {
+            label: Some("denoise_no_fog"),
+            contents: &vec![0; GpuFog::min_size().get() as usize],
+            usage: BufferUsages::UNIFORM,
+        }),
         temporal: pipeline("temporal"),
         atrous: pipeline("atrous"),
         layout,
@@ -173,15 +183,24 @@ fn prepare_textures(
 }
 
 fn denoise(
-    view: ViewQuery<(&ViewTarget, &ViewPrepassTextures, &ViewUniformOffset, &DenoiseTextures)>,
+    view: ViewQuery<(
+        &ViewTarget,
+        &ViewPrepassTextures,
+        &ViewUniformOffset,
+        &DenoiseTextures,
+        Option<&ViewFogUniformOffset>,
+        &ViewLightsUniformOffset,
+    )>,
     pipelines: Option<Res<DenoisePipelines>>,
     pipeline_cache: Res<PipelineCache>,
     view_uniforms: Res<ViewUniforms>,
+    fog: Res<FogMeta>,
+    lights: Res<LightMeta>,
     render_device: Res<RenderDevice>,
     frame: Res<FrameCount>,
     mut ctx: RenderContext,
 ) {
-    let (target, prepass, view_offset, t) = view.into_inner();
+    let (target, prepass, view_offset, t, fog_offset, light_offset) = view.into_inner();
     let Some(pipelines) = pipelines else { return };
     let (Some(temporal), Some(atrous), Some(gbuffer), Some(depth), Some(motion), Some(view_binding)) = (
         pipeline_cache.get_compute_pipeline(pipelines.temporal),
@@ -192,6 +211,14 @@ fn denoise(
         view_uniforms.uniforms.binding(),
     ) else {
         return;
+    };
+    let Some(light_binding) = lights.view_gpu_lights.binding() else { return };
+    let (fog_binding, fog_offset) = match fog_offset {
+        Some(offset) => {
+            let Some(binding) = fog.gpu_fogs.binding() else { return };
+            (binding, offset.offset)
+        }
+        None => (pipelines.no_fog.as_entire_binding(), 0),
     };
     let layout = pipeline_cache.get_bind_group_layout(&pipelines.layout);
     let main = target.get_unsampled_color_attachment().view;
@@ -219,6 +246,8 @@ fn denoise(
                 out,
                 out_surface,
                 params.as_entire_binding(),
+                fog_binding.clone(),
+                light_binding.clone(),
             )),
         )
     };
@@ -238,7 +267,7 @@ fn denoise(
     let (dx, dy) = (t.size.x.div_ceil(8), t.size.y.div_ceil(8));
     for (pipeline, bind_group) in &passes {
         pass.set_pipeline(pipeline);
-        pass.set_bind_group(0, bind_group, &[view_offset.offset]);
+        pass.set_bind_group(0, bind_group, &[view_offset.offset, fog_offset, light_offset.offset]);
         pass.dispatch_workgroups(dx, dy, 1);
     }
 }

@@ -37,6 +37,26 @@ Run these commands from the [v0.4.0 checkout](https://github.com/mcaveniathor/so
 follows the rules from player input to the host's decision and includes
 commands for testing them without a window.
 
+## Try a 3D scene
+
+Run these scenes from the current checkout.
+Each fits in one file under `crates/soapbox/examples/` and uses Bevy shapes
+without any asset files. Press Esc, then choose Settings to try the graphics options.
+
+| Scene | Command | What to try |
+| --- | --- | --- |
+| Gyroscope | `cargo run -p soapbox --example gyroscope` | Watch the brass rings turn around a glowing core. Turn off bloom to see the light that falls on the rings. |
+| Lanterns | `cargo run -p soapbox --example lanterns` | Follow the paper lanterns as they rise above the pines. Toggle fog to see how it separates the rows of trees. |
+| Afterglow | `cargo run -p soapbox --example afterglow -F ray-tracing` | On a supported GPU, toggle Ray tracing under Settings → Quality. Look for the offscreen light panels reflected in the spheres. |
+
+### Afterglow at Ultra
+
+| Ray tracing off | Ray tracing on |
+| :---: | :---: |
+| [![Three metal spheres under neon arches on a dark floor](docs/screenshots/afterglow-off.png)](docs/screenshots/afterglow-off.png) | [![Blue and orange panels reflected in the spheres, with the spheres reflected in the floor](docs/screenshots/afterglow-on.png)](docs/screenshots/afterglow-on.png) |
+
+Both shots use the same camera and lighting. Select either image to see it at full size.
+
 ## Start a game
 
 ```sh
