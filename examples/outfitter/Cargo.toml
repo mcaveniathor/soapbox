@@ -1,0 +1,18 @@
+[package]
+name = "outfitter"
+description = "Pack supplies for a mountain expedition with Soapbox."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+dev-tools = ["soapbox/dev-tools"]
+
+[dependencies]
+soapbox = { path = "../../crates/soapbox", default-features = false, features = ["inventory-ui", "2d", "default-font"] }
+bevy = { version = "0.20.1", default-features = false }
+
+[build-dependencies]
+soapbox-build = { path = "../../crates/soapbox-build" }

@@ -59,6 +59,8 @@ for how the game forwards its features to Soapbox.
 | Patrol, see and hear | `patrol`, `perception` | Combine guard routes with sight and noise checks. |
 | Fight or use abilities | `combat`, `abilities` | Choose health and reload rules, limited charges or both. |
 | Carry unique objects | `items` | Enables multiplayer even for local play. |
+| Organize slots and stacks | `inventory` | Works without a window. |
+| Draw inventory panels | `inventory-ui` | Includes `inventory` and `controls`. See [Inventories and hotbars](inventory.md). |
 | Count, convert or trade supplies | `resources` | Can run alone. Add items for carried containers. |
 | Mark official servers | `server-list` | Supply a listing URL to the game. |
 | Run matches without a player | `dedicated-server` | Includes direct connections and server configuration. |

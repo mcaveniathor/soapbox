@@ -33,7 +33,7 @@ if [[ "${1:-}" != quick ]]; then
     lint -p soapbox --no-default-features
     for features in \
         client controls graphics 2d 3d ray-tracing upscaling audio feel steam default-font dev-tools playtest \
-        multiplayer save-games client,save-games playtest,save-games abilities combat generation navigation patrol perception interactions interactions,controls items resources direct-connect server-list voice-chat physics-2d physics-3d \
+        multiplayer save-games client,save-games playtest,save-games abilities combat generation navigation patrol perception interactions interactions,controls items inventory inventory-ui resources direct-connect server-list voice-chat physics-2d physics-3d \
         dedicated-server service service-host \
         feel,2d feel,3d,audio client,steam client,multiplayer client,steam,multiplayer \
         client,service,direct-connect client,audio,steam,voice-chat \
@@ -46,6 +46,11 @@ if [[ "${1:-}" != quick ]]; then
     lint -p arena --no-default-features --features server
     lint -p arena --features steam,dev-tools
 fi
+lint -p outfitter --all-features
+cargo test -p outfitter
+cargo test -p soapbox --no-default-features --features inventory --test inventory
+cargo test -p soapbox --no-default-features --features inventory,playtest,items,direct-connect --test inventory
+cargo test -p soapbox --no-default-features --features inventory-ui --lib inventory_ui
 lint -p night-shift --all-features
 cargo test -p night-shift --bin night-shift
 cargo test -p night-shift --no-default-features

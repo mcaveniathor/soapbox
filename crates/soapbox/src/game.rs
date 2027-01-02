@@ -281,6 +281,8 @@ impl Game {
             .insert_resource(Time::<Fixed>::from_hz(self.ticks_per_second))
             .init_state::<Screen>()
             .add_plugins(client::ClientPlugin { theme: self.theme });
+        #[cfg(feature = "inventory-ui")]
+        app.add_plugins(crate::inventory_ui::plugin);
         #[cfg(feature = "steam")]
         if let Some(steam) = steam {
             app.add_plugins(steam);

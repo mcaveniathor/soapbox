@@ -6912,6 +6912,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "outfitter"
+version = "0.4.0"
+dependencies = [
+ "bevy",
+ "soapbox",
+ "soapbox-build",
+]
+
+[[package]]
 name = "owned_ttf_parser"
 version = "0.25.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -307,6 +307,18 @@ it changes hands.
 See [resource management](https://github.com/mcaveniathor/soapbox/blob/v0.4.0/docs/resources.md) for handling shortages, shared
 stock and online play.
 
+## Inventories and hotbars
+
+In a checkout with the inventory features, run `cargo run -p outfitter`
+to play **Summit Supply**. Split a stack of eight rations and send four
+to the expedition pack. Sort the depot by name and the hotbar keeps its order.
+
+Use `inventory` for an `Inventory<T>` on a player, chest or carried bag.
+Implement `Stackable` to set limits. Add `inventory-ui` and implement
+`InventoryLabel` to show the same slots in several views. The UI sends
+`InventoryRequest` events for game rules to check in `FixedUpdate`.
+See [Inventories and hotbars](docs/inventory.md) for bindings and setup.
+
 ## Save games
 
 Enable `save-games` and add `serde` with its `derive` feature. Choose what
@@ -742,6 +754,8 @@ everything that can do is still available.
 | `patrol` | | Loop or retrace a route, pause at stops and investigate distractions |
 | `interactions` | | Choose a nearby action and show why it may be blocked |
 | `items` | | Things that people pick up, carry, hand over and put down |
+| `inventory` | | Fixed slots, stack limits, splits, transfers and sorting |
+| `inventory-ui` | | Interactive grids, lists, hotbars and radial views. Includes `inventory` and `controls` |
 | `resources` | | Store, transfer, convert and trade supplies |
 | `direct-connect` | | Join by address, without Steam |
 | `voice-chat` | | Players talk to each other. Talking needs `steam` and listening needs `audio` |

@@ -1,6 +1,6 @@
 # Releasing Soapbox
 
-Publish `soapbox` and `soapbox-build` together. All four example games
+Publish `soapbox` and `soapbox-build` together. All example games
 and generated games stay private. The first public release was
 [`v0.3.0`](https://github.com/mcaveniathor/soapbox/tree/v0.3.0).
 Never reuse a published version or move an existing tag.

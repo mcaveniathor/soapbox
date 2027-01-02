@@ -68,6 +68,8 @@
 //! | `patrol` | Repeating routes with stops and investigations ([`patrol`]) |
 //! | `navigation` | Shortest paths, next steps and nearest reachable targets ([`navigation`]) |
 //! | `interactions` | Choose a nearby action and explain blocked ones ([`interactions`]) |
+//! | `inventory` | Slotted storage, stacks and transfers ([`inventory`]) |
+//! | `inventory-ui` | Interactive inventory views ([`inventory_ui`]) |
 //! | `items` | Things that people pick up, carry, hand over and put down ([`items`]) |
 //! | `resources` | Store, transfer, convert and trade supplies ([`resources`]) |
 //! | `direct-connect` | Join by address, without Steam |
@@ -105,6 +107,10 @@ pub mod generation;
 pub mod graphics;
 #[cfg(feature = "interactions")]
 pub mod interactions;
+#[cfg(feature = "inventory")]
+pub mod inventory;
+#[cfg(feature = "inventory-ui")]
+pub mod inventory_ui;
 #[cfg(feature = "items")]
 pub mod items;
 #[cfg(feature = "multiplayer")]
@@ -205,6 +211,12 @@ pub mod prelude {
     pub use crate::interactions::InteractionHint;
     #[cfg(feature = "interactions")]
     pub use crate::interactions::{Interactable, InteractionChoice, Interactions, Interactor, within_reach};
+    #[cfg(feature = "inventory")]
+    pub use crate::inventory::{Inventory, InventoryError, ItemStack, Stackable};
+    #[cfg(feature = "inventory-ui")]
+    pub use crate::inventory_ui::{
+        InventoryFocus, InventoryLabel, InventoryLayout, InventoryRequest, InventorySlot, InventoryView,
+    };
     #[cfg(feature = "items")]
     pub use crate::items::{Carrier, HANDS, Held, Item, Items};
     #[cfg(all(feature = "multiplayer", feature = "client"))]

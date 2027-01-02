@@ -65,6 +65,10 @@ patrol = []
 save-games = ["dep:serde", "dep:serde_json", "serde_json/raw_value", "dep:tempfile", "dep:thiserror"]
 # Things that people pick up, carry, hand over and put down.
 items = ["multiplayer"]
+# Slotted storage with bounded stacks and checked transfers.
+inventory = ["dep:serde", "dep:thiserror"]
+# Interactive views of inventories with rebindable controls.
+inventory-ui = ["inventory", "controls"]
 # Supplies that games store, move, use up and turn into other supplies.
 resources = []
 # Avian physics, also predicted and judged fairly online.

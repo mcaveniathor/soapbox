@@ -23,6 +23,7 @@
 - [Prediction and authority](multiplayer.md)
 - [A shot in Arena](shots.md)
 - [Carrying items](items.md)
+- [Inventories and hotbars](inventory.md)
 - [Resource management](resources.md)
 - [Trading supplies](economy.md)
 

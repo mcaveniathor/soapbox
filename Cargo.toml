@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/soapbox", "crates/soapbox-build", "examples/arena", "examples/salvage", "examples/town", "examples/night-shift"]
+members = ["crates/soapbox", "crates/soapbox-build", "examples/arena", "examples/salvage", "examples/town", "examples/night-shift", "examples/outfitter"]
 # starter/ is a cargo-generate template: its manifest has a placeholder for
 # the name. tools/starter.sh makes a game from it in target/.
 exclude = ["starter", "target"]

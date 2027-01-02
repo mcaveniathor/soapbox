@@ -12,13 +12,14 @@ Soapbox is a library on top of Bevy: menus, saved settings, graphics, sound, Ste
 | `examples/salvage` | Drift Salvage, a cooperative repair game with shared cargo and tools |
 | `examples/town` | Alder Bay, a single-player city builder with roads, production and saved towns |
 | `examples/night-shift` | Night Shift, a cooperative heist with generated rooms, guard patrols and crew abilities |
+| `examples/outfitter` | Summit Supply, a packing game with stacks, a depot grid, a list and a hotbar |
 | `starter/` | The `cargo-generate` template for new games. Not in the workspace |
 | `docs/SUMMARY.md` | The Soapbox Book. [Guide for agents editing games](docs/agents.md) is also published as `llms.txt` |
 | `docs/relay/` | Source files shared by the book's tutorial and its tests |
 | `docs/servers.md` | Running servers, the service and browser builds |
 
 For a release, follow [the release guide](docs/releasing.md). The workspace,
-starter, READMEs and versioned links must agree. All four example games stay private.
+starter, READMEs and versioned links must agree. All example games stay private.
 
 ## Check a change
 
@@ -40,6 +41,7 @@ python3 tools/check_recipes.py   # published book recipes (Python 3.11+, network
 - `tests/shots.rs`, `tests/projectiles.rs` and `tests/nearby.rs` need physics in two dimensions only, so `--all-features` skips them: `cargo test -p soapbox --no-default-features --features playtest,direct-connect,physics-2d --test nearby --test shots --test projectiles`.
 - Test rules with `Playtest` (`src/playtest.rs`): no window, no waiting, and the same every time. `examples/arena/tests/rules.rs` shows how, and `cargo test -p arena --no-default-features --test rules` runs it.
 - Exercise client input without a window with `cargo test -p arena --lib controls::tests` and `cargo test -p town --bin town`. For the other games, run `cargo test -p town --no-default-features --test rules`, `cargo test -p salvage --no-default-features --test rules` and `cargo test -p night-shift --no-default-features`. The guest tests need local ports.
+- Check slotted storage with `cargo test -p soapbox --no-default-features --features inventory --test inventory`, views with `cargo test -p soapbox --no-default-features --features inventory-ui --lib inventory_ui` and the packing game with `cargo test -p outfitter`.
 - Who carries what is in `src/items.rs`, and `cargo test -p soapbox --no-default-features --features playtest,items --test items` checks it.
 - Test online play with `Playtest::online` (`src/playtest/online.rs`), which hosts on a free port and lets the others join. These tests run in real time and take seconds each, so use them only for what needs a second player.
 - Check stocks, trades and online item handoffs with `cargo test -p soapbox --no-default-features --features playtest,resources,items,direct-connect --test resources --test items`. The online cases need local ports.
