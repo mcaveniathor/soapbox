@@ -48,7 +48,7 @@
 //!
 //! | Feature | Adds |
 //! | --- | --- |
-//! | (none) | [`Game::build_dedicated`], [`Screen`], [`rng`], [`cues`], [`gameplay`]: runs with no window |
+//! | (none) | [`Game::build_dedicated`], [`Screen`], [`rng`], [`mod@cues`], [`gameplay`]: runs with no window |
 //! | `client` (default) | A window, saved settings, menus, pause and gamepad support ([`client`]) |
 //! | `controls` | Keys that players can change, and prompts that show them ([`client::Control`]) |
 //! | `graphics` (default) | Quality and effects settings, presets, FPS counter ([`graphics`]) |
@@ -70,7 +70,7 @@
 //! | `interactions` | Choose a nearby action and explain blocked ones ([`interactions`]) |
 //! | `inventory` | Slotted storage, stacks and transfers ([`inventory`]) |
 //! | `inventory-ui` | Interactive inventory views ([`inventory_ui`]) |
-//! | `items` | Things that people pick up, carry, hand over and put down ([`items`]) |
+//! | `items` | Things that people pick up, carry, hand over and put down ([`mod@items`]) |
 //! | `resources` | Store, transfer, convert and trade supplies ([`resources`]) |
 //! | `direct-connect` | Join by address, without Steam |
 //! | `voice-chat` | Players talk to each other. Talking needs `steam`, hearing needs `audio` ([`multiplayer::Voice`]) |
@@ -178,11 +178,17 @@ pub mod prelude {
     #[cfg(feature = "multiplayer")]
     pub use crate::replicate;
     #[cfg(feature = "resources")]
-    pub use crate::resources::{ExchangeError, Recipe, StockError, Stockpile, TradeOffer, TradeShortages};
+    pub use crate::resources::{
+        CraftError, CraftingStation, ExchangeError, Recipe, StaticRecipe, StaticTradeOffer, StockError, Stockpile,
+        TradeOffer, TradeShortages,
+    };
     pub use crate::rng::{Rng, Seed};
     #[cfg(feature = "client")]
     pub use crate::settings;
     pub use crate::{Game, GameInfo, PlayCommands, Screen};
+    pub use crate::{charges, cooldown, cues, lifetime, loot_table, movement_input, player_owned};
+    #[cfg(feature = "resources")]
+    pub use crate::{recipes, trades};
     #[doc(no_inline)]
     pub use bevy::prelude::*;
 
@@ -212,11 +218,16 @@ pub mod prelude {
     #[cfg(feature = "interactions")]
     pub use crate::interactions::{Interactable, InteractionChoice, Interactions, Interactor, within_reach};
     #[cfg(feature = "inventory")]
-    pub use crate::inventory::{Inventory, InventoryError, ItemStack, Stackable};
+    pub use crate::inventory::{
+        Durable, Inventory, InventoryError, InventoryFilter, ItemSpec, ItemStack, SortableItem, Stackable, Valuable,
+        Weighable,
+    };
     #[cfg(feature = "inventory-ui")]
     pub use crate::inventory_ui::{
         InventoryFocus, InventoryLabel, InventoryLayout, InventoryRequest, InventorySlot, InventoryView,
     };
+    #[cfg(feature = "inventory")]
+    pub use crate::items;
     #[cfg(feature = "items")]
     pub use crate::items::{Carrier, HANDS, Held, Item, Items};
     #[cfg(all(feature = "multiplayer", feature = "client"))]

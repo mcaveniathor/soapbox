@@ -16,6 +16,11 @@
 //! # Ok::<(), InventoryError>(())
 //! ```
 
+mod catalog;
+mod properties;
+pub use catalog::ItemSpec;
+pub use properties::{Durable, InventoryFilter, SortableItem, Valuable, Weighable};
+
 use InventoryError::*;
 use bevy::prelude::Component;
 use serde::{Deserialize, Serialize};
@@ -89,6 +94,9 @@ pub enum InventoryError {
     /// Wrong destination for this operation.
     #[error("incompatible slots")]
     Incompatible,
+    /// A container filter rejected the proposed contents.
+    #[error("inventory filter rejected the change")]
+    Rejected,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

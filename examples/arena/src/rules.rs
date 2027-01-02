@@ -47,11 +47,7 @@ pub struct Health(pub u8);
 #[derive(Component, Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
 pub struct Points(pub u32);
 
-impl PlayerOwned for Fighter {
-    fn player_slot(&self) -> usize {
-        self.slot
-    }
-}
+player_owned!(Fighter, slot);
 
 /// Carry the relevant part of a query through a nearest-fighter search.
 pub(crate) struct FighterTarget<T> {
@@ -280,14 +276,7 @@ impl HasCharges for Gun {
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
 pub struct Speed(pub u32);
 
-impl HasLifetime for Speed {
-    fn ticks_left(&self) -> u32 {
-        self.0
-    }
-    fn set_ticks_left(&mut self, ticks: u32) {
-        self.0 = ticks;
-    }
-}
+lifetime!(Speed, 0);
 
 /// Movement bonuses affect speed before the input is applied.
 #[derive(PartialEq, Eq)]
@@ -329,15 +318,7 @@ pub enum PickupKind {
 #[derive(Component)]
 struct DiscardAfter(u32);
 
-impl HasLifetime for DiscardAfter {
-    fn ticks_left(&self) -> u32 {
-        self.0
-    }
-
-    fn set_ticks_left(&mut self, ticks: u32) {
-        self.0 = ticks;
-    }
-}
+lifetime!(DiscardAfter, 0);
 
 /// Pads restock. A dropped carbine can be picked up once.
 #[derive(Component, Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
@@ -347,19 +328,7 @@ pub struct Pickup {
     wait: u32,
 }
 
-impl HasCooldown for Pickup {
-    fn remaining(&self) -> u32 {
-        self.wait
-    }
-
-    fn set_remaining(&mut self, ticks: u32) {
-        self.wait = ticks;
-    }
-
-    fn duration(&self) -> u32 {
-        64 * 8
-    }
-}
+cooldown!(Pickup, wait, 64 * 8);
 
 /// Someone fired. A [`Cue`] by their fighter.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
@@ -432,13 +401,7 @@ pub struct Steer {
     pub drop_carbine: bool,
 }
 
-impl MovementInput for Steer {
-    type Direction = Vec2;
-
-    fn direction(&self) -> Vec2 {
-        self.go
-    }
-}
+movement_input!(Steer, go, Vec2);
 
 /// Someone went down.
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -456,7 +419,7 @@ pub struct RoundOver {
 
 pub fn plugin(app: &mut App) {
     replicate!(app; Fighter, Health, Shield, Points, Round, Pickup, Gun => predict(), Boosts => predict());
-    app.add_cue::<Shot>().add_cue::<Struck>().add_cue::<Supplies>();
+    cues!(app; Shot, Struck, Supplies);
     app.add_player_input::<Steer>()
         .add_server_message::<Down>()
         .add_message::<RoundOver>()

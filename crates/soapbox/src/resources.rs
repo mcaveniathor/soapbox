@@ -32,6 +32,11 @@
 //! `app.component::<Stockpile<Supply>>().replicate()` on every copy.
 //! The container's replication target decides who sees its contents.
 
+mod definitions;
+mod station;
+pub use definitions::{StaticRecipe, StaticTradeOffer};
+pub use station::{CraftError, CraftingStation};
+
 use std::collections::BTreeMap;
 use std::fmt;
 

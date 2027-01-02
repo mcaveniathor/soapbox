@@ -1,4 +1,4 @@
-//! What makes a [cue](crate::cues) felt: the camera shakes, the gamepad
+//! What makes a [cue](mod@crate::cues) felt: the camera shakes, the gamepad
 //! rumbles, the screen flashes, particles fly and a sound plays.
 //!
 //! ```no_run

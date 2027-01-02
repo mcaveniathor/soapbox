@@ -2,66 +2,38 @@
 use Supply::*;
 use soapbox::prelude::*;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Supply {
-    Rope,
-    Rations,
-    Flask,
-    Stove,
-    Flare,
-    Bandage,
-    Boots,
-    Map,
-}
-
-impl Stackable for Supply {
-    fn max_stack(&self) -> u32 {
-        match self {
-            Rations | Bandage => 8,
-            Flask | Flare => 4,
-            _ => 1,
-        }
+items! {
+    enum Supply {
+        Rope { weight: 2000, value: 75, category: "Gear", accent: GEAR, tooltip: "50 m of climbing rope" },
+        Rations { weight: 300, value: 8, stack: 8, category: "Food", accent: FOOD, tooltip: "One day of food per climber" },
+        Flask { weight: 1000, value: 10, stack: 4, category: "Food", accent: FOOD, tooltip: "One litre of drinking water" },
+        Stove { weight: 600, value: 40, category: "Gear", accent: GEAR, tooltip: "Compact gas stove" },
+        Flare { weight: 150, value: 6, stack: 4, category: "Rescue", accent: RESCUE, tooltip: "Emergency signal" },
+        Bandage { weight: 80, value: 4, stack: 8, category: "Rescue", accent: RESCUE, tooltip: "Sterile field dressing" },
+        Boots { weight: 1200, value: 90, category: "Gear", accent: GEAR, tooltip: "Insulated boots with crampons" },
+        Map { weight: 50, value: 12, category: "Gear", accent: GEAR, tooltip: "Survey map of the north ridge" },
     }
 }
+const GEAR: [u8; 3] = [108, 225, 193];
+const FOOD: [u8; 3] = [255, 200, 103];
+const RESCUE: [u8; 3] = [255, 131, 109];
 
-impl InventoryLabel for Supply {
-    fn label(&self) -> &str {
-        match self {
-            Rope => "Rope",
-            Rations => "Rations",
-            Flask => "Flask",
-            Stove => "Stove",
-            Flare => "Flare",
-            Bandage => "Bandage",
-            Boots => "Boots",
-            Map => "Map",
-        }
+// Quick transfers group supplies together. Dragging still allows manual placement.
+impl SortableItem for Supply {
+    type Key = (&'static str, &'static str);
+    fn sort_key(&self) -> Self::Key {
+        let spec = self.item_spec();
+        (spec.category, spec.label)
     }
-    fn category(&self) -> &str {
-        match self {
-            Rations | Flask => "Food",
-            Flare | Bandage => "Rescue",
-            _ => "Gear",
-        }
-    }
-    fn accent(&self) -> Color {
-        match self {
-            Rations | Flask => GOLD,
-            Flare | Bandage => CORAL,
-            _ => MINT,
-        }
-    }
-    fn tooltip(&self) -> &str {
-        match self {
-            Rope => "50 m of climbing rope",
-            Rations => "One day of food per climber",
-            Flask => "One litre of drinking water",
-            Stove => "Compact gas stove",
-            Flare => "Emergency signal",
-            Bandage => "Sterile field dressing",
-            Boots => "Insulated boots with crampons",
-            Map => "Survey map of the north ridge",
-        }
+}
+
+const LOAD_LIMIT: u64 = 6000;
+struct PackLimit;
+impl InventoryFilter<Supply> for PackLimit {
+    fn accepts(&self, current: &Inventory<Supply>, pack: &Inventory<Supply>) -> bool {
+        // A lower limit should still allow unloading an old pack.
+        let load = pack.total_weight();
+        load <= u128::from(LOAD_LIMIT) || load <= current.total_weight()
     }
 }
 
@@ -125,6 +97,7 @@ fn depot() -> Inventory<Supply> {
 
 #[derive(Component)]
 enum Readout {
+    Load,
     Manifest,
     Instructions,
     Hint,
@@ -162,7 +135,7 @@ fn open(mut commands: Commands, ui: Res<Ui>) {
                         ));
                     });
                     row.spawn(column(37.)).with_children(|col| {
-                        col.spawn(text("02    /    EXPEDITION PACK", 16., GOLD));
+                        col.spawn((Readout::Load, text("", 16., GOLD)));
                         let mut list = InventoryView::new::<Supply>(pack, InventoryLayout::List).transfer_to(depot);
                         list.order = 1;
                         col.spawn((full(), list));
@@ -206,8 +179,11 @@ fn pack(mut lodge: ResMut<Lodge>, mut bags: Query<&mut Inventory<Supply>>) {
             }
             other => other,
         };
-        if let Err(error) = action.apply(&mut bags) {
+        if let Err(error) =
+            action.apply_filtered(&mut bags, |owner, old, bag| owner != lodge.pack || PackLimit.accepts(old, bag))
+        {
             lodge.notice = match error {
+                InventoryError::Rejected => "Over the 6 kg limit. Split the stack or return supplies.",
                 InventoryError::Full => "No room. Move a stack back or merge two smaller stacks.",
                 InventoryError::Locked => "That slot is reserved.",
                 _ => "That stack changed. Select it again.",
@@ -216,7 +192,11 @@ fn pack(mut lodge: ResMut<Lodge>, mut bags: Query<&mut Inventory<Supply>>) {
             continue;
         }
         lodge.notice.clear();
-        if dispatch(&mut bags.get_mut(lodge.pack).unwrap(), lodge.trip) {
+        let mut expedition = bags.get_mut(lodge.pack).unwrap();
+        if matches!(action, InventoryRequest::Transfer(_,target) if target==lodge.pack) {
+            expedition.sort();
+        }
+        if dispatch(&mut expedition, lodge.trip) {
             lodge.notice = format!("{} dispatched!", ORDERS[lodge.trip].0);
             lodge.trip += 1;
         }
@@ -233,7 +213,14 @@ fn status(
         return;
     };
     for (mut label, manifest) in &mut labels {
-        let line = if matches!(manifest, Readout::Manifest) {
+        let line = if matches!(manifest, Readout::Load) {
+            format!(
+                "02   /   PACK      {:.2} / {} kg     ·     ${}",
+                pack.total_weight() as f32 / 1000.,
+                LOAD_LIMIT / 1000,
+                pack.total_value()
+            )
+        } else if matches!(manifest, Readout::Manifest) {
             ORDERS.get(lodge.trip).map_or_else(
                 || "All three teams are on the trail!   Esc to return to the menu".into(),
                 |(name, items)| {
@@ -253,7 +240,7 @@ fn status(
                         extra.item().label()
                     )
                 } else if let Some((item, n)) = order.iter().find(|(item, n)| pack.available(item) > u64::from(*n)) {
-                    format!("Too much {}. Split the stack and keep {n} in the pack.", item.label())
+                    format!("Split the {} stack and keep {n} in the pack.", item.label())
                 } else {
                     "Pack the exact order to send the team out. Each count shows packed / required.".into()
                 }
@@ -299,6 +286,16 @@ mod tests {
             assert_eq!(app.world().resource::<Lodge>().trip, trip + 1);
             assert_eq!(app.world().get::<Inventory<Supply>>(bag).unwrap().stacks().count(), 0);
         }
+    }
+
+    #[test]
+    fn an_overloaded_pack_can_be_unloaded_but_cannot_get_heavier() {
+        let mut bag = Inventory::new(5);
+        bag.insert(Flask, 8).unwrap();
+        assert_eq!(bag.try_update(&PackLimit, |b| b.insert(Map, 1)), Err(InventoryError::Rejected));
+        bag.try_update(&PackLimit, |b| b.consume(&Flask, 1)).unwrap();
+        assert_eq!(bag.total_weight(), 7000);
+        assert_eq!(bag.total_value(), 70);
     }
 
     #[test]

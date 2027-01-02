@@ -184,7 +184,7 @@ pub(super) fn setup(mut commands: Commands, saved: Option<Res<Checkpoint>>) {
         }
     }
     if state.traded {
-        cargo.trade(&mut shop, &PatchOffer).unwrap();
+        cargo.trade(&mut shop, &PATCH_OFFER).unwrap();
     }
     let mut gear = None;
     for (kind, location) in [(Kind::Can, state.can), (Kind::Spanner, Some(state.spanner))] {

@@ -127,27 +127,62 @@ impl InventoryRequest {
         self,
         bags: &mut Query<&mut Inventory<T>>,
     ) -> Result<(), InventoryError> {
+        self.apply_inner(bags, None)
+    }
+
+    /// Stage the operation and check each resulting container before committing it.
+    /// The callback receives the owner, current inventory and proposed inventory.
+    /// Return false to reject the whole operation, including a partial transfer.
+    /// Still check player permissions before calling this method.
+    pub fn apply_filtered<T: Stackable + Send + Sync + 'static>(
+        self,
+        bags: &mut Query<&mut Inventory<T>>,
+        accepts: impl Fn(Entity, &Inventory<T>, &Inventory<T>) -> bool,
+    ) -> Result<(), InventoryError> {
+        self.apply_inner(bags, Some(&accepts))
+    }
+
+    fn apply_inner<T: Stackable + Send + Sync + 'static>(
+        self,
+        bags: &mut Query<&mut Inventory<T>>,
+        filter: Option<&dyn Fn(Entity, &Inventory<T>, &Inventory<T>) -> bool>,
+    ) -> Result<(), InventoryError> {
         use InventoryError::InvalidSlot;
         use InventoryRequest::*;
-        match self {
-            Move(a, b) if a.owner == b.owner => {
-                bags.get_mut(a.owner).map_err(|_| InvalidSlot)?.move_slot(a.index, b.index)
-            }
-            Move(a, b) => {
-                let [mut from, mut to] = bags.get_many_mut([a.owner, b.owner]).map_err(|_| InvalidSlot)?;
-                from.move_to(a.index, &mut to, b.index)
-            }
-            Split(a, b) if a.owner == b.owner => {
-                let mut bag = bags.get_mut(a.owner).map_err(|_| InvalidSlot)?;
-                let n = bag.at(a.index).ok_or(InventoryError::Empty)?.count() / 2;
-                bag.split(a.index, b.index, n)
-            }
-            Transfer(a, b) => {
-                let [mut from, mut to] = bags.get_many_mut([a.owner, b]).map_err(|_| InvalidSlot)?;
-                from.transfer_partial(a.index, &mut to).map(|_| ())
-            }
-            Use(_) => Err(InventoryError::Incompatible),
+        let (a, b) = match self {
+            Move(a, b) | Split(a, b) => (a.owner, b.owner),
+            Transfer(a, b) => (a.owner, b),
+            Use(_) => return Err(InventoryError::Incompatible),
+        };
+        if a == b {
+            let mut bag = bags.get_mut(a).map_err(|_| InvalidSlot)?;
+            let change = |bag: &mut Inventory<T>| match self {
+                Move(from, to) => bag.move_slot(from.index, to.index),
+                Split(from, to) => {
+                    let n = bag.at(from.index).ok_or(InventoryError::Empty)?.count() / 2;
+                    bag.split(from.index, to.index, n)
+                }
+                _ => Err(InvalidSlot),
+            };
+            return match filter {
+                Some(check) => bag.try_update(&|old: &Inventory<T>, next: &Inventory<T>| check(a, old, next), change),
+                None => change(&mut bag),
+            };
+        }
+        let [mut from, mut to] = bags.get_many_mut([a, b]).map_err(|_| InvalidSlot)?;
+        let change = |from: &mut Inventory<T>, to: &mut Inventory<T>| match self {
+            Move(source, target) => from.move_to(source.index, to, target.index),
+            Transfer(source, _) => from.transfer_partial(source.index, to).map(|_| ()),
             _ => Err(InvalidSlot),
+        };
+        match filter {
+            Some(check) => from.try_exchange(
+                &mut to,
+                &|old: &Inventory<T>, next: &Inventory<T>| check(a, old, next),
+                &|old: &Inventory<T>, next: &Inventory<T>| check(b, old, next),
+                change,
+            ),
+            None => change(&mut from, &mut to),
         }
     }
 }

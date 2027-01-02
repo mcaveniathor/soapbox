@@ -112,6 +112,35 @@ match station.convert(&[(Scrap, 3), (Fuel, 1)], &[(Kit, 1)]) {
 - To pour as much as possible, transfer the minimum of the request, the
   source amount and the destination's room. Use two distinct entities.
 
+## Declare fixed recipes and trades
+
+Use the supply enum above. Each left side lists what the caller spends.
+The right side lists what the caller makes or receives.
+
+```rust
+recipes! { Supply { REPAIR: [Scrap => 3, Fuel => 1] => [Kit => 1] } }
+trades! { Supply { REFUEL: [Scrap => 2] => [Fuel => 1] } }
+
+struct Workshop { powered: bool }
+
+impl CraftingStation<Supply> for Workshop {
+    type Batch = StaticRecipe<Supply>;
+    fn recipes(&self) -> &[Self::Batch] { &[REPAIR] }
+    fn allows(&self, _: &Self::Batch) -> bool { self.powered }
+}
+```
+
+Use `workshop.craftable(&station)` to list each available recipe with its
+original index. A player may choose after the power goes out. Call
+`workshop.craft_at(index, &mut station)` to recheck the station, ingredients
+and output space. An error leaves the supplies intact. Keep indices stable.
+Drift Salvage checks the pilot still holds the spanner on the final tick.
+
+For the trade, use `station.can_trade(&other, &REFUEL)` to preview and
+`station.trade(&mut other, &REFUEL)` to commit. You can also construct
+`StaticRecipe` and `StaticTradeOffer` directly, or implement `Recipe` and
+`TradeOffer` when the quantities change at runtime.
+
 ## Running the station
 
 **Game rules.** In `FixedUpdate`, apply deliveries first. On production ticks,

@@ -38,6 +38,7 @@ mod actions;
 mod equipment;
 mod intercept;
 mod loot;
+mod macros;
 mod objectives;
 mod pickups;
 mod regeneration;

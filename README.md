@@ -409,6 +409,26 @@ Headless games can set the same resource directly. The timer defaults to
 Drift Salvage uses slot 0 for manual saves and slot 1 for autosaves. On
 resume, the host loads once and replicates the resulting mission to the crew.
 
+## Shortcuts for fixed rules
+
+These macros are in `soapbox::prelude`. Use them with concrete types and
+named or numbered fields. For generic implementations, computed values or
+custom setters, implement the same traits directly.
+
+| Example | What it supplies |
+| --- | --- |
+| `player_owned!(Pilot, slot);` | The owner's `usize` slot |
+| `movement_input!(Fly, 0, Vec2);` | The direction in a tuple field |
+| `lifetime!(Speed, 0);` | A remaining lifetime in `u32` ticks |
+| `cooldown!(Pickup, wait, 8 * 64);` | A `u32` counter with a constant duration |
+| `charges!(Shield, cells, 2);` | A `u32` count with a constant capacity and clamped writes |
+| `cues!(app; Shot, Struck, Supplies);` | Cue registration in the same order on every copy |
+| `loot_table! { Clearing: () { entries: guaranteed((), 2..=5) } }` | Alder Bay's timber reward |
+
+With `inventory`, use [`items!`](docs/inventory.md) for fixed item properties.
+With `resources`, [`recipes!` and `trades!`](docs/resources.md) declare
+constants for a stockpile. See Summit Supply and Drift Salvage for complete games.
+
 ## Gameplay traits
 
 Implement these traits on the components your game already uses. Import
@@ -442,6 +462,11 @@ them from `soapbox::prelude`. The rules work without a window.
 | `StatusEffect` | A kind, a lifetime and a stacking policy | `apply_effect` can replace, refresh, extend, stack or ignore repeated effects. `tick_effects` removes expired ones |
 | `StatModifier` | A stat ID and a flat, percentage or multiplicative change | `modified_stat` combines matching modifiers and clamps the result |
 | `HasProgress` | A fraction from zero to one | `percent`, `is_complete` and, with `2d`, a sprite bar for each value |
+| `Weighable`, `Valuable` | Unit weight and price | Stack and inventory totals, load fraction and room under a weight limit |
+| `Durable` | Condition and maximum points | Wear, repair and breakage checks on a single tool |
+| `InventoryFilter` | Allowed contents | Validate the result of a change or both sides of an exchange |
+| `SortableItem` | Preferred sort key | Stable physical ordering of unlocked slots |
+| `CraftingStation` | Recipes and station requirements | List craftable batches and check again before spending |
 | `Recipe` | Ingredients and products for one batch | With `resources`, a stockpile can list shortages, preview and craft |
 | `TradeOffer` | What one side gives and receives | With `resources`, `missing_for_trade` lists shortages on both sides, `can_trade` checks space too and `trade` exchanges the full amounts |
 | `Interactor` | A position and reach | With `interactions`, `within_reach` checks one target and `Interactions::for_actor` starts a search |

@@ -211,11 +211,7 @@ pub struct Runner {
     pub at: Vec2,
 }
 
-impl PlayerOwned for Runner {
-    fn player_slot(&self) -> usize {
-        self.slot
-    }
-}
+player_owned!(Runner, slot);
 
 impl Ease for Runner {
     fn interpolating_curve_unbounded(from: Self, to: Self) -> impl Curve<Self> {
@@ -227,12 +223,7 @@ impl Ease for Runner {
 #[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default, MapEntities)]
 pub struct Walk(pub Vec2);
 
-impl MovementInput for Walk {
-    type Direction = Vec2;
-    fn direction(&self) -> Vec2 {
-        self.0
-    }
-}
+movement_input!(Walk, 0, Vec2);
 
 /// One press from a player.
 #[derive(Clone, Copy, Serialize, Deserialize, Debug)]

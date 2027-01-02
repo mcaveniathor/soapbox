@@ -45,11 +45,60 @@ changes, including physical sorting with `sort_by_key` and compaction.
 Inventories serialize when their contents do. Loading rejects empty or
 oversized stacks. Migrate older saves before lowering a stack limit.
 
+## Define a catalog and restrict a pack
+
+For a fixed list of interchangeable supplies, `items!` can replace the
+enum and trait implementations above and below. Summit Supply measures
+weight in grams and value in whole dollars.
+
+```rust
+use soapbox::prelude::*;
+
+items! {
+    enum Supply {
+        Rope { weight: 2000, value: 75, category: "Gear" },
+        Rations { stack: 8, weight: 300, value: 8, category: "Food" },
+        Map,
+    }
+}
+
+fn pack_rope(pack: &mut Inventory<Supply>) -> Result<(), InventoryError> {
+    let fits = |old: &Inventory<Supply>, bag: &Inventory<Supply>| {
+        bag.total_weight() <= 6000 || bag.total_weight() <= old.total_weight()
+    };
+    pack.try_update(&fits, |bag| bag.insert(Supply::Rope, 1))
+}
+```
+
+A bare variant weighs and costs zero and fits one per slot. Override
+`label`, `tooltip` or `accent` (three sRGB bytes) to customize its panel.
+Use `total_value()` for the full load, `encumbrance(6000)` for its fraction
+of the limit and `room_under(&Supply::Rations, 6000)` for how many more fit.
+Locked slots contribute to both totals.
+
+A closure or an `InventoryFilter` can inspect every slot. `try_update` and
+`try_exchange` clone the affected inventories and commit only if the change
+and all filters succeed. Keep other side effects outside the closure.
+For UI requests, use `request.apply_filtered(&mut bags, accepts)`, where
+`accepts` takes the container entity, current inventory and proposed inventory. A filter
+applies to one call and returns `InventoryError::Rejected` on refusal. Use it on every path that needs the restriction.
+A rejected quick transfer leaves both containers intact. Split off a smaller
+stack to move less. Implement `SortableItem` and call `sort()` for a shared
+physical order. Summit Supply sorts quick transfers and leaves drag placement alone.
+
+For tools with individual condition, implement `Durable` on a game type
+that stores remaining points. Use `wear(slot, points)` and `repair(slot, points)`
+on its inventory. Each returns the points actually changed. Split off one
+unit first if the slot holds several. Use `is_broken()` and `condition()` on
+the item for rules and displays.
+Run `cargo run -p outfitter --example repair` to see a returned pair of boots
+rejoin a stack after its tread is restored.
+
 ## Show two views of the same slots
 
 Enable `inventory-ui` on the client. It includes `inventory` and `controls`.
 Register `app.add_plugins(soapbox::inventory_ui::views::<Supply>)` after
-`Game::build`. Implement `InventoryLabel` on the game type.
+`Game::build`. Implement `InventoryLabel` on the game type. Skip this implementation when using `items!`, which supplies it automatically.
 
 ```rust
 impl InventoryLabel for Supply {

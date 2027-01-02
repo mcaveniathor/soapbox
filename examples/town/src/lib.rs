@@ -120,14 +120,7 @@ impl TriggerZone for ParkArea {
     }
 }
 
-struct Clearing;
-impl LootTable for Clearing {
-    type Item = ();
-    fn entries(&self) -> &[LootEntry<()>] {
-        const TIMBER: [LootEntry<()>; 1] = [LootEntry::guaranteed((), 2..=5)];
-        &TIMBER
-    }
-}
+loot_table! { Clearing: () { entries: guaranteed((), 2..=5) } }
 
 /// How fast the simulation runs while the player builds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

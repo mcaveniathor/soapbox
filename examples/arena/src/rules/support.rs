@@ -14,17 +14,7 @@ impl Default for Shield {
     }
 }
 
-impl HasCharges for Shield {
-    fn charges(&self) -> u32 {
-        self.cells
-    }
-    fn capacity(&self) -> u32 {
-        2
-    }
-    fn set_charges(&mut self, charges: u32) {
-        self.cells = charges.min(self.capacity());
-    }
-}
+charges!(Shield, cells, 2);
 
 impl HasProgress for Shield {
     fn progress(&self) -> f32 {

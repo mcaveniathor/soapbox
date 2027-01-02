@@ -113,3 +113,101 @@ fn guests_see_split_stacks_follow_a_carried_bag() {
         })
     });
 }
+
+items! {
+    #[derive(Serialize,Deserialize)]
+    enum Kit {
+        Map,
+        Lamp { weight:300, value:8, label:"Oil lamp" },
+        Fuel { weight:200, value:2, stack:4, category:"Supplies" },
+        Lead { weight:u64::MAX, value:u64::MAX, stack:2 },
+    }
+}
+
+#[test]
+fn weight_limits_include_locked_slots_and_zero_weight_items_still_need_space() {
+    let mut bag = Inventory::new(4);
+    assert_eq!(bag.encumbrance(0), 0.);
+    bag.insert(Kit::Lamp, 1).unwrap();
+    bag.set_locked(0, true).unwrap();
+    bag.insert(Kit::Fuel, 5).unwrap();
+    assert_eq!(bag.total_weight(), 1300);
+    assert_eq!(bag.total_value(), 18);
+    assert_eq!(bag.encumbrance(650), 2.);
+    assert_eq!(bag.room_under(&Kit::Fuel, 1299), 0);
+    assert_eq!(bag.room_under(&Kit::Fuel, 1700), 2);
+    assert_eq!(bag.room_under(&Kit::Map, 1300), 1);
+    bag.insert(Kit::Lead, 2).unwrap();
+    assert_eq!(bag.total_value(), 18 + 2 * u128::from(u64::MAX));
+    assert_eq!(bag.room_under(&Kit::Map, u64::MAX), 0);
+    assert_eq!(bag.total_weight(), 1300 + 2 * u128::from(u64::MAX));
+    let saved = serde_json::to_string(&bag).unwrap();
+    assert_eq!(serde_json::from_str::<Inventory<Kit>>(&saved).unwrap(), bag);
+}
+
+#[cfg(feature = "inventory-ui")]
+#[test]
+fn item_labels_fall_back_to_the_variant_and_tooltips_to_the_label() {
+    assert_eq!(Kit::Map.label(), "Map");
+    assert_eq!(Kit::Lamp.tooltip(), "Oil lamp");
+    assert_eq!(Kit::Fuel.category(), "Supplies");
+}
+
+#[test]
+fn rejected_swaps_and_failed_batches_preserve_both_inventories() {
+    let mut a = Inventory::new(2);
+    let mut b = Inventory::new(2);
+    a.insert(Kit::Fuel, 2).unwrap();
+    b.insert(Kit::Lamp, 1).unwrap();
+    let before = (a.clone(), b.clone());
+    let fuel_only = |_: &Inventory<Kit>, bag: &Inventory<Kit>| bag.stacks().all(|(_, s)| s.item() == &Kit::Fuel);
+    let any = |_: &Inventory<Kit>, _: &Inventory<Kit>| true;
+    assert_eq!(a.try_exchange(&mut b, &fuel_only, &any, |a, b| a.move_to(0, b, 0)), Err(InventoryError::Rejected));
+    assert_eq!(a.try_exchange(&mut b, &any, &fuel_only, |a, b| a.transfer(0, b, 1)), Err(InventoryError::Rejected));
+    assert_eq!(
+        a.try_update(&any, |a| {
+            a.consume(&Kit::Fuel, 1)?;
+            a.insert(Kit::Lamp, 3)
+        }),
+        Err(InventoryError::Full)
+    );
+    assert_eq!((a.clone(), b.clone()), before);
+    a.try_exchange(&mut b, &fuel_only, &any, |a, b| a.transfer(0, b, 1)).unwrap();
+    assert_eq!(a.available(&Kit::Fuel), 1);
+    assert_eq!(b.available(&Kit::Fuel), 1);
+}
+
+#[derive(Clone, PartialEq, Eq)]
+struct Pick(u32);
+impl Stackable for Pick {
+    fn max_stack(&self) -> u32 {
+        2
+    }
+}
+impl Durable for Pick {
+    fn durability(&self) -> u32 {
+        self.0
+    }
+    fn max_durability(&self) -> u32 {
+        10
+    }
+    fn set_durability(&mut self, n: u32) {
+        self.0 = n;
+    }
+}
+
+#[test]
+fn wear_changes_only_one_tool_and_repair_stops_at_full_condition() {
+    let mut bag = Inventory::new(2);
+    bag.insert(Pick(10), 2).unwrap();
+    assert_eq!(bag.wear(0, 1), Err(InventoryError::Quantity));
+    bag.split(0, 1, 1).unwrap();
+    bag.set_locked(0, true).unwrap();
+    assert_eq!(bag.wear(0, 1), Err(InventoryError::Locked));
+    assert_eq!(bag.wear(1, u32::MAX), Ok(10));
+    assert!(bag.at(1).unwrap().item().is_broken());
+    bag.repair(1, 5).unwrap();
+    assert_eq!(bag.at(1).unwrap().item().condition(), 0.5);
+    assert_eq!(bag.repair(1, u32::MAX), Ok(5));
+    assert_eq!(bag.at(0).unwrap().item().durability(), 10);
+}

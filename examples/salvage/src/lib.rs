@@ -29,11 +29,7 @@ pub struct Pilot {
     pub at: Vec2,
 }
 
-impl PlayerOwned for Pilot {
-    fn player_slot(&self) -> usize {
-        self.slot
-    }
-}
+player_owned!(Pilot, slot);
 
 impl Targetable for Pilot {
     type Position = Vec2;
@@ -123,13 +119,7 @@ fn escort(mut drone: Single<&mut Drone>, deck: Deck, time: Res<Time>) {
 #[derive(Serialize, Deserialize, Reflect, Clone, PartialEq, Debug, Default, MapEntities)]
 pub struct Fly(pub Vec2);
 
-impl MovementInput for Fly {
-    type Direction = Vec2;
-
-    fn direction(&self) -> Vec2 {
-        self.0
-    }
-}
+movement_input!(Fly, 0, Vec2);
 
 /// One button press sent to the host.
 #[derive(Clone, Copy, Serialize, Deserialize, Debug)]
@@ -158,31 +148,8 @@ pub enum Supply {
 /// A finite store shared by the crew, the exchange or one object.
 pub type Stock = Stockpile<Supply>;
 
-struct PatchOffer;
-
-impl TradeOffer for PatchOffer {
-    type Kind = Supply;
-    fn give(&self) -> &[(Supply, u64)] {
-        &[(Scrap, 2)]
-    }
-    fn receive(&self) -> &[(Supply, u64)] {
-        &[(Patch, 1)]
-    }
-}
-
-struct Repair;
-
-impl Recipe for Repair {
-    type Kind = Supply;
-
-    fn ingredients(&self) -> &[(Supply, u64)] {
-        &[(Fuel, 1), (Patch, 1)]
-    }
-
-    fn products(&self) -> &[(Supply, u64)] {
-        &[(Signal, 1)]
-    }
-}
+trades! { Supply { PATCH_OFFER: [Scrap => 2] => [Patch => 1] } }
+recipes! { Supply { REPAIR: [Fuel => 1, Patch => 1] => [Signal => 1] } }
 
 /// The two sides of the trade. A late joiner receives the current balances.
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -417,6 +384,26 @@ struct Relay<'a> {
     held: Option<(Entity, Kind)>,
 }
 
+struct Bench {
+    spanner: bool,
+}
+
+impl CraftingStation<Supply> for Bench {
+    type Batch = StaticRecipe<Supply>;
+    fn recipes(&self) -> &[Self::Batch] {
+        &[REPAIR]
+    }
+    fn allows(&self, _: &Self::Batch) -> bool {
+        self.spanner
+    }
+}
+
+impl Relay<'_> {
+    fn bench(&self) -> Bench {
+        Bench { spanner: matches!(self.held, Some((_, Kind::Spanner))) }
+    }
+}
+
 struct RepairZone;
 
 impl TriggerZone for RepairZone {
@@ -441,10 +428,10 @@ impl Requirement<(&Pilot, &Relay<'_>)> for RepairNeed {
     fn check(&self, &(pilot, relay): &(&Pilot, &Relay<'_>)) -> Result<(), Self::Failure> {
         match self {
             Self::InRange if !RepairZone.contains(pilot.at) => Err("Move closer to the relay"),
-            Self::Supplies if !relay.cargo.can_craft(&Repair) => {
+            Self::Supplies if !relay.cargo.can_craft(&REPAIR) => {
                 Err(if relay.cargo.amount(Fuel) == 0 { "Bring the fuel can" } else { "Buy a patch at the exchange" })
             }
-            Self::Tool if !matches!(relay.held, Some((_, Kind::Spanner))) => Err("Bring the spanner"),
+            Self::Tool if !relay.bench().allows(&REPAIR) => Err("Bring the spanner"),
             _ => Ok(()),
         }
     }
@@ -520,7 +507,7 @@ impl Deck<'_, '_> {
         }
         if mission.shop.amount(Patch) == 0 {
             nearby.blocked(EXCHANGE, 0, "Patch sold");
-        } else if !cargo.can_trade(&mission.shop, &PatchOffer) {
+        } else if !cargo.can_trade(&mission.shop, &PATCH_OFFER) {
             nearby.blocked(EXCHANGE, 0, "Need 2 scrap");
         } else {
             nearby.offer(EXCHANGE, 0, Task::Trade, "Trade 2 scrap for a patch");
@@ -599,7 +586,7 @@ fn interact(
                 }
                 Notice::PickedUp
             }
-            Task::Trade if mission.cargo.trade(&mut mission.shop, &PatchOffer).is_ok() => Notice::Traded,
+            Task::Trade if mission.cargo.trade(&mut mission.shop, &PATCH_OFFER).is_ok() => Notice::Traded,
             Task::Repair => {
                 started |= start_action(mission, slot);
                 continue;
@@ -631,8 +618,9 @@ fn interact(
     if let Some((slot, _)) = mission.action() {
         let relay = Relay { cargo: &mission.cargo, held: deck.p0().hands(slot) };
         let operator = pilots.iter().find(|(_, pilot)| pilot.slot == slot && all_of(&REPAIR_NEEDS, &(*pilot, &relay)));
+        let bench = relay.bench();
         if let Some((actor, _)) = operator {
-            if !started && tick_action(mission).is_some() && mission.cargo.craft(&Repair).is_ok() {
+            if !started && tick_action(mission).is_some() && bench.craft_at(0, &mut mission.cargo).is_ok() {
                 commands.play_cue(actor, Notice::Repaired);
             }
         } else {
